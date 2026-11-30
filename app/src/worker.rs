@@ -1,0 +1,303 @@
+//! Background worker: TMP session, mesh pulls, and network discovery.
+//!
+//! Used by the Tauri shell via the same command channel.
+
+use std::sync::mpsc::{Receiver, Sender};
+use std::time::Instant;
+
+use serde_json::Value;
+
+use crate::api::{self, CallRecord};
+use crate::state::{ConnState, NetData, TmpState};
+use crate::tmp::{self, TmpClient};
+
+/// Commands the UI or Tauri shell sends to the worker thread.
+pub enum Cmd {
+    Connect {
+        host: String,
+        /// TP-Link account email + password. SSH user is hex(SHA-1(email)).
+        email: String,
+        account_password: String,
+    },
+    Disconnect,
+    Pull,
+    /// Scan the local network for Deco units (no login attempts).
+    Discover,
+    SetClientFilter { mac: String },
+}
+
+/// Results the worker thread sends back.
+pub enum Ev {
+    Status(ConnState),
+    TmpStatus(TmpState),
+    Snapshot(Box<NetData>, Vec<CallRecord>),
+    Note(String),
+    CallLog(Vec<CallRecord>),
+    Found(Vec<api::FoundDeco>),
+}
+
+/// The API worker owns the TMP session so the UI thread never blocks.
+pub fn worker(rx: Receiver<Cmd>, tx: Sender<Ev>) {
+    let mut client_filter = String::from("default");
+    let mut tmp: Option<TmpClient> = None;
+
+    while let Ok(cmd) = rx.recv() {
+        match cmd {
+            Cmd::Connect {
+                host,
+                email,
+                account_password,
+            } => {
+                if let Some(mut t) = tmp.take() {
+                    t.close();
+                }
+                tx.send(Ev::Status(ConnState::Connecting)).ok();
+                tx.send(Ev::TmpStatus(TmpState::Connecting)).ok();
+                match TmpClient::connect(&host, &email, &account_password) {
+                    Ok(t) => {
+                        tmp = Some(t);
+                        tx.send(Ev::Status(ConnState::Connected {
+                            host: host.clone(),
+                            since: Instant::now(),
+                        }))
+                        .ok();
+                        tx.send(Ev::TmpStatus(TmpState::Connected)).ok();
+                        if let Some(session) = tmp.as_mut() {
+                            let (data, log, dead) = full_pull(session, "default");
+                            if dead {
+                                if let Some(mut gone) = tmp.take() {
+                                    gone.close();
+                                }
+                                tx.send(Ev::TmpStatus(TmpState::Failed(
+                                    "the app channel closed during the first read".into(),
+                                )))
+                                .ok();
+                            }
+                            tx.send(Ev::Snapshot(Box::new(data), log)).ok();
+                        }
+                    }
+                    Err(e) => {
+                        let msg = e.message();
+                        tx.send(Ev::TmpStatus(TmpState::Failed(msg.clone()))).ok();
+                        tx.send(Ev::Status(ConnState::Failed { error: msg })).ok();
+                    }
+                }
+            }
+            Cmd::Disconnect => {
+                if let Some(mut t) = tmp.take() {
+                    t.close();
+                }
+                tx.send(Ev::Status(ConnState::Disconnected)).ok();
+                tx.send(Ev::TmpStatus(TmpState::Off)).ok();
+                tx.send(Ev::CallLog(Vec::new())).ok();
+            }
+            Cmd::Pull => {
+                let Some(session) = tmp.as_mut() else {
+                    tx.send(Ev::Status(ConnState::Failed {
+                        error: "not signed in".into(),
+                    }))
+                    .ok();
+                    continue;
+                };
+                let (data, log, tmp_dead) = full_pull(session, &client_filter);
+                if tmp_dead {
+                    if let Some(mut t) = tmp.take() {
+                        t.close();
+                    }
+                    let msg = "the app channel closed — sign in again on the Services page";
+                    tx.send(Ev::TmpStatus(TmpState::Failed(msg.into()))).ok();
+                    tx.send(Ev::Status(ConnState::Failed { error: msg.into() })).ok();
+                }
+                tx.send(Ev::Snapshot(Box::new(data), log)).ok();
+            }
+            Cmd::Discover => {
+                let found = api::discover_decos();
+                tx.send(Ev::Found(found)).ok();
+            }
+            Cmd::SetClientFilter { mac } => {
+                client_filter = mac;
+                if let Some(session) = tmp.as_mut() {
+                    let (data, log, _) = full_pull(session, &client_filter);
+                    tx.send(Ev::Snapshot(Box::new(data), log)).ok();
+                }
+            }
+        }
+    }
+}
+
+/// Read the mesh, clients, WAN, Wi-Fi and the extra app-channel records.
+/// The bool is true when the TMP session itself died.
+pub fn full_pull(
+    tmp: &mut TmpClient,
+    client_filter: &str,
+) -> (NetData, Vec<CallRecord>, bool) {
+    let mut data = NetData::default();
+    data.client_filter = client_filter.to_string();
+    let mut fail = 0u8;
+    let mut tried = 0u8;
+    let mut first_fail: Option<String> = None;
+    let dead = std::cell::Cell::new(false);
+
+    let mut step = |name: &'static str, res: Result<Value, tmp::TmpErr>| -> Option<Value> {
+        tried += 1;
+        match res {
+            Ok(v) => Some(v),
+            Err(e) if e.fatal() => {
+                dead.set(true);
+                fail += 1;
+                if first_fail.is_none() {
+                    first_fail = Some(format!("{name} — {}", e.message()));
+                }
+                None
+            }
+            Err(e) => {
+                fail += 1;
+                if first_fail.is_none() {
+                    first_fail = Some(format!("{name} — {}", e.message()));
+                }
+                None
+            }
+        }
+    };
+
+    if let Some(v) = step(
+        "system_info 0x4001",
+        tmp.get("system_info 0x4001", tmp::op::SYSTEM_INFO),
+    ) {
+        data.apply_tmp_system_info(&v);
+    }
+    if !dead.get() {
+        if let Some(v) = step(
+            "device_list 0x400F",
+            tmp.get("device_list 0x400F", tmp::op::DEVICE_LIST),
+        ) {
+            data.apply_device_list(&v);
+        }
+        if let Some(v) = step(
+            "client_list 0x4012",
+            tmp.get("client_list 0x4012", tmp::op::CLIENT_LIST),
+        ) {
+            data.apply_client_list(&v);
+            if !client_filter.is_empty() && client_filter != "default" {
+                let want = client_filter.to_ascii_lowercase();
+                let tagged = data.clients.iter().any(|c| !c.unit_mac.is_empty());
+                if tagged {
+                    data
+                        .clients
+                        .retain(|c| c.unit_mac.eq_ignore_ascii_case(&want));
+                }
+            }
+        }
+        if let Some(v) = step(
+            "wan_lan_status 0x4004",
+            tmp.get("wan_lan_status 0x4004", tmp::op::WAN_LAN),
+        ) {
+            data.apply_tmp_wan_lan(&v);
+        }
+        if let Some(v) = step(
+            "operation_mode 0x40A0",
+            tmp.get("operation_mode 0x40A0", tmp::op::OPERATION_MODE),
+        ) {
+            data.apply_tmp_mode(&v);
+        }
+        if let Some(v) = step(
+            "wifi_bands_info 0x4009",
+            tmp.get("wifi_bands_info 0x4009", tmp::op::WIFI_BANDS_INFO),
+        ) {
+            data.apply_tmp_wifi(&v);
+        }
+        if let Some(v) = step(
+            "wifi_bands 0x42F0",
+            tmp.get("wifi_bands 0x42F0", tmp::op::WIFI_BANDS),
+        ) {
+            data.apply_tmp_wifi(&v);
+        }
+        if let Some(id) = data
+            .units
+            .iter()
+            .find(|u| u.is_main())
+            .or_else(|| data.units.first())
+            .map(|u| u.device_id.clone())
+            .filter(|id| !id.is_empty())
+        {
+            let params = serde_json::json!({ "device_list": [{ "device_id": id }] });
+            if let Some(v) = step(
+                "device_resource_info 0x4317",
+                tmp.get_params(
+                    "device_resource_info 0x4317",
+                    tmp::op::DEVICE_RESOURCE,
+                    Some(params),
+                ),
+            ) {
+                data.apply_tmp_resource(&v);
+            }
+        }
+        if let Some(v) = step("speedtest 0x4010", tmp.get("speedtest 0x4010", tmp::op::SPEEDTEST))
+        {
+            data.tmp.apply_speedtest(&v);
+        }
+        if let Some(v) = step("messages 0x4028", tmp.get("messages 0x4028", tmp::op::MESSAGES)) {
+            data.tmp.apply_messages(&v);
+        }
+        if let Some(v) = step(
+            "qos_bandwidth 0x4219",
+            tmp.get("qos_bandwidth 0x4219", tmp::op::QOS_BANDWIDTH),
+        ) {
+            data.tmp.apply_qos(&v);
+        }
+        if let Some(v) = step(
+            "parental_controls 0x4270",
+            tmp.get("parental_controls 0x4270", tmp::op::PARENTAL),
+        ) {
+            data.tmp.apply_parental(&v);
+        }
+    }
+
+    drop(step);
+    finish(tmp, data, fail, tried, first_fail, dead.get())
+}
+
+fn finish(
+    tmp: &TmpClient,
+    mut data: NetData,
+    fail: u8,
+    tried: u8,
+    first_fail: Option<String>,
+    dead: bool,
+) -> (NetData, Vec<CallRecord>, bool) {
+    data.web_sync_summary = if fail == 0 {
+        None
+    } else {
+        Some(format!(
+            "App channel: {fail}/{tried} reads failed (first: {})",
+            first_fail.unwrap_or_else(|| "unknown".into())
+        ))
+    };
+    data.pulled_at = Some(Instant::now());
+    (data, tmp.log.clone(), dead)
+}
+
+/// Map connection state to Tauri snapshot status, host, and optional error text.
+pub fn conn_for_snapshot(conn: &ConnState) -> (String, String, Option<String>) {
+    match conn {
+        ConnState::Disconnected => ("disconnected".into(), String::new(), None),
+        ConnState::Connecting => ("connecting".into(), String::new(), None),
+        ConnState::Connected { host, .. } => ("connected".into(), host.clone(), None),
+        ConnState::WrongPassword {
+            failure_count,
+            attempts_allowed,
+        } => (
+            "failed".into(),
+            String::new(),
+            Some(format!(
+                "wrong password ({failure_count}/{attempts_allowed})"
+            )),
+        ),
+        ConnState::Locked => (
+            "failed".into(),
+            String::new(),
+            Some("too many failed attempts".into()),
+        ),
+        ConnState::Failed { error } => ("failed".into(), String::new(), Some(error.clone())),
+    }
+}

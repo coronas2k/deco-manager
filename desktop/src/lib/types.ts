@@ -1,0 +1,85 @@
+export interface UiLogLine {
+  when: string
+  endpoint: string
+  note: string
+  ok: boolean
+}
+
+export interface UiUnit {
+  mac: string
+  nickname: string
+  model: string
+  ip: string
+  hardware: string
+  signal: string
+  online: boolean
+  main: boolean
+  depth: number
+  firmware: string
+}
+
+export interface UiWifiBand {
+  label: string
+  ssid: string
+  channel: string
+  width: string
+  enabled: boolean | null
+  guest_ssid: string
+  guest_on: boolean | null
+}
+
+export interface UiMessage {
+  title: string
+  detail: string
+  time_unix: number
+}
+
+export interface UiClient {
+  name: string
+  kind: string
+  mac: string
+  ip: string
+  down_kbps: number
+  up_kbps: number
+  interface: string
+}
+
+export interface UiSnapshot {
+  status: string
+  host: string
+  error: string
+  network_name: string
+  mode: string
+  internet: string
+  wan: string
+  gateway: string
+  dns: string
+  lan: string
+  units: UiUnit[]
+  units_reported: boolean
+  clients: UiClient[]
+  clients_reported: boolean
+  cpu: number | null
+  mem: number | null
+  ssid: string
+  guest: string
+  iot: string
+  mlo: string
+  wifi_bands: UiWifiBand[]
+  qos_down: number | null
+  qos_up: number | null
+  speedtest_label: string
+  speed_down: number | null
+  speed_up: number | null
+  speed_ping: number | null
+  message_count: number
+  messages: UiMessage[]
+  parental: string
+  sync_summary: string
+  log: UiLogLine[]
+}
+
+export interface FoundUnit {
+  ip: string
+  ssid: string
+}

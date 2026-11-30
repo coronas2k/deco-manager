@@ -1,0 +1,23 @@
+[package]
+name = "deco-desktop"
+version = "2.0.0"
+edition = "2021"
+description = "Desktop reimplementation of the Deco mesh-WiFi management app, wired to the Deco unit's own local web API"
+
+[lib]
+name = "deco_desktop"
+path = "src/lib.rs"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+ureq = { version = "2", features = ["json"] }
+rsa = "0.9"
+rand_core = "0.6"
+md-5 = "0.10"
+aes = "0.8"
+base64 = "0.22"
+sha1 = "0.10"
+
+[profile.release]
+opt-level = 2

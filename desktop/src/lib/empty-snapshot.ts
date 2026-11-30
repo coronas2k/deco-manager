@@ -1,0 +1,38 @@
+import type { UiSnapshot } from "@/lib/types"
+
+export function emptySnapshot(): UiSnapshot {
+  return {
+    status: "disconnected",
+    host: "",
+    error: "",
+    network_name: "",
+    mode: "",
+    internet: "unreported",
+    wan: "",
+    gateway: "",
+    dns: "",
+    lan: "",
+    units: [],
+    units_reported: false,
+    clients: [],
+    clients_reported: false,
+    cpu: null,
+    mem: null,
+    ssid: "",
+    guest: "",
+    iot: "",
+    mlo: "",
+    wifi_bands: [],
+    qos_down: null,
+    qos_up: null,
+    speedtest_label: "",
+    speed_down: null,
+    speed_up: null,
+    speed_ping: null,
+    message_count: 0,
+    messages: [],
+    parental: "",
+    sync_summary: "",
+    log: [],
+  }
+}
