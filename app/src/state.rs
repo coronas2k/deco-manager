@@ -2,41 +2,9 @@
 //! local web API (api.rs). There is no seeded demo data: fields stay empty
 //! until a real connection fills them.
 
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use serde_json::Value;
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Appearance {
-    Light,
-    Dark,
-    System,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Page {
-    Dashboard,
-    Units,
-    Clients,
-    Wifi,
-    Messages,
-    Services,
-    About,
-}
-
-impl Page {
-    pub fn all() -> [(Page, &'static str, &'static str); 7] {
-        [
-            (Page::Dashboard, "Dashboard", "⌂"),
-            (Page::Units, "Deco Units", "◍"),
-            (Page::Clients, "Clients", "👥"),
-            (Page::Wifi, "Wi-Fi", "📶"),
-            (Page::Messages, "Messages", "✉"),
-            (Page::Services, "Services", "🛰"),
-            (Page::About, "About", "ℹ"),
-        ]
-    }
-}
 
 /// Connection lifecycle, shown in the sidebar and Services page.
 #[derive(Clone, Debug)]
@@ -84,7 +52,6 @@ pub struct DecoUnit {
     pub model: String,
     /// Location name; the unit stores it base64-encoded.
     pub nickname: String,
-    pub raw_nickname: String,
     /// "master" for the main unit, anything else for satellites.
     pub role: String,
     /// MAC of the parent unit (topology `previous` field).
@@ -103,13 +70,6 @@ pub struct DecoUnit {
 impl DecoUnit {
     pub fn is_main(&self) -> bool {
         self.role.eq_ignore_ascii_case("master")
-    }
-    pub fn status_label(&self) -> &'static str {
-        if self.group_status.eq_ignore_ascii_case("disconnected") || !self.online {
-            "Offline"
-        } else {
-            "Online"
-        }
     }
     /// Depth in the mesh tree (0 = main).
     pub fn depth(&self, units: &[DecoUnit]) -> usize {
@@ -160,7 +120,6 @@ pub struct Client {
     /// interface: band2_4 / band5 / band5_2 / band6 / band6_2 / mlo /
     /// wired / zigbee / bluetooth.
     pub interface: String,
-    pub connection_type: String,
     pub online: bool,
     /// Internet access paused (enable_internet false).
     pub internet_paused: bool,
@@ -170,44 +129,6 @@ pub struct Client {
 }
 
 impl Client {
-    /// Connection label, mapped like the unit's mapClients renderer.
-    pub fn conn_label(&self) -> &'static str {
-        match self.interface.as_str() {
-            "band2_4" => "2.4 GHz",
-            "band5" | "band5_2" => "5 GHz",
-            "band6" | "band6_2" => "6 GHz",
-            "mlo" => "MLO",
-            "wired" => "Wired",
-            "zigbee" => "Zigbee",
-            "bluetooth" => "Bluetooth",
-            _ => "-",
-        }
-    }
-    /// Device-type label with the same vocabulary the iPhone app uses
-    /// (MainDashboard.strings clientType*).
-    pub fn kind_label(&self) -> &'static str {
-        match self.kind.to_lowercase().as_str() {
-            "phone" => "Phone",
-            "tablet" => "Tablet",
-            "laptop" => "Laptop",
-            "pc" | "desktop" => "PC",
-            "printer" => "Printer",
-            "iot" | "iotdevice" => "IoT Device",
-            "tv" | "entertainment" => "Entertainment",
-            _ => "Other",
-        }
-    }
-    pub fn kind_icon(&self) -> &'static str {
-        match self.kind.to_lowercase().as_str() {
-            "phone" => "📱",
-            "tablet" => "📔",
-            "laptop" => "💻",
-            "pc" | "desktop" => "🖥",
-            "printer" => "🖨",
-            "tv" | "entertainment" => "📺",
-            _ => "📦",
-        }
-    }
     /// Rate label using the ORIGINAL APP's rule, decompiled from the iOS
     /// binary: `-[VMClientInfo stringWithSpeed:]` (0x1006d4258) calls
     /// `-[NetworkUIUtils speedValueWithSpeed:]` (0x10060baa0) and
@@ -283,8 +204,6 @@ pub struct WifiInfo {
     pub mlo_ssid: String,
     pub mlo_band: String,
     pub mlo_seen: bool,
-    pub band5: bool,
-    pub band6: bool,
     pub channels: String,
     pub bands: Vec<WifiBand>,
     /// True after a Wi-Fi read is applied. False means the radios were not read.
@@ -390,15 +309,12 @@ pub struct DecoMessage {
 pub struct Qos {
     pub up_kbps: f64,
     pub down_kbps: f64,
-    pub mode: String,
 }
 
 /// One parental-control profile (opcode 0x4270, `owner_list`).
 #[derive(Clone, Debug, Default)]
 pub struct ParentalProfile {
     pub name: String,
-    pub owner_id: String,
-    pub internet_blocked: bool,
 }
 
 /// Everything served only through the Deco app's own TMP channel.
@@ -410,7 +326,6 @@ pub struct TmpData {
     pub messages: Vec<DecoMessage>,
     /// True after a message-center read is applied, even when the list is empty.
     pub messages_seen: bool,
-    pub unread: usize,
     pub qos: Option<Qos>,
     pub parental: Vec<ParentalProfile>,
     /// True after a parental-control read is applied, even when the list is empty.
@@ -465,7 +380,6 @@ impl TmpData {
                 read: bool_any(m, &["read", "is_read", "read_flag"]).unwrap_or(true),
             })
             .collect();
-        self.unread = self.messages.iter().filter(|m| !m.read).count();
     }
 
     /// 0x4219 result: upstream_bandwidth / downstream_bandwidth (Kbps).
@@ -478,7 +392,6 @@ impl TmpData {
         self.qos = Some(Qos {
             up_kbps: up.unwrap_or(0.0),
             down_kbps: down.unwrap_or(0.0),
-            mode: str_any(v, &["bandwidth_mode", "qos_mode", "mode"]),
         });
     }
 
@@ -497,11 +410,6 @@ impl TmpData {
                     .or_else(|| text_field(o, "owner_name"))
                     .or_else(|| text_field(o, "nick_name"))
                     .unwrap_or_default(),
-                owner_id: str_any(o, &["owner_id", "id"]),
-                internet_blocked: o
-                    .get("internet_blocked")
-                    .and_then(|b| b.as_bool())
-                    .unwrap_or(false),
             })
             .collect();
     }
@@ -572,9 +480,6 @@ impl NetData {
     pub fn online_units(&self) -> usize {
         self.units.iter().filter(|u| u.online).count()
     }
-    pub fn online_clients(&self) -> usize {
-        self.clients.iter().filter(|c| c.online).count()
-    }
     /// One mesh sentence. A device list that was never applied is a failed
     /// read, not an empty mesh.
     pub fn mesh_status_line(&self) -> String {
@@ -624,7 +529,6 @@ impl NetData {
                 nickname: text_field(d, "custom_nickname")
                     .or_else(|| text_field(d, "nickname"))
                     .unwrap_or_default(),
-                raw_nickname: str_field(d, "nickname"),
                 role: str_field(d, "role"),
                 parent_mac: str_field(d, "previous"),
                 ip: text_field(d, "device_ip")
@@ -689,7 +593,6 @@ impl NetData {
                         i
                     }
                 },
-                connection_type: str_field(c, "connection_type"),
                 online: c.get("online").and_then(|o| o.as_bool()).unwrap_or(true),
                 internet_paused: c
                     .get("enable_internet")
@@ -752,29 +655,6 @@ impl NetData {
         }
         absorb_iot_mlo(&mut self.wifi, v);
         refresh_wifi_summary(&mut self.wifi);
-    }
-
-    pub fn apply_mode(&mut self, v: &Value) {
-        self.mode.sysmode = str_field(v, "sysmode");
-        self.mode.workmode = str_field(v, "workmode");
-    }
-
-    pub fn apply_device_info(&mut self, v: &Value) {
-        self.network_name = b64_field(v, "device_name").unwrap_or_default();
-    }
-
-    pub fn apply_wan(&mut self, v: &Value) {
-        let dial = str_field(v, "dial_type");
-        let ip = v
-            .get("ip")
-            .or_else(|| v.get("static_ip"))
-            .and_then(|x| x.as_str())
-            .unwrap_or("");
-        if !ip.is_empty() {
-            self.wan = format!("{dial} · {ip}");
-        } else if !dial.is_empty() {
-            self.wan = dial;
-        }
     }
 
     /// WAN/LAN read (`0x4004`). The Deco app puts the public address under
@@ -1199,8 +1079,6 @@ fn refresh_wifi_summary(wifi: &mut WifiInfo) {
     } else if wifi.bands.iter().any(|b| b.guest_enabled == Some(true)) {
         wifi.guest_on = true;
     }
-    wifi.band5 = wifi.bands.iter().any(|b| b.id.starts_with("band5"));
-    wifi.band6 = wifi.bands.iter().any(|b| b.id.starts_with("band6"));
     wifi.channels = wifi
         .bands
         .iter()
@@ -1799,8 +1677,3 @@ mod tests {
         assert_eq!(ordered_self[0].depth(&ordered_self), 0);
     }
 }
-
-/// How often the client list refreshes while connected — the unit's own
-/// web app polls clients every 10 s (mapClients/controllers.js) and
-/// performance every 5 s (mapRouter/controllers.js).
-pub const PULL_EVERY: Duration = Duration::from_secs(10);

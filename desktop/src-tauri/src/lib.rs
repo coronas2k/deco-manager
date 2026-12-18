@@ -292,7 +292,7 @@ fn run_event_bridge(app: AppHandle, ev_rx: Receiver<Ev>, hub: Arc<MeshHub>) {
                     .collect();
                 complete_discover_wait(&hub, id, units);
             }
-            Ev::TmpStatus(_) | Ev::Note(_) | Ev::CallLog(_) => {}
+            Ev::TmpStatus(_) => {}
         }
     }
 }
