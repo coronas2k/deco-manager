@@ -62,7 +62,7 @@ export function GroupRow({
         {label}
       </Text>
       {trailing ?? (
-        <Text textAlign="end" truncate>
+        <Text textAlign="end" truncate minW="0">
           {value}
         </Text>
       )}

@@ -2,6 +2,8 @@ use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+mod credentials;
+
 use deco_desktop::api::CallRecord;
 use deco_desktop::dto::UiSnapshot;
 use deco_desktop::state::{ConnState, NetData};
@@ -21,6 +23,14 @@ struct MeshHub {
     net: Mutex<NetData>,
     log: Mutex<Vec<CallRecord>>,
     discover_wait: Mutex<Option<Sender<Vec<FoundUnit>>>>,
+    /// Login waiting for a successful SSH session before it is written to the keychain.
+    pending: Mutex<Option<credentials::SavedLogin>>,
+}
+
+#[derive(Serialize)]
+struct SavedLoginView {
+    host: String,
+    email: String,
 }
 
 fn emit_snapshot(app: &AppHandle, hub: &MeshHub) {
@@ -29,11 +39,7 @@ fn emit_snapshot(app: &AppHandle, hub: &MeshHub) {
         .lock()
         .map(|c| c.clone())
         .unwrap_or(ConnState::Disconnected);
-    let net = hub
-        .net
-        .lock()
-        .map(|n| n.clone())
-        .unwrap_or_default();
+    let net = hub.net.lock().map(|n| n.clone()).unwrap_or_default();
     let log = hub.log.lock().map(|l| l.clone()).unwrap_or_default();
     let (status, host, err) = worker::conn_for_snapshot(&conn);
     let snap = UiSnapshot::from_net_with_log(&net, &status, &host, err.as_deref(), &log);
@@ -51,14 +57,49 @@ fn connect(
     account_password: String,
     hub: State<Arc<MeshHub>>,
 ) -> Result<(), String> {
-    send_cmd(
+    let host = host.trim().to_string();
+    let email = email.trim().to_string();
+    if host.is_empty() || email.is_empty() {
+        return Err("Enter the Deco address and account email.".into());
+    }
+    let password = if account_password.is_empty() {
+        match credentials::load() {
+            Some(saved) if saved.host == host && saved.email == email => saved.password,
+            _ => return Err("Enter the account password.".into()),
+        }
+    } else {
+        account_password
+    };
+    {
+        let mut pending = hub.pending.lock().map_err(|e| e.to_string())?;
+        *pending = Some(credentials::SavedLogin {
+            host: host.clone(),
+            email: email.clone(),
+            password: password.clone(),
+        });
+    }
+    if let Err(err) = send_cmd(
         &hub,
         Cmd::Connect {
             host,
             email,
-            account_password,
+            account_password: password,
         },
-    )
+    ) {
+        if let Ok(mut pending) = hub.pending.lock() {
+            pending.take();
+        }
+        return Err(err);
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn saved_login() -> Option<SavedLoginView> {
+    credentials::load().map(|login| SavedLoginView {
+        host: login.host,
+        email: login.email,
+    })
 }
 
 #[tauri::command]
@@ -104,6 +145,24 @@ fn run_event_bridge(app: AppHandle, ev_rx: Receiver<Ev>, hub: Arc<MeshHub>) {
         match ev {
             Ev::Status(s) => {
                 let disconnected = matches!(s, ConnState::Disconnected);
+                let connected = matches!(s, ConnState::Connected { .. });
+                let failed = matches!(
+                    s,
+                    ConnState::Failed { .. } | ConnState::WrongPassword { .. } | ConnState::Locked
+                );
+                if connected {
+                    if let Ok(mut pending) = hub.pending.lock() {
+                        if let Some(login) = pending.take() {
+                            if credentials::save(&login).is_err() {
+                                eprintln!("could not store the Deco login in the keychain");
+                            }
+                        }
+                    }
+                } else if failed {
+                    if let Ok(mut pending) = hub.pending.lock() {
+                        pending.take();
+                    }
+                }
                 if let Ok(mut c) = hub.conn.lock() {
                     *c = s;
                 }
@@ -161,11 +220,20 @@ pub fn run() {
                 net: Mutex::new(NetData::default()),
                 log: Mutex::new(Vec::new()),
                 discover_wait: Mutex::new(None),
+                pending: Mutex::new(None),
             });
 
             let bridge_hub = Arc::clone(&hub);
             let app_handle = app.handle().clone();
             std::thread::spawn(move || run_event_bridge(app_handle, ev_rx, bridge_hub));
+
+            if let Some(login) = credentials::load() {
+                let _ = hub.cmd_tx.send(Cmd::Connect {
+                    host: login.host,
+                    email: login.email,
+                    account_password: login.password,
+                });
+            }
 
             app.manage(hub);
             Ok(())
@@ -175,7 +243,8 @@ pub fn run() {
             disconnect,
             pull,
             discover,
-            set_client_filter
+            set_client_filter,
+            saved_login
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

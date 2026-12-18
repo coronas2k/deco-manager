@@ -204,7 +204,12 @@ impl UiSnapshot {
             cpu,
             mem,
             ssid: net.wifi.ssid.clone(),
-            guest: feature_line(net.wifi.guest_seen, net.wifi.guest_on, &net.wifi.guest_ssid, ""),
+            guest: feature_line(
+                net.wifi.guest_seen,
+                net.wifi.guest_on,
+                &net.wifi.guest_ssid,
+                "",
+            ),
             iot: feature_line(net.wifi.iot_seen, net.wifi.iot_on, &net.wifi.iot_ssid, ""),
             mlo: feature_line(
                 net.wifi.mlo_seen,
@@ -260,7 +265,11 @@ fn feature_line(seen: bool, on: bool, name: &str, extra: &str) -> String {
     if !seen {
         return String::new();
     }
-    let mut parts = vec![if on { "On".to_string() } else { "Off".to_string() }];
+    let mut parts = vec![if on {
+        "On".to_string()
+    } else {
+        "Off".to_string()
+    }];
     if !name.is_empty() {
         parts.push(name.to_string());
     }

@@ -2,12 +2,21 @@ import { invoke } from "@tauri-apps/api/core"
 import { listen, type UnlistenFn } from "@tauri-apps/api/event"
 import type { FoundUnit, UiSnapshot } from "@/lib/types"
 
+export type SavedLogin = {
+  host: string
+  email: string
+}
+
 export function connect(
   host: string,
   email: string,
   accountPassword: string,
 ): Promise<void> {
   return invoke<void>("connect", { host, email, accountPassword })
+}
+
+export function savedLogin(): Promise<SavedLogin | null> {
+  return invoke<SavedLogin | null>("saved_login")
 }
 
 export function disconnect(): Promise<void> {

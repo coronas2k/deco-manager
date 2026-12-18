@@ -45,7 +45,9 @@
 //! SSH client. The account password is handed to ssh through a 0700
 //! ask-pass helper in the per-user temp folder, deleted as soon as the
 //! tunnel is up or refused; `NumberOfPasswordPrompts=1` and
-//! `PubkeyAuthentication=no` keep the one-attempt rule.
+//! `PubkeyAuthentication=no` keep the one-attempt rule. Dropbear on the
+//! unit regenerates its host key on reboot, so this connection does not
+//! consult or update `known_hosts`.
 
 use std::io::{Read, Write};
 use std::net::{IpAddr, SocketAddr, TcpListener, TcpStream};
@@ -172,7 +174,10 @@ impl TmpClient {
         let askpass = std::env::temp_dir().join(format!("deco-askpass-{port}.sh"));
         if let Err(e) = std::fs::write(
             &askpass,
-            format!("#!/bin/sh\nprintf '%s\\n' {}\n", shell_single_quote(password)),
+            format!(
+                "#!/bin/sh\nprintf '%s\\n' {}\n",
+                shell_single_quote(password)
+            ),
         ) {
             return Err(TmpErr::Tunnel(format!("ask-pass helper: {e}")));
         }
@@ -185,16 +190,28 @@ impl TmpClient {
         let mut child = Command::new("ssh")
             .arg("-N") // forward only, no shell
             .arg("-q")
-            .arg("-p").arg(SSH_PORT.to_string())
-            .arg("-o").arg("NumberOfPasswordPrompts=1")
-            .arg("-o").arg("PubkeyAuthentication=no")
-            .arg("-o").arg("PreferredAuthentications=password")
-            .arg("-o").arg("KbdInteractiveAuthentication=no")
-            .arg("-o").arg("StrictHostKeyChecking=accept-new") // first-use pinning in known_hosts
-            .arg("-o").arg("ConnectTimeout=8")
-            .arg("-o").arg("ExitOnForwardFailure=yes")
-            .arg("-o").arg("ServerAliveInterval=15")
-            .arg("-L").arg(format!("127.0.0.1:{port}:{}:{}", TMP_DAEMON.0, TMP_DAEMON.1))
+            .arg("-p")
+            .arg(SSH_PORT.to_string())
+            .arg("-o")
+            .arg("NumberOfPasswordPrompts=1")
+            .arg("-o")
+            .arg("PubkeyAuthentication=no")
+            .arg("-o")
+            .arg("PreferredAuthentications=password")
+            .arg("-o")
+            .arg("KbdInteractiveAuthentication=no")
+            .args(ssh_host_key_bypass())
+            .arg("-o")
+            .arg("ConnectTimeout=8")
+            .arg("-o")
+            .arg("ExitOnForwardFailure=yes")
+            .arg("-o")
+            .arg("ServerAliveInterval=15")
+            .arg("-L")
+            .arg(format!(
+                "127.0.0.1:{port}:{}:{}",
+                TMP_DAEMON.0, TMP_DAEMON.1
+            ))
             .arg(format!("{user}@{host}"))
             .env("SSH_ASKPASS", &askpass)
             .env("SSH_ASKPASS_REQUIRE", "force")
@@ -345,8 +362,7 @@ impl TmpClient {
             if let Some(p) = params {
                 payload["params"] = p;
             }
-            serde_json::to_vec(&payload)
-                .map_err(|e| TmpErr::Protocol(format!("serialize: {e}")))?
+            serde_json::to_vec(&payload).map_err(|e| TmpErr::Protocol(format!("serialize: {e}")))?
         };
 
         let packet = tmp5(&biz(opcode, PT_PUSH, &body, tx, 0), self.seq);
@@ -412,11 +428,7 @@ impl TmpClient {
                         self.read_n(len)?;
                     }
                 }
-                t => {
-                    return Err(TmpErr::Protocol(format!(
-                        "unexpected TMP packet type {t}"
-                    )))
-                }
+                t => return Err(TmpErr::Protocol(format!("unexpected TMP packet type {t}"))),
             }
         }
     }
@@ -499,14 +511,8 @@ fn parse_biz(payload: &[u8]) -> Result<BizPacket, TmpErr> {
         )));
     }
     let be16 = |i: usize| u16::from_be_bytes([payload[i], payload[i + 1]]);
-    let be32 = |i: usize| {
-        u32::from_be_bytes([
-            payload[i],
-            payload[i + 1],
-            payload[i + 2],
-            payload[i + 3],
-        ])
-    };
+    let be32 =
+        |i: usize| u32::from_be_bytes([payload[i], payload[i + 1], payload[i + 2], payload[i + 3]]);
     // business v2 header, 20 bytes:
     // [1][2][opcode u16][ptype][err][txid u16][crc u32][total u32][offset u32]
     Ok(BizPacket {
@@ -554,6 +560,19 @@ fn shell_single_quote(s: &str) -> String {
     out
 }
 
+/// Dropbear regenerates its host key when the unit reboots. Ignore it for
+/// this connection only, and do not write the rotating key into known_hosts.
+fn ssh_host_key_bypass() -> [&'static str; 6] {
+    [
+        "-o",
+        "StrictHostKeyChecking=no",
+        "-o",
+        "UserKnownHostsFile=/dev/null",
+        "-o",
+        "GlobalKnownHostsFile=/dev/null",
+    ]
+}
+
 fn classify_exit(status: &std::process::ExitStatus, stderr: &str) -> TmpErr {
     let s = stderr.to_lowercase();
     if s.contains("permission denied") || s.contains("authentications that can continue") {
@@ -580,6 +599,15 @@ mod tests {
     use super::*;
 
     #[test]
+    fn ssh_ignores_a_regenerated_host_key() {
+        let opts = ssh_host_key_bypass();
+        assert!(opts.contains(&"StrictHostKeyChecking=no"));
+        assert!(opts.contains(&"UserKnownHostsFile=/dev/null"));
+        assert!(opts.contains(&"GlobalKnownHostsFile=/dev/null"));
+        assert!(!opts.iter().any(|opt| opt.contains("accept-new")));
+    }
+
+    #[test]
     fn crc32_matches_zlib() {
         assert_eq!(crc32(b"123456789"), 0xCBF4_3926);
         assert_eq!(crc32(b""), 0);
@@ -598,7 +626,10 @@ mod tests {
         // recompute over the packet with the field zeroed placeholder-wise
         let mut copy = pkt.clone();
         copy[12..16].copy_from_slice(&CRC_PLACEHOLDER.to_be_bytes());
-        assert_eq!(crc32(&copy), u32::from_be_bytes([pkt[12], pkt[13], pkt[14], pkt[15]]));
+        assert_eq!(
+            crc32(&copy),
+            u32::from_be_bytes([pkt[12], pkt[13], pkt[14], pkt[15]])
+        );
     }
 
     #[test]
@@ -611,7 +642,10 @@ mod tests {
         assert_eq!(pkt[4], PT_PUSH); // ptype
         assert_eq!(pkt[5], 0); // err
         assert_eq!(u16::from_be_bytes([pkt[6], pkt[7]]), 7); // txid
-        assert_eq!(u32::from_be_bytes([pkt[8], pkt[9], pkt[10], pkt[11]]), crc32(b"{}"));
+        assert_eq!(
+            u32::from_be_bytes([pkt[8], pkt[9], pkt[10], pkt[11]]),
+            crc32(b"{}")
+        );
         assert_eq!(u32::from_be_bytes([pkt[12], pkt[13], pkt[14], pkt[15]]), 2); // total
         assert_eq!(u32::from_be_bytes([pkt[16], pkt[17], pkt[18], pkt[19]]), 0); // offset
         assert_eq!(&pkt[20..], b"{}");

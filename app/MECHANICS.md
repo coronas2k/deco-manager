@@ -491,8 +491,9 @@ not seen in the 25/10 emulator pass):
 - The SSH layer uses the system `ssh` (OpenSSH) with `-L` forwarding,
   `NumberOfPasswordPrompts=1`, `PubkeyAuthentication=no`; the account
   password travels via a 0700 ask-pass helper that is deleted the moment
-  the tunnel is up or refused. The unit's host key is pinned on first use
-  (`StrictHostKeyChecking=accept-new`).
+  the tunnel is up or refused. The unit's host key is ignored
+  (`StrictHostKeyChecking=no`, known-hosts files `/dev/null`) because
+  dropbear regenerates it on reboot.
 - Not verifiable without the person's TP-Link account: the exact message
   item keys (mapped defensively in `state.rs`) and the speed-test units
   (treated as Kbps, like every other Deco rate field).

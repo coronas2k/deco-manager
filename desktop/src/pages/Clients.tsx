@@ -105,6 +105,8 @@ export function Clients({ snapshot }: ClientsProps) {
                     return (
                       <Table.ColumnHeader
                         key={column.key}
+                        ps="3"
+                        pe="3"
                         aria-sort={
                           active
                             ? ascending
@@ -117,7 +119,7 @@ export function Clients({ snapshot }: ClientsProps) {
                           variant="ghost"
                           size="xs"
                           h="auto"
-                          px="1"
+                          px="0"
                           fontWeight="medium"
                           color="fg.muted"
                           onClick={() => chooseSort(column.key)}
@@ -139,15 +141,15 @@ export function Clients({ snapshot }: ClientsProps) {
               <Table.Body>
                 {rows.map((client) => (
                   <Table.Row key={client.mac || `${client.ip}-${client.name}`}>
-                    <Table.Cell>
+                    <Table.Cell ps="3" pe="3">
                       {client.name.trim() || client.mac || "—"}
                     </Table.Cell>
-                    <Table.Cell>{kindLabel(client.kind)}</Table.Cell>
-                    <Table.Cell>{connLabel(client.interface)}</Table.Cell>
-                    <Table.Cell>{client.ip || "—"}</Table.Cell>
-                    <Table.Cell>{client.mac || "—"}</Table.Cell>
-                    <Table.Cell>{rateLabel(client.down_kbps)}</Table.Cell>
-                    <Table.Cell>{rateLabel(client.up_kbps)}</Table.Cell>
+                    <Table.Cell ps="3" pe="3">{kindLabel(client.kind)}</Table.Cell>
+                    <Table.Cell ps="3" pe="3">{connLabel(client.interface)}</Table.Cell>
+                    <Table.Cell ps="3" pe="3">{client.ip || "—"}</Table.Cell>
+                    <Table.Cell ps="3" pe="3">{client.mac || "—"}</Table.Cell>
+                    <Table.Cell ps="3" pe="3">{rateLabel(client.down_kbps)}</Table.Cell>
+                    <Table.Cell ps="3" pe="3">{rateLabel(client.up_kbps)}</Table.Cell>
                   </Table.Row>
                 ))}
               </Table.Body>

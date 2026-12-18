@@ -23,7 +23,9 @@ pub enum Cmd {
     Pull,
     /// Scan the local network for Deco units (no login attempts).
     Discover,
-    SetClientFilter { mac: String },
+    SetClientFilter {
+        mac: String,
+    },
 }
 
 /// Results the worker thread sends back.
@@ -106,7 +108,8 @@ pub fn worker(rx: Receiver<Cmd>, tx: Sender<Ev>) {
                     }
                     let msg = "the app channel closed — sign in again on the Services page";
                     tx.send(Ev::TmpStatus(TmpState::Failed(msg.into()))).ok();
-                    tx.send(Ev::Status(ConnState::Failed { error: msg.into() })).ok();
+                    tx.send(Ev::Status(ConnState::Failed { error: msg.into() }))
+                        .ok();
                 }
                 tx.send(Ev::Snapshot(Box::new(data), log)).ok();
             }
@@ -127,10 +130,7 @@ pub fn worker(rx: Receiver<Cmd>, tx: Sender<Ev>) {
 
 /// Read the mesh, clients, WAN, Wi-Fi and the extra app-channel records.
 /// The bool is true when the TMP session itself died.
-pub fn full_pull(
-    tmp: &mut TmpClient,
-    client_filter: &str,
-) -> (NetData, Vec<CallRecord>, bool) {
+pub fn full_pull(tmp: &mut TmpClient, client_filter: &str) -> (NetData, Vec<CallRecord>, bool) {
     let mut data = NetData::default();
     data.client_filter = client_filter.to_string();
     let mut fail = 0u8;
@@ -182,8 +182,7 @@ pub fn full_pull(
                 let want = client_filter.to_ascii_lowercase();
                 let tagged = data.clients.iter().any(|c| !c.unit_mac.is_empty());
                 if tagged {
-                    data
-                        .clients
+                    data.clients
                         .retain(|c| c.unit_mac.eq_ignore_ascii_case(&want));
                 }
             }
@@ -232,11 +231,16 @@ pub fn full_pull(
                 data.apply_tmp_resource(&v);
             }
         }
-        if let Some(v) = step("speedtest 0x4010", tmp.get("speedtest 0x4010", tmp::op::SPEEDTEST))
-        {
+        if let Some(v) = step(
+            "speedtest 0x4010",
+            tmp.get("speedtest 0x4010", tmp::op::SPEEDTEST),
+        ) {
             data.tmp.apply_speedtest(&v);
         }
-        if let Some(v) = step("messages 0x4028", tmp.get("messages 0x4028", tmp::op::MESSAGES)) {
+        if let Some(v) = step(
+            "messages 0x4028",
+            tmp.get("messages 0x4028", tmp::op::MESSAGES),
+        ) {
             data.tmp.apply_messages(&v);
         }
         if let Some(v) = step(

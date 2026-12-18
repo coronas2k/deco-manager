@@ -48,7 +48,10 @@ pub enum ConnState {
     /// Logged in; the stok session is live.
     Connected { host: String, since: Instant },
     /// Wrong password (-5002). Attempts allowed before the lockout.
-    WrongPassword { failure_count: i64, attempts_allowed: i64 },
+    WrongPassword {
+        failure_count: i64,
+        attempts_allowed: i64,
+    },
     /// Too many failed attempts (-5003/-5007); locked for a while.
     Locked,
     /// The unit could not be reached, or the session dropped.
@@ -628,8 +631,7 @@ impl NetData {
                     .get("need_to_upgrade")
                     .and_then(|n| n.as_bool())
                     .unwrap_or(false)
-                    || d
-                        .get("needToUpgrade")
+                    || d.get("needToUpgrade")
                         .and_then(|n| n.as_bool())
                         .unwrap_or(false),
                 signal: signal_line(d),
@@ -645,11 +647,8 @@ impl NetData {
             }
         }
         // main unit first, then by mesh depth (the original's topology tree)
-        self.units.sort_by(|a, b| {
-            b.is_main()
-                .cmp(&a.is_main())
-                .then(a.mac.cmp(&b.mac))
-        });
+        self.units
+            .sort_by(|a, b| b.is_main().cmp(&a.is_main()).then(a.mac.cmp(&b.mac)));
     }
 
     pub fn apply_client_list(&mut self, v: &Value) {
@@ -670,7 +669,11 @@ impl NetData {
                 up_kbps: c.get("up_speed").and_then(|x| x.as_f64()).unwrap_or(0.0),
                 interface: {
                     let i = str_field(c, "interface");
-                    if i.is_empty() { str_field(c, "connection_type") } else { i }
+                    if i.is_empty() {
+                        str_field(c, "connection_type")
+                    } else {
+                        i
+                    }
                 },
                 connection_type: str_field(c, "connection_type"),
                 online: c.get("online").and_then(|o| o.as_bool()).unwrap_or(true),
@@ -686,7 +689,11 @@ impl NetData {
                     .iter()
                     .find_map(|k| {
                         let s = str_field(c, k);
-                        if s.is_empty() { None } else { Some(s) }
+                        if s.is_empty() {
+                            None
+                        } else {
+                            Some(s)
+                        }
                     })
                     .unwrap_or_default(),
             })
@@ -923,7 +930,6 @@ impl NetData {
             }
         }
     }
-
 }
 
 // ---- helpers -----------------------------------------------------------
@@ -1041,7 +1047,11 @@ fn absorb_iot_mlo(wifi: &mut WifiInfo, v: &Value) {
             }
         } else if let Some(band) = text_field(host, "band").or_else(|| text_field(v, "mlo_band")) {
             let label = band_label_of(&band);
-            wifi.mlo_band = if label.is_empty() { band } else { label.to_string() };
+            wifi.mlo_band = if label.is_empty() {
+                band
+            } else {
+                label.to_string()
+            };
         }
     }
     if let Some(on) = flag(v, "mlo_enable") {
@@ -1052,7 +1062,11 @@ fn absorb_iot_mlo(wifi: &mut WifiInfo, v: &Value) {
         if let Some(band) = text_field(v, "mlo_band") {
             wifi.mlo_seen = true;
             let label = band_label_of(&band);
-            wifi.mlo_band = if label.is_empty() { band } else { label.to_string() };
+            wifi.mlo_band = if label.is_empty() {
+                band
+            } else {
+                label.to_string()
+            };
         }
     }
 }
@@ -1150,7 +1164,11 @@ fn channel_text(v: &Value) -> Option<String> {
     match v.get("channel")? {
         Value::String(s) => {
             let s = s.trim();
-            if s.is_empty() { None } else { Some(s.to_string()) }
+            if s.is_empty() {
+                None
+            } else {
+                Some(s.to_string())
+            }
         }
         Value::Number(n) => Some(n.to_string()),
         _ => None,
@@ -1171,7 +1189,11 @@ fn status_text(v: &Value, key: &str) -> Option<String> {
     match v.get(key)? {
         Value::String(s) => {
             let s = s.trim();
-            if s.is_empty() { None } else { Some(s.to_string()) }
+            if s.is_empty() {
+                None
+            } else {
+                Some(s.to_string())
+            }
         }
         Value::Number(n) => Some(n.to_string()),
         Value::Bool(true) => Some("online".into()),
@@ -1206,7 +1228,8 @@ fn text_field(v: &Value, key: &str) -> Option<String> {
             .chars()
             .all(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '/' | '='));
     if looks_encoded {
-        if let Some(s) = b64_field(v, key).filter(|s| !s.is_empty() && s.chars().all(|c| !c.is_control()))
+        if let Some(s) =
+            b64_field(v, key).filter(|s| !s.is_empty() && s.chars().all(|c| !c.is_control()))
         {
             return Some(s);
         }
@@ -1261,7 +1284,11 @@ pub fn local_hour() -> f32 {
 
 pub fn local_time_label() -> String {
     let h = local_hour();
-    format!("Today {:.0}:{:02}", h.floor(), ((h.fract() * 60.0) as f32).floor())
+    format!(
+        "Today {:.0}:{:02}",
+        h.floor(),
+        ((h.fract() * 60.0) as f32).floor()
+    )
 }
 
 #[cfg(test)]
@@ -1441,7 +1468,11 @@ mod tests {
         }));
         assert_eq!(net.wifi.guest_ssid, "Guest");
         assert_eq!(net.wifi.ssid, "DecoHome");
-        assert!(net.wifi.bands.iter().any(|b| b.id == "band5_1" && b.channel == "44"));
+        assert!(net
+            .wifi
+            .bands
+            .iter()
+            .any(|b| b.id == "band5_1" && b.channel == "44"));
     }
 
     #[test]
@@ -1471,7 +1502,9 @@ mod tests {
         assert!(counted.performance.mem.is_none());
 
         let mut ratio = NetData::default();
-        ratio.apply_tmp_resource(&json!({ "mem_used": 256.0, "mem_total": 512.0, "cpu_usage": 4.0 }));
+        ratio.apply_tmp_resource(
+            &json!({ "mem_used": 256.0, "mem_total": 512.0, "cpu_usage": 4.0 }),
+        );
         assert_eq!(ratio.performance.mem, Some(0.5));
         assert_eq!(ratio.performance.cpu, Some(4.0));
     }
@@ -1546,9 +1579,8 @@ mod tests {
     fn failed_pull_is_not_an_empty_mesh() {
         let mut net = NetData::default();
         net.pulled_at = Some(Instant::now());
-        net.web_sync_summary = Some(
-            "App channel: 1/12 reads failed (first: device_list 0x400F)".into(),
-        );
+        net.web_sync_summary =
+            Some("App channel: 1/12 reads failed (first: device_list 0x400F)".into());
         let line = net.mesh_status_line();
         assert!(!line.contains("No Deco units are connected"));
         assert!(line.contains("reads failed"));

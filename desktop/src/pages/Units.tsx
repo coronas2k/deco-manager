@@ -19,8 +19,7 @@ function UnitRow({ unit, divided }: { unit: UiUnit; divided: boolean }) {
       justify="space-between"
       gap="3"
       minH="12"
-      ps={`${12 + unit.depth * 16}px`}
-      pe="3"
+      px="3"
       py="2"
       borderBottomWidth={divided ? "1px" : "0"}
       borderColor="border"

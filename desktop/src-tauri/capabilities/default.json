@@ -10,6 +10,7 @@
     "allow-disconnect",
     "allow-pull",
     "allow-discover",
-    "allow-set-client-filter"
+    "allow-set-client-filter",
+    "allow-saved-login"
   ]
 }

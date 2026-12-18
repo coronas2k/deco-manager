@@ -7,6 +7,7 @@ import {
   Menu,
   Portal,
   Stack,
+  Text,
 } from "@chakra-ui/react"
 import { useTheme } from "next-themes"
 import {
@@ -73,6 +74,9 @@ function AppearanceMenu() {
           aria-label="Settings"
           variant="ghost"
           size="sm"
+          h="28px"
+          w="28px"
+          minW="28px"
         >
           <LuSettings />
         </IconButton>
@@ -101,16 +105,41 @@ function AppearanceMenu() {
   )
 }
 
+function ConnectionStatus({ snapshot }: { snapshot: UiSnapshot }) {
+  const connected = snapshot.status === "connected"
+  const label = connected
+    ? snapshot.host || "Connected"
+    : snapshot.status === "connecting"
+      ? "Signing in"
+      : "Disconnected"
+
+  return (
+    <Flex align="center" gap="2" h="28px" px="2" mb="2" flexShrink={0}>
+      <Box
+        boxSize="8px"
+        borderRadius="full"
+        flexShrink={0}
+        bg={connected ? "green.400" : "yellow.400"}
+        aria-hidden
+      />
+      <Text fontSize="xs" color="fg.muted" truncate flex="1" title={label}>
+        {label}
+      </Text>
+      <AppearanceMenu />
+    </Flex>
+  )
+}
+
 export default function App() {
   const [page, setPage] = useState<PageId>("services")
   const [snapshot, setSnapshot] = useState<UiSnapshot>(latestSnapshot)
 
   useEffect(() => {
-    try {
-      void getCurrentWindow().setTitle("Deco")
-    } catch {
-      // The browser preview has no Tauri window.
-    }
+    void getCurrentWindow()
+      .setTitle("Deco")
+      .catch(() => {
+        // The browser preview has no window title permission.
+      })
   }, [])
 
   useEffect(() => {
@@ -177,15 +206,22 @@ export default function App() {
                 _hover={{ bg: selected ? "#1BCFEB" : "bg.muted" }}
                 onClick={() => setPage(item.id)}
               >
-                <Icon size={16} />
+                <Box
+                  as="span"
+                  display="inline-flex"
+                  alignItems="center"
+                  justifyContent="center"
+                  boxSize="16px"
+                  flexShrink={0}
+                >
+                  <Icon size={16} />
+                </Box>
                 {item.label}
               </Button>
             )
           })}
         </Stack>
-        <Flex px="2" pb="2" flexShrink={0}>
-          <AppearanceMenu />
-        </Flex>
+        <ConnectionStatus snapshot={snapshot} />
       </Flex>
       <Box flex="1" minW={0} h="100vh" overflow="hidden" bg="bg">
         {renderContent()}

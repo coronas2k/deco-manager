@@ -34,12 +34,10 @@
 
 use aes::cipher::{generic_array::GenericArray, BlockDecrypt, BlockEncrypt, KeyInit};
 use base64::Engine;
-use rsa::BigUint;
 use rsa::pkcs1v15::Pkcs1v15Encrypt;
 use rsa::traits::PublicKeyParts;
+use rsa::BigUint;
 use serde_json::{json, Value};
-
-
 
 /// One logged API call for the Services page.
 #[derive(Clone, Debug)]
@@ -68,7 +66,11 @@ impl ApiErr {
         match self {
             Self::Network(e) => format!("network error: {e}"),
             Self::Server(code, msg) => {
-                if msg.is_empty() { format!("server error {code}") } else { msg.clone() }
+                if msg.is_empty() {
+                    format!("server error {code}")
+                } else {
+                    msg.clone()
+                }
             }
             Self::Protocol(e) => format!("protocol error: {e}"),
         }
@@ -81,7 +83,10 @@ pub enum LoginOutcome {
     /// Login succeeded; the session token arrived.
     Ok { stok: String },
     /// Wrong password (-5002). Attempts left before the lockout.
-    WrongPassword { failure_count: i64, attempts_allowed: i64 },
+    WrongPassword {
+        failure_count: i64,
+        attempts_allowed: i64,
+    },
     /// Too many failed attempts (-5003); the web login is locked.
     Locked,
     /// Rejected for another reason (e.g. -5007).
@@ -127,7 +132,10 @@ impl DecoClient {
         let base = if host.starts_with("http") {
             host.trim_end_matches('/').to_string()
         } else {
-            format!("http://{}", host.trim_start_matches("http://").trim_end_matches('/'))
+            format!(
+                "http://{}",
+                host.trim_start_matches("http://").trim_end_matches('/')
+            )
         };
         Self {
             base,
@@ -147,7 +155,9 @@ impl DecoClient {
             if !name.eq_ignore_ascii_case("set-cookie") {
                 continue;
             }
-            let Some(v) = resp.header(&name) else { continue };
+            let Some(v) = resp.header(&name) else {
+                continue;
+            };
             let pair = v.split(';').next().unwrap_or(v).trim().to_string();
             if pair.is_empty() {
                 continue;
@@ -193,11 +203,7 @@ impl DecoClient {
     fn post_plain(&mut self, path: &str, body: &Value) -> Result<Value, ApiErr> {
         let url = format!("{}/cgi-bin/luci/;stok=/{}", self.base, path);
         let resp = self
-            .with_web_headers(
-                self.http
-                    .post(&url)
-                    .set("Content-Type", "application/json"),
-            )
+            .with_web_headers(self.http.post(&url).set("Content-Type", "application/json"))
             .send_json(body.clone())
             .map_err(|e| ApiErr::Network(err_text(&e)))?;
         self.absorb_set_cookie(&resp);
@@ -213,12 +219,13 @@ impl DecoClient {
     /// verified against the live unit (browser walkthrough evidence
     /// ev_169ab4a13f21…).
     fn post_encrypted(&mut self, path: &str, body: &Value) -> Result<Value, ApiErr> {
-        let plain = serde_json::to_string(body)
-            .map_err(|e| ApiErr::Protocol(format!("serialize: {e}")))?;
+        let plain =
+            serde_json::to_string(body).map_err(|e| ApiErr::Protocol(format!("serialize: {e}")))?;
         let (sign, data, data_len, stok, key, iv) = {
-            let session = self.session.as_ref().ok_or_else(|| {
-                ApiErr::Protocol("no session; connect first".into())
-            })?;
+            let session = self
+                .session
+                .as_ref()
+                .ok_or_else(|| ApiErr::Protocol("no session; connect first".into()))?;
             let data = aes_encrypt_b64(plain.as_bytes(), &session.key, &session.iv);
             let data_len = data.len() as u64;
             let sign = session.sign(&data);
@@ -231,17 +238,10 @@ impl DecoClient {
                 session.iv,
             )
         };
-        let url = format!(
-            "{}/cgi-bin/luci/;stok={}/{}",
-            self.base, stok, path
-        );
+        let url = format!("{}/cgi-bin/luci/;stok={}/{}", self.base, stok, path);
         let form = format!("sign={}&data={}", sign, urlencode(&data));
         let resp = self
-            .with_web_headers(
-                self.http
-                    .post(&url)
-                    .set("Content-Type", "application/json"),
-            )
+            .with_web_headers(self.http.post(&url).set("Content-Type", "application/json"))
             .send_string(form.as_str())
             .map_err(|e| ApiErr::Network(err_text(&e)))?;
         self.absorb_set_cookie(&resp);
@@ -251,9 +251,7 @@ impl DecoClient {
         let enc = val
             .get("data")
             .and_then(|d| d.as_str())
-            .ok_or_else(|| {
-                ApiErr::Protocol("answer JSON had no data field".into())
-            })?;
+            .ok_or_else(|| ApiErr::Protocol("answer JSON had no data field".into()))?;
         if enc.is_empty() {
             return Err(ApiErr::Server(
                 -2,
@@ -308,10 +306,8 @@ impl DecoClient {
             .and_then(|p| p.as_array())
             .cloned()
             .ok_or_else(|| ApiErr::Protocol("keys answer missing result.password".into()))?;
-        let n = biguint_from_hex(pair[0].as_str().unwrap_or(""))
-            .map_err(ApiErr::Protocol)?;
-        let e = biguint_from_hex(pair[1].as_str().unwrap_or(""))
-            .map_err(ApiErr::Protocol)?;
+        let n = biguint_from_hex(pair[0].as_str().unwrap_or("")).map_err(ApiErr::Protocol)?;
+        let e = biguint_from_hex(pair[1].as_str().unwrap_or("")).map_err(ApiErr::Protocol)?;
         self.log("login?form=keys", "ok", true);
         Ok((n, e))
     }
@@ -329,10 +325,8 @@ impl DecoClient {
             .and_then(|p| p.as_array())
             .cloned()
             .ok_or_else(|| ApiErr::Protocol("auth answer missing result.key".into()))?;
-        let n = biguint_from_hex(key[0].as_str().unwrap_or(""))
-            .map_err(ApiErr::Protocol)?;
-        let e = biguint_from_hex(key[1].as_str().unwrap_or(""))
-            .map_err(ApiErr::Protocol)?;
+        let n = biguint_from_hex(key[0].as_str().unwrap_or("")).map_err(ApiErr::Protocol)?;
+        let e = biguint_from_hex(key[1].as_str().unwrap_or("")).map_err(ApiErr::Protocol)?;
         let seq = v
             .pointer("/result/seq")
             .and_then(|s| s.as_u64())
@@ -348,8 +342,7 @@ impl DecoClient {
 
         // RSA-encrypt the password with the password key (hex, lowercase —
         // encrypt.js BigInteger.toString(16)).
-        let enc_pwd = rsa_encrypt(password.as_bytes(), &pwd_n, &pwd_e)
-            .map_err(ApiErr::Protocol)?;
+        let enc_pwd = rsa_encrypt(password.as_bytes(), &pwd_n, &pwd_e).map_err(ApiErr::Protocol)?;
 
         // Random 16-digit AES key/iv (tpEncrypt.js genKey).
         let key = digit_string();
@@ -362,7 +355,13 @@ impl DecoClient {
         let plain = serde_json::to_string(&body).map_err(|e| ApiErr::Protocol(e.to_string()))?;
         let data = aes_encrypt_b64(plain.as_bytes(), &key, &iv);
         let sign = sign_hex(
-            &format!("k={}&i={}&h={}&s={}", as_str(&key), as_str(&iv), hash, seq + data.len() as u64),
+            &format!(
+                "k={}&i={}&h={}&s={}",
+                as_str(&key),
+                as_str(&iv),
+                hash,
+                seq + data.len() as u64
+            ),
             &sign_n,
             &sign_e,
         );
@@ -370,7 +369,10 @@ impl DecoClient {
         let resp = self
             .with_web_headers(
                 self.http
-                    .post(&format!("{}/cgi-bin/luci/;stok=/login?form=login", self.base))
+                    .post(&format!(
+                        "{}/cgi-bin/luci/;stok=/login?form=login",
+                        self.base
+                    ))
                     .set("Content-Type", "application/json"),
             )
             .send_string(&format!("sign={}&data={}", sign, urlencode(&data)))
@@ -384,12 +386,17 @@ impl DecoClient {
         if enc.is_empty() {
             // The unit answers {"data":""} when it cannot process the
             // request at all (same shape as an expired stok).
-            self.log("login?form=login", "empty answer — handshake rejected", false);
+            self.log(
+                "login?form=login",
+                "empty answer — handshake rejected",
+                false,
+            );
             return Err(ApiErr::Protocol(
                 "the unit returned an empty answer to the login request".into(),
             ));
         }
-        let bytes = aes_decrypt_b64(enc, &key, &iv).map_err(|e| ApiErr::Protocol(format!("decrypt: {e}")))?;
+        let bytes = aes_decrypt_b64(enc, &key, &iv)
+            .map_err(|e| ApiErr::Protocol(format!("decrypt: {e}")))?;
         let inner: Value = serde_json::from_slice(&bytes)
             .map_err(|e| ApiErr::Protocol(format!("decrypted JSON: {e}")))?;
         let code = inner
@@ -423,10 +430,19 @@ impl DecoClient {
                 Ok(LoginOutcome::Ok { stok })
             }
             -5002 => {
-                let fc = result.get("failureCount").and_then(|v| v.as_i64()).unwrap_or(0);
-                let aa = result.get("attemptsAllowed").and_then(|v| v.as_i64()).unwrap_or(0);
+                let fc = result
+                    .get("failureCount")
+                    .and_then(|v| v.as_i64())
+                    .unwrap_or(0);
+                let aa = result
+                    .get("attemptsAllowed")
+                    .and_then(|v| v.as_i64())
+                    .unwrap_or(0);
                 self.log("login?form=login", "wrong password", false);
-                Ok(LoginOutcome::WrongPassword { failure_count: fc, attempts_allowed: aa })
+                Ok(LoginOutcome::WrongPassword {
+                    failure_count: fc,
+                    attempts_allowed: aa,
+                })
             }
             -5003 | -5007 => {
                 self.log("login?form=login", format!("locked ({code})"), false);
@@ -521,10 +537,7 @@ impl DecoClient {
 
     /// Reboot one or more units: /admin/device?form=system.
     pub fn reboot(&mut self, mac_list: &[String]) -> Result<Value, ApiErr> {
-        let macs: Vec<Value> = mac_list
-            .iter()
-            .map(|m| json!({ "mac": m }))
-            .collect();
+        let macs: Vec<Value> = mac_list.iter().map(|m| json!({ "mac": m })).collect();
         self.call(
             "admin/device?form=system",
             "admin/device?form=system",
@@ -577,13 +590,10 @@ pub fn discover_decos() -> Vec<FoundDeco> {
                 {
                     return;
                 }
-                results
-                    .lock()
-                    .expect("discovery results")
-                    .push(FoundDeco {
-                        ip: host,
-                        ssid: String::new(),
-                    });
+                results.lock().expect("discovery results").push(FoundDeco {
+                    ip: host,
+                    ssid: String::new(),
+                });
             });
         }
     });
@@ -780,9 +790,7 @@ fn urlencode(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     for b in s.bytes() {
         match b {
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'*' | b'.' | b'-' => {
-                out.push(b as char)
-            }
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'*' | b'.' | b'-' => out.push(b as char),
             _ => out.push_str(&format!("%{:02X}", b)),
         }
     }
@@ -837,5 +845,4 @@ mod tests {
         assert!(!note.contains("data="));
         assert_eq!(note, "protocol error");
     }
-
 }

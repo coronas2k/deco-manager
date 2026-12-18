@@ -248,6 +248,9 @@ Protocol per  **pydeco-tmp**
    the app opens an SSH session with the **TP-Link account** credentials
    (`username = hex(SHA-1(email))`, `password = the account password`,
    one attempt) and tunnels to the TMP daemon at `127.0.0.1:20002`.
+   After a successful sign-in the desktop stores that password in the macOS
+   keychain and uses it on the next launch. The password is not written into
+   the UI snapshot, the page, or logs.
    Key property: on this transport there is **no application handshake** —
    opening the channel is the connection. Sending the raw-TCP `[1,1,1,0]`
    CONNECT corrupts the session.
@@ -283,8 +286,8 @@ shapes are still unconfirmed by capture):
 | `0x4317` | per-device resources (filtered by `device_id`) | CPU / memory |
 
 The app reaches the SSH layer through the system `ssh` binary with a
-`-L` forward (one password prompt, pubkey disabled, host key pinned on
-first use). On this unit, speed test, messages, QoS and parental reads
+`-L` forward (one password prompt, pubkey disabled, host key ignored
+because dropbear regenerates it on reboot). On this unit, speed test, messages, QoS and parental reads
 already answered over this channel. The mesh opcodes are the ones pydeco
 marked live-confirmed; their field names are mapped defensively because
 the captured payload shapes are not published in full. Discovery looks

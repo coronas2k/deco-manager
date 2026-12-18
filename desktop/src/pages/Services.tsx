@@ -1,31 +1,59 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import {
   Box,
   Button,
+  Combobox,
   Field,
   Flex,
   IconButton,
   Input,
-  SimpleGrid,
+  Portal,
+  Stack,
   Text,
-  Wrap,
+  useListCollection,
 } from "@chakra-ui/react"
 import { Page } from "@/components/chrome"
 import { LuEye, LuEyeOff } from "react-icons/lu"
-import { connect, disconnect, discover, pull } from "@/lib/mesh"
+import { connect, disconnect, discover, pull, savedLogin } from "@/lib/mesh"
 import type { FoundUnit, UiSnapshot } from "@/lib/types"
 
 type ServicesProps = {
   snapshot: UiSnapshot
 }
 
+const controlH = "36px"
+
 export function Services({ snapshot }: ServicesProps) {
   const [host, setHost] = useState("")
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
   const [showPassword, setShowPassword] = useState(false)
-  const [found, setFound] = useState<FoundUnit[]>([])
   const [actionError, setActionError] = useState("")
+  const [saved, setSaved] = useState(false)
+  const [scanning, setScanning] = useState(false)
+
+  const { collection, set, filter } = useListCollection<FoundUnit>({
+    initialItems: [],
+    itemToString: (unit) => unit.ip,
+    itemToValue: (unit) => unit.ip,
+    filter: (itemText, filterText) =>
+      itemText.toLowerCase().includes(filterText.trim().toLowerCase()),
+  })
+
+  useEffect(() => {
+    let cancelled = false
+    void savedLogin()
+      .then((login) => {
+        if (cancelled || !login) return
+        setSaved(true)
+        setHost((current) => current || login.host)
+        setEmail((current) => current || login.email)
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   const connected = snapshot.status === "connected"
   const errorText =
@@ -45,12 +73,18 @@ export function Services({ snapshot }: ServicesProps) {
     }
   }
 
-  async function handleDiscover() {
+  async function refreshFound() {
+    setScanning(true)
     setActionError("")
     try {
-      setFound(await discover())
+      const units = await discover()
+      set(units)
+      filter("")
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : String(err))
+      const message = err instanceof Error ? err.message : String(err)
+      if (message !== "discover already in progress") setActionError(message)
+    } finally {
+      setScanning(false)
     }
   }
 
@@ -72,21 +106,8 @@ export function Services({ snapshot }: ServicesProps) {
     }
   }
 
-  const statusLine =
-    snapshot.status === "connecting"
-      ? "Signing in…"
-      : snapshot.status === "connected"
-        ? `Signed in to ${snapshot.host || host}`
-        : ""
-
   return (
     <Page title="Services">
-      {statusLine ? (
-        <Text color="fg.muted" mb="3">
-          {statusLine}
-        </Text>
-      ) : null}
-
       <Box
         borderWidth="1px"
         borderColor="border"
@@ -94,85 +115,128 @@ export function Services({ snapshot }: ServicesProps) {
         bg="bg.panel"
         p="4"
       >
-      <SimpleGrid columns={{ base: 1, md: 2 }} gap="4" alignItems="end">
-        <Field.Root gridColumn={{ md: "1 / -1" }}>
-          <Field.Label>Deco address</Field.Label>
-          <Input
-            value={host}
-            onChange={(e) => setHost(e.target.value)}
-            autoComplete="off"
-          />
-        </Field.Root>
-
-        <Field.Root w="full">
-          <Field.Label>Account email</Field.Label>
-          <Input
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            autoComplete="username"
-          />
-        </Field.Root>
-
-        <Field.Root w="full">
-          <Field.Label>Account password</Field.Label>
-          <Flex gap="2" w="full">
-            <Input
-              flex="1"
-              minW="0"
-              type={showPassword ? "text" : "password"}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              autoComplete="current-password"
-            />
-            <IconButton
-              aria-label={showPassword ? "Hide password" : "Show password"}
-              variant="outline"
-              onClick={() => setShowPassword((v) => !v)}
-            >
-              {showPassword ? <LuEyeOff /> : <LuEye />}
-            </IconButton>
-          </Flex>
-        </Field.Root>
-
-        <Flex gridColumn={{ md: "1 / -1" }} justify="flex-end" gap="2" wrap="wrap">
-          {connected ? (
-            <Button variant="outline" onClick={() => void handlePull()}>
-              Refresh data now
-            </Button>
-          ) : null}
-          {connected ? (
-            <Button variant="outline" onClick={() => void handleDisconnect()}>
-              Disconnect
-            </Button>
-          ) : null}
-          <Button variant="outline" onClick={() => void handleDiscover()}>
-            Find my Deco
-          </Button>
-          <Button
-            onClick={() => void handleConnect()}
-            loading={snapshot.status === "connecting"}
-          >
-            Connect
-          </Button>
-        </Flex>
-      </SimpleGrid>
-      </Box>
-
-      {found.length > 0 ? (
-        <Wrap gap="2">
-          {found.map((unit) => (
-            <Button
-              key={unit.ip}
-              variant="outline"
+        <Stack gap="3">
+          <Field.Root>
+            <Field.Label>Deco address</Field.Label>
+            <Combobox.Root
+              collection={collection}
+              inputValue={host}
+              allowCustomValue
+              openOnClick
               size="sm"
-              onClick={() => setHost(unit.ip)}
+              w="full"
+              onInputValueChange={(details) => {
+                setHost(details.inputValue)
+                filter(details.inputValue)
+              }}
+              onValueChange={(details) => {
+                const next = details.value[0]
+                if (next) setHost(next)
+              }}
+              onOpenChange={(details) => {
+                if (details.open) void refreshFound()
+              }}
             >
-              {unit.ssid ? `${unit.ip} (${unit.ssid})` : unit.ip}
+              <Combobox.Control h={controlH}>
+                <Combobox.Input placeholder="Select or type an address" h={controlH} />
+                <Combobox.IndicatorGroup>
+                  <Combobox.Trigger />
+                </Combobox.IndicatorGroup>
+              </Combobox.Control>
+              <Portal>
+                <Combobox.Positioner>
+                  <Combobox.Content>
+                    <Combobox.Empty>
+                      {scanning ? "Looking for Decos…" : "No Decos found"}
+                    </Combobox.Empty>
+                    <Combobox.List>
+                      {collection.items.map((unit) => (
+                        <Combobox.Item key={unit.ip} item={unit}>
+                          <Combobox.ItemText>
+                            {unit.ssid ? `${unit.ip} · ${unit.ssid}` : unit.ip}
+                          </Combobox.ItemText>
+                        </Combobox.Item>
+                      ))}
+                    </Combobox.List>
+                  </Combobox.Content>
+                </Combobox.Positioner>
+              </Portal>
+            </Combobox.Root>
+          </Field.Root>
+
+          <Flex gap="3" align="start">
+            <Field.Root flex="1" minW="0">
+              <Field.Label>Account email</Field.Label>
+              <Input
+                h={controlH}
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                autoComplete="username"
+              />
+            </Field.Root>
+
+            <Field.Root flex="1" minW="0">
+              <Field.Label>Account password</Field.Label>
+              <Box position="relative">
+                <Input
+                  h={controlH}
+                  pe="10"
+                  type={showPassword ? "text" : "password"}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  autoComplete="current-password"
+                />
+                <IconButton
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  variant="ghost"
+                  position="absolute"
+                  top="1px"
+                  right="1px"
+                  h="34px"
+                  w="34px"
+                  minW="34px"
+                  onClick={() => setShowPassword((v) => !v)}
+                >
+                  {showPassword ? <LuEyeOff /> : <LuEye />}
+                </IconButton>
+              </Box>
+            </Field.Root>
+          </Flex>
+
+          {saved && password.length === 0 ? (
+            <Text color="fg.muted" fontSize="xs">
+              Saved on this Mac. Leave the password blank to use it.
+            </Text>
+          ) : null}
+
+          <Flex justify="flex-end" gap="2">
+            {connected ? (
+              <Button variant="outline" size="sm" h={controlH} onClick={() => void handlePull()}>
+                Refresh data now
+              </Button>
+            ) : null}
+            {connected ? (
+              <Button
+                variant="outline"
+                size="sm"
+                h={controlH}
+                onClick={() => void handleDisconnect()}
+              >
+                Disconnect
+              </Button>
+            ) : null}
+            <Button
+              size="sm"
+              h={controlH}
+              onClick={() => void handleConnect()}
+              loading={snapshot.status === "connecting"}
+            >
+              Connect
             </Button>
-          ))}
-        </Wrap>
-      ) : null}
+          </Flex>
+        </Stack>
+      </Box>
 
       {errorText ? (
         <Text color="fg.error" mt="3">
