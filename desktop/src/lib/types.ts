@@ -16,6 +16,9 @@ export interface UiUnit {
   main: boolean
   depth: number
   firmware: string
+  parent_mac: string
+  need_upgrade: boolean
+  new_version: string
 }
 
 export interface UiWifiBand {
@@ -32,6 +35,7 @@ export interface UiMessage {
   title: string
   detail: string
   time_unix: number
+  read: boolean
 }
 
 export interface UiClient {
@@ -42,6 +46,10 @@ export interface UiClient {
   down_kbps: number
   up_kbps: number
   interface: string
+  online: boolean
+  internet_paused: boolean
+  enable_priority: boolean
+  unit_mac: string
 }
 
 export interface UiSnapshot {
@@ -59,6 +67,7 @@ export interface UiSnapshot {
   units_reported: boolean
   clients: UiClient[]
   clients_reported: boolean
+  client_filter: string
   cpu: number | null
   mem: number | null
   ssid: string
@@ -72,9 +81,13 @@ export interface UiSnapshot {
   speed_down: number | null
   speed_up: number | null
   speed_ping: number | null
+  speed_score: number | null
+  speed_when_unix: number | null
   message_count: number
+  messages_reported: boolean
   messages: UiMessage[]
   parental: string
+  pulled_at_unix: number | null
   sync_summary: string
   log: UiLogLine[]
 }

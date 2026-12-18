@@ -82,6 +82,7 @@ pub fn worker(rx: Receiver<Cmd>, tx: Sender<Ev>) {
                 email,
                 account_password,
             } => {
+                client_filter = String::from("default");
                 if let Some(mut t) = tmp.take() {
                     t.close();
                 }
@@ -116,6 +117,7 @@ pub fn worker(rx: Receiver<Cmd>, tx: Sender<Ev>) {
                 }
             }
             Cmd::Disconnect => {
+                client_filter = String::from("default");
                 if let Some(mut t) = tmp.take() {
                     t.close();
                 }
@@ -298,6 +300,10 @@ fn finish(
         ))
     };
     data.pulled_at = Some(Instant::now());
+    data.pulled_at_unix = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .ok()
+        .map(|d| d.as_secs() as i64);
     (data, tmp.log.clone(), dead)
 }
 

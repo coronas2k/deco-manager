@@ -120,3 +120,36 @@ export function unitTitle(nickname: string, main: boolean): string {
   if (nickname.trim()) return nickname
   return main ? "Main Deco" : "Deco satellite"
 }
+
+const timestampFormatter = new Intl.DateTimeFormat(undefined, {
+  month: "short",
+  day: "numeric",
+  hour: "numeric",
+  minute: "2-digit",
+})
+
+const clockTimeFormatter = new Intl.DateTimeFormat(undefined, {
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+  hourCycle: "h23",
+})
+
+function unixToDate(unix: number | null | undefined): Date | null {
+  if (unix === null || unix === undefined || !Number.isFinite(unix) || unix <= 0) {
+    return null
+  }
+  const ms = unix > 1e12 ? unix : unix * 1000
+  const date = new Date(ms)
+  return Number.isNaN(date.getTime()) ? null : date
+}
+
+export function formatTimestamp(unix: number | null | undefined): string {
+  const date = unixToDate(unix)
+  return date ? timestampFormatter.format(date) : ""
+}
+
+export function formatClockTime(unix: number | null | undefined): string {
+  const date = unixToDate(unix)
+  return date ? clockTimeFormatter.format(date) : ""
+}

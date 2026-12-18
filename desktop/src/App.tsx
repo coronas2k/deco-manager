@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import {
   Box,
   Button,
@@ -23,7 +23,7 @@ import {
 import type { IconType } from "react-icons"
 import { getCurrentWindow } from "@tauri-apps/api/window"
 import { emptySnapshot } from "@/lib/empty-snapshot"
-import { currentSnapshot, listenSnapshot, savedLogin } from "@/lib/mesh"
+import { currentSnapshot, listenSnapshot, pull, savedLogin } from "@/lib/mesh"
 import type { UiSnapshot } from "@/lib/types"
 import { About } from "@/pages/About"
 import { Clients } from "@/pages/Clients"
@@ -60,7 +60,21 @@ const APPEARANCE = [
   { value: "system", label: "System" },
 ] as const
 
-function AppearanceMenu() {
+const AUTO_REFRESH = [
+  { value: "on", label: "On (15 s)" },
+  { value: "off", label: "Off" },
+] as const
+
+const AUTO_REFRESH_MS = 15_000
+const REFRESH_TIMEOUT_MS = 30_000
+
+function AppearanceMenu({
+  autoRefresh,
+  onAutoRefreshChange,
+}: {
+  autoRefresh: boolean
+  onAutoRefreshChange: (enabled: boolean) => void
+}) {
   const { theme, setTheme } = useTheme()
   const current =
     theme === "light" || theme === "dark" || theme === "system"
@@ -83,7 +97,7 @@ function AppearanceMenu() {
       </Menu.Trigger>
       <Portal>
         <Menu.Positioner>
-          <Menu.Content minW="10rem">
+          <Menu.Content minW="11rem">
             <Menu.ItemGroup>
               <Menu.ItemGroupLabel>Appearance</Menu.ItemGroupLabel>
               <Menu.RadioItemGroup
@@ -98,6 +112,23 @@ function AppearanceMenu() {
                 ))}
               </Menu.RadioItemGroup>
             </Menu.ItemGroup>
+            <Menu.Separator />
+            <Menu.ItemGroup>
+              <Menu.ItemGroupLabel>Auto-refresh</Menu.ItemGroupLabel>
+              <Menu.RadioItemGroup
+                value={autoRefresh ? "on" : "off"}
+                onValueChange={(details) =>
+                  onAutoRefreshChange(details.value === "on")
+                }
+              >
+                {AUTO_REFRESH.map((item) => (
+                  <Menu.RadioItem key={item.value} value={item.value}>
+                    {item.label}
+                    <Menu.ItemIndicator />
+                  </Menu.RadioItem>
+                ))}
+              </Menu.RadioItemGroup>
+            </Menu.ItemGroup>
           </Menu.Content>
         </Menu.Positioner>
       </Portal>
@@ -105,7 +136,15 @@ function AppearanceMenu() {
   )
 }
 
-function ConnectionStatus({ snapshot }: { snapshot: UiSnapshot }) {
+function ConnectionStatus({
+  snapshot,
+  autoRefresh,
+  onAutoRefreshChange,
+}: {
+  snapshot: UiSnapshot
+  autoRefresh: boolean
+  onAutoRefreshChange: (enabled: boolean) => void
+}) {
   const connected = snapshot.status === "connected"
   const label = connected
     ? snapshot.host || "Connected"
@@ -125,7 +164,10 @@ function ConnectionStatus({ snapshot }: { snapshot: UiSnapshot }) {
       <Text fontSize="xs" color="fg.muted" truncate flex="1" title={label}>
         {label}
       </Text>
-      <AppearanceMenu />
+      <AppearanceMenu
+        autoRefresh={autoRefresh}
+        onAutoRefreshChange={onAutoRefreshChange}
+      />
     </Flex>
   )
 }
@@ -134,7 +176,28 @@ export default function App() {
   const [page, setPage] = useState<PageId>("services")
   const [snapshot, setSnapshot] = useState<UiSnapshot>(latestSnapshot)
   const [hasSavedLogin, setHasSavedLogin] = useState(false)
+  const [autoRefresh, setAutoRefresh] = useState(true)
+  const [refreshing, setRefreshing] = useState(false)
+  const [pollTick, setPollTick] = useState(0)
+  const [isVisible, setIsVisible] = useState(() =>
+    typeof document === "undefined" ? true : document.visibilityState === "visible",
+  )
   const autoNavDoneRef = useRef(false)
+  const refreshingRef = useRef(false)
+  const refreshTimeoutRef = useRef<number | null>(null)
+
+  const clearRefreshTimeout = useCallback(() => {
+    if (refreshTimeoutRef.current !== null) {
+      window.clearTimeout(refreshTimeoutRef.current)
+      refreshTimeoutRef.current = null
+    }
+  }, [])
+
+  useEffect(() => {
+    return () => {
+      clearRefreshTimeout()
+    }
+  }, [clearRefreshTimeout])
 
   useEffect(() => {
     void getCurrentWindow()
@@ -145,6 +208,16 @@ export default function App() {
   }, [])
 
   useEffect(() => {
+    const onVisibilityChange = () => {
+      setIsVisible(document.visibilityState === "visible")
+    }
+    document.addEventListener("visibilitychange", onVisibilityChange)
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibilityChange)
+    }
+  }, [])
+
+  useEffect(() => {
     let cancelled = false
     let receivedEvent = false
     let unlisten: (() => void) | undefined
@@ -152,8 +225,12 @@ export default function App() {
     void listenSnapshot((snap) => {
       if (cancelled) return
       receivedEvent = true
+      clearRefreshTimeout()
+      refreshingRef.current = false
+      setRefreshing(false)
       latestSnapshot = snap
       setSnapshot(snap)
+      setPollTick((t) => t + 1)
     })
       .then((fn) => {
         if (cancelled) {
@@ -175,7 +252,7 @@ export default function App() {
       cancelled = true
       unlisten?.()
     }
-  }, [])
+  }, [clearRefreshTimeout])
 
   useEffect(() => {
     let cancelled = false
@@ -209,6 +286,45 @@ export default function App() {
     }
   }, [hasSavedLogin, snapshot.status, snapshot.log.length])
 
+  const handleRefresh = useCallback(async (): Promise<string | null> => {
+    if (refreshingRef.current) return null
+    refreshingRef.current = true
+    setRefreshing(true)
+    clearRefreshTimeout()
+    refreshTimeoutRef.current = window.setTimeout(() => {
+      refreshTimeoutRef.current = null
+      refreshingRef.current = false
+      setRefreshing(false)
+      setPollTick((t) => t + 1)
+    }, REFRESH_TIMEOUT_MS)
+    try {
+      await pull()
+      return null
+    } catch (err) {
+      clearRefreshTimeout()
+      refreshingRef.current = false
+      setRefreshing(false)
+      setPollTick((t) => t + 1)
+      return err instanceof Error ? err.message : String(err)
+    }
+  }, [clearRefreshTimeout])
+
+  useEffect(() => {
+    if (!autoRefresh || snapshot.status !== "connected" || !isVisible) {
+      return
+    }
+    const timer = window.setTimeout(() => {
+      if (!refreshingRef.current) {
+        void handleRefresh()
+      } else {
+        setPollTick((t) => t + 1)
+      }
+    }, AUTO_REFRESH_MS)
+    return () => {
+      window.clearTimeout(timer)
+    }
+  }, [autoRefresh, snapshot.status, isVisible, pollTick, handleRefresh])
+
   function handleSelectPage(nextPage: PageId) {
     autoNavDoneRef.current = true
     setPage(nextPage)
@@ -217,19 +333,55 @@ export default function App() {
   function renderContent() {
     switch (page) {
       case "dashboard":
-        return <Dashboard snapshot={snapshot} />
+        return (
+          <Dashboard
+            snapshot={snapshot}
+            refreshing={refreshing}
+            onRefresh={() => void handleRefresh()}
+          />
+        )
       case "units":
-        return <Units snapshot={snapshot} />
+        return (
+          <Units
+            snapshot={snapshot}
+            refreshing={refreshing}
+            onRefresh={() => void handleRefresh()}
+          />
+        )
       case "clients":
-        return <Clients snapshot={snapshot} />
+        return (
+          <Clients
+            snapshot={snapshot}
+            refreshing={refreshing}
+            onRefresh={() => void handleRefresh()}
+          />
+        )
       case "wifi":
-        return <Wifi snapshot={snapshot} />
+        return (
+          <Wifi
+            snapshot={snapshot}
+            refreshing={refreshing}
+            onRefresh={() => void handleRefresh()}
+          />
+        )
       case "messages":
-        return <Messages snapshot={snapshot} />
+        return (
+          <Messages
+            snapshot={snapshot}
+            refreshing={refreshing}
+            onRefresh={() => void handleRefresh()}
+          />
+        )
       case "services":
-        return <Services snapshot={snapshot} />
+        return (
+          <Services
+            snapshot={snapshot}
+            refreshing={refreshing}
+            onRefresh={handleRefresh}
+          />
+        )
       case "about":
-        return <About snapshot={snapshot} />
+        return <About snapshot={snapshot} autoRefresh={autoRefresh} />
     }
   }
 
@@ -279,7 +431,11 @@ export default function App() {
             )
           })}
         </Stack>
-        <ConnectionStatus snapshot={snapshot} />
+        <ConnectionStatus
+          snapshot={snapshot}
+          autoRefresh={autoRefresh}
+          onAutoRefreshChange={setAutoRefresh}
+        />
       </Flex>
       <Box flex="1" minW={0} h="100vh" overflow="hidden" bg="bg">
         {renderContent()}

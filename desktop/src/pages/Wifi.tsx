@@ -1,9 +1,11 @@
 import { Stack } from "@chakra-ui/react"
-import { Group, GroupRow, Page } from "@/components/chrome"
+import { Group, GroupRow, Page, SyncStatus } from "@/components/chrome"
 import type { UiSnapshot, UiWifiBand } from "@/lib/types"
 
 type WifiProps = {
   snapshot: UiSnapshot
+  refreshing: boolean
+  onRefresh: () => void
 }
 
 function shown(value: string): string {
@@ -22,10 +24,20 @@ function bandValue(band: UiWifiBand): string {
   return parts.length > 0 ? parts.join(" · ") : "Not reported"
 }
 
-export function Wifi({ snapshot }: WifiProps) {
+export function Wifi({ snapshot, refreshing, onRefresh }: WifiProps) {
   const bands = snapshot.wifi_bands
   return (
-    <Page title="Wi-Fi">
+    <Page
+      title="Wi-Fi"
+      trailing={
+        <SyncStatus
+          pulledAtUnix={snapshot.pulled_at_unix}
+          connected={snapshot.status === "connected"}
+          refreshing={refreshing}
+          onRefresh={onRefresh}
+        />
+      }
+    >
       <Stack gap="3">
         <Group>
           <GroupRow label="SSID" value={shown(snapshot.ssid)} />

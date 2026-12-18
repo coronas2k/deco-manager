@@ -113,16 +113,30 @@ impl DecoUnit {
     }
     /// Depth in the mesh tree (0 = main).
     pub fn depth(&self, units: &[DecoUnit]) -> usize {
+        if self.is_main() {
+            return 0;
+        }
         let mut depth = 0;
-        let mut mac = self.parent_mac.clone();
-        for _ in 0..8 {
-            if mac.is_empty() {
+        let mut visited: Vec<&str> = Vec::new();
+        if !self.mac.is_empty() {
+            visited.push(self.mac.as_str());
+        }
+        let mut mac = self.parent_mac.as_str();
+        while !mac.is_empty() {
+            if visited.iter().any(|seen| seen.eq_ignore_ascii_case(mac)) {
                 break;
             }
-            match units.iter().find(|u| u.mac == mac) {
+            match units
+                .iter()
+                .find(|u| !u.mac.is_empty() && u.mac.eq_ignore_ascii_case(mac))
+            {
                 Some(parent) => {
                     depth += 1;
-                    mac = parent.parent_mac.clone();
+                    if parent.is_main() {
+                        break;
+                    }
+                    visited.push(parent.mac.as_str());
+                    mac = parent.parent_mac.as_str();
                 }
                 None => break,
             }
@@ -548,6 +562,7 @@ pub struct NetData {
     /// Extras served only over the Deco app's TMP channel.
     pub tmp: TmpData,
     pub pulled_at: Option<Instant>,
+    pub pulled_at_unix: Option<i64>,
     pub client_filter: String,
     /// Set when one or more web API reads fail on the last pull; None when all eight succeed.
     pub web_sync_summary: Option<String>,
@@ -600,7 +615,7 @@ impl NetData {
             .and_then(|d| d.as_array())
             .cloned()
             .unwrap_or_default();
-        self.units = list
+        let units = list
             .iter()
             .map(|d| DecoUnit {
                 mac: str_field(d, "mac"),
@@ -646,9 +661,8 @@ impl NetData {
                 self.set_internet_status(&status);
             }
         }
-        // main unit first, then by mesh depth (the original's topology tree)
-        self.units
-            .sort_by(|a, b| b.is_main().cmp(&a.is_main()).then(a.mac.cmp(&b.mac)));
+        // main unit first, then parent-before-child DFS topology tree order
+        self.units = order_units_tree(units);
     }
 
     pub fn apply_client_list(&mut self, v: &Value) {
@@ -933,6 +947,93 @@ impl NetData {
 }
 
 // ---- helpers -----------------------------------------------------------
+
+fn cmp_units_main_then_mac(a: &DecoUnit, b: &DecoUnit) -> std::cmp::Ordering {
+    b.is_main()
+        .cmp(&a.is_main())
+        .then_with(|| a.mac.to_ascii_lowercase().cmp(&b.mac.to_ascii_lowercase()))
+}
+
+/// Orders Deco units in parent-before-child pre-order DFS topology tree order:
+/// main units first, roots without a present parent next, direct children
+/// sorted case-insensitively by MAC, and any unvisited cycle members appended
+/// at the end so no unit is ever dropped.
+fn order_units_tree(units: Vec<DecoUnit>) -> Vec<DecoUnit> {
+    let n = units.len();
+    if n <= 1 {
+        return units;
+    }
+
+    let parent_idx: Vec<Option<usize>> = units
+        .iter()
+        .enumerate()
+        .map(|(idx, unit)| {
+            if unit.is_main() || unit.parent_mac.is_empty() {
+                return None;
+            }
+            if !unit.mac.is_empty() && unit.parent_mac.eq_ignore_ascii_case(&unit.mac) {
+                return None;
+            }
+            units
+                .iter()
+                .enumerate()
+                .find(|&(j, candidate)| {
+                    j != idx
+                        && !candidate.mac.is_empty()
+                        && candidate.mac.eq_ignore_ascii_case(&unit.parent_mac)
+                })
+                .map(|(j, _)| j)
+        })
+        .collect();
+
+    let mut roots = Vec::new();
+    let mut children = vec![Vec::new(); n];
+    for (idx, parent) in parent_idx.into_iter().enumerate() {
+        match parent {
+            Some(p) => children[p].push(idx),
+            None => roots.push(idx),
+        }
+    }
+
+    roots.sort_by(|&a, &b| cmp_units_main_then_mac(&units[a], &units[b]));
+    for child_list in &mut children {
+        child_list.sort_by(|&a, &b| {
+            units[a]
+                .mac
+                .to_ascii_lowercase()
+                .cmp(&units[b].mac.to_ascii_lowercase())
+        });
+    }
+
+    let mut visited = vec![false; n];
+    let mut order = Vec::with_capacity(n);
+    let mut stack = Vec::new();
+    for root in roots {
+        stack.push(root);
+        while let Some(idx) = stack.pop() {
+            if visited[idx] {
+                continue;
+            }
+            visited[idx] = true;
+            order.push(idx);
+            for &child in children[idx].iter().rev() {
+                if !visited[child] {
+                    stack.push(child);
+                }
+            }
+        }
+    }
+
+    let mut remaining: Vec<usize> = (0..n).filter(|&i| !visited[i]).collect();
+    remaining.sort_by(|&a, &b| cmp_units_main_then_mac(&units[a], &units[b]));
+    order.extend(remaining);
+
+    let mut slots: Vec<Option<DecoUnit>> = units.into_iter().map(Some).collect();
+    order
+        .into_iter()
+        .filter_map(|idx| slots[idx].take())
+        .collect()
+}
 
 const WIFI_BANDS: &[(&str, &str)] = &[
     ("band2_4", "2.4 GHz"),
@@ -1616,6 +1717,86 @@ mod tests {
         tmp.apply_speedtest(&serde_json::json!({}));
         assert!(tmp.speedtest_seen);
         assert!(tmp.speedtest.is_none());
+    }
+
+    #[test]
+    fn order_units_tree_places_grandchildren_under_their_parent() {
+        use serde_json::json;
+        let mut net = NetData::default();
+        net.apply_device_list(&json!({
+            "device_list": [
+                {
+                    "mac": "00:00:00:00:00:03",
+                    "role": "slave",
+                    "previous": "ff:00:00:00:00:02",
+                    "nickname": "Grandchild C"
+                },
+                {
+                    "mac": "FF:00:00:00:00:02",
+                    "role": "slave",
+                    "previous": "aa:00:00:00:00:01",
+                    "nickname": "Satellite B"
+                },
+                {
+                    "mac": "11:00:00:00:00:04",
+                    "role": "slave",
+                    "previous": "AA:00:00:00:00:01",
+                    "nickname": "Satellite D"
+                },
+                {
+                    "mac": "AA:00:00:00:00:01",
+                    "role": "master",
+                    "previous": "",
+                    "nickname": "Main"
+                }
+            ]
+        }));
+
+        let macs: Vec<&str> = net.units.iter().map(|u| u.mac.as_str()).collect();
+        assert_eq!(
+            macs,
+            vec![
+                "AA:00:00:00:00:01",
+                "11:00:00:00:00:04",
+                "FF:00:00:00:00:02",
+                "00:00:00:00:00:03",
+            ]
+        );
+
+        let depths: Vec<usize> = net.units.iter().map(|u| u.depth(&net.units)).collect();
+        assert_eq!(depths, vec![0, 1, 1, 2]);
+    }
+
+    #[test]
+    fn order_units_tree_handles_parent_cycles_without_dropping_units() {
+        let sat_b = DecoUnit {
+            mac: "BB:00:00:00:00:01".into(),
+            role: "slave".into(),
+            parent_mac: "aa:00:00:00:00:02".into(),
+            ..Default::default()
+        };
+        let sat_a = DecoUnit {
+            mac: "AA:00:00:00:00:02".into(),
+            role: "slave".into(),
+            parent_mac: "bb:00:00:00:00:01".into(),
+            ..Default::default()
+        };
+
+        let ordered = order_units_tree(vec![sat_b, sat_a]);
+        let macs: Vec<&str> = ordered.iter().map(|u| u.mac.as_str()).collect();
+        assert_eq!(macs, vec!["AA:00:00:00:00:02", "BB:00:00:00:00:01"]);
+        assert_eq!(ordered[0].depth(&ordered), 1);
+        assert_eq!(ordered[1].depth(&ordered), 1);
+
+        let self_parent = DecoUnit {
+            mac: "CC:00:00:00:00:03".into(),
+            role: "slave".into(),
+            parent_mac: "cc:00:00:00:00:03".into(),
+            ..Default::default()
+        };
+        let ordered_self = order_units_tree(vec![self_parent]);
+        assert_eq!(ordered_self.len(), 1);
+        assert_eq!(ordered_self[0].depth(&ordered_self), 0);
     }
 }
 
