@@ -19,6 +19,14 @@ export function savedLogin(): Promise<SavedLogin | null> {
   return invoke<SavedLogin | null>("saved_login")
 }
 
+export function currentSnapshot(): Promise<UiSnapshot> {
+  return invoke<UiSnapshot>("current_snapshot")
+}
+
+export function forgetLogin(): Promise<void> {
+  return invoke<void>("forget_login")
+}
+
 export function disconnect(): Promise<void> {
   return invoke<void>("disconnect")
 }

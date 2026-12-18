@@ -11,6 +11,8 @@
     "allow-pull",
     "allow-discover",
     "allow-set-client-filter",
-    "allow-saved-login"
+    "allow-saved-login",
+    "allow-current-snapshot",
+    "allow-forget-login"
   ]
 }
