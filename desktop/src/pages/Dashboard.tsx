@@ -1,6 +1,12 @@
 import { Alert, Stack } from "@chakra-ui/react"
 import { Group, GroupRow, Page, SyncStatus } from "@/components/chrome"
-import { formatTimestamp, rateLabel, resourceLabel } from "@/lib/format"
+import {
+  formatTimestamp,
+  internetHeading,
+  qosLabel,
+  rateLabel,
+  resourceLabel,
+} from "@/lib/format"
 import type { UiSnapshot } from "@/lib/types"
 
 type DashboardProps = {
@@ -9,17 +15,10 @@ type DashboardProps = {
   onRefresh: () => void
 }
 
-function internetValue(internet: string): string {
-  if (internet === "online") return "Online"
-  if (internet === "offline") return "Offline"
-  return "Not reported"
-}
-
-function qosValue(down: number | null, up: number | null): string {
-  if (down === null && up === null) return "Not reported"
-  const downText = down !== null ? rateLabel(down) : "Not reported"
-  const upText = up !== null ? rateLabel(up) : "Not reported"
-  return `Down ${downText} · Up ${upText}`
+function splitLabeledValue(formatted: string): [string, string] {
+  const sep = formatted.indexOf(": ")
+  if (sep === -1) return [formatted, ""]
+  return [formatted.slice(0, sep), formatted.slice(sep + 2)]
 }
 
 function speedTestValue(snapshot: UiSnapshot): string | null {
@@ -68,7 +67,7 @@ export function Dashboard({ snapshot, refreshing, onRefresh }: DashboardProps) {
   const wan = snapshot.wan.trim() !== "" ? snapshot.wan : "Not reported"
 
   const rows: [string, string][] = [
-    ["Internet", internetValue(snapshot.internet)],
+    splitLabeledValue(internetHeading(snapshot.internet)),
     ["WAN", wan],
   ]
   if (snapshot.gateway.trim() !== "") rows.push(["Gateway", snapshot.gateway])
@@ -81,7 +80,7 @@ export function Dashboard({ snapshot, refreshing, onRefresh }: DashboardProps) {
     ["Clients", clientsVal],
     ["Main Wi-Fi", ssidVal],
     ["CPU / RAM", resourceLabel(snapshot.cpu, snapshot.mem)],
-    ["QoS bandwidth setting", qosValue(snapshot.qos_down, snapshot.qos_up)],
+    splitLabeledValue(qosLabel(snapshot.qos_down, snapshot.qos_up)),
   )
   const speedText = speedTestValue(snapshot)
   if (speedText !== null) {
