@@ -38,13 +38,14 @@ over SSH and reads every screen from TMP opcodes in `tmp.rs`. It does not
 call the unit's HTTP web API, and it does not reboot a unit.
 The window is the Tauri app in `desktop/`.
 
-**Update (this pass):** the person asked for the real API with no demo data. The
-rebuild now speaks the **Deco unit's own local web-management API** (§ "Local web API"
-below) — reverse-engineered from the unit's built-in web page and verified live
-against the person's own unit (login handshake proven end-to-end; wrong-password
-answer `-5002`, 8 attempts allowed before the lockout). The embedded demo service is
-gone; the QoS / speed test / parental / message pages that only the mobile app's
-private stream and cloud can serve were removed rather than kept on fake data.
+**Earlier pass (superseded by TMP-only above):** the person asked for the real API
+with no demo data. That pass removed the embedded demo service and spoke the
+**Deco unit's own local web-management API** (§ "Local web API" below, kept as
+historical reference) — reverse-engineered from the unit's built-in web page and
+verified live against the person's own unit (login handshake proven end-to-end;
+wrong-password answer `-5002`, 8 attempts allowed before the lockout). Later passes
+moved every screen—including QoS, speed test, parental controls, and messages—onto
+read-only TMP over SSH (`tmp.rs`), replacing live HTTP calls entirely.
 
 ## Identity
 
@@ -358,7 +359,12 @@ unit's management port (plain HTTP 80 on the unit's own address) and the login
 protocol's exact wire format (urlencoded sign/data, error -5002 with 8 attempts
 allowed before the lockout).
 
-## Local web API (what the rebuild speaks now)
+## Local web API (historical reference — not called by the current desktop app)
+
+The current Tauri desktop app does not call this HTTP API; it reads every screen
+over TMP-over-SSH (next section, and API.md §7). The notes below are preserved as
+a verified protocol record (retained in `app/src/api.rs` alongside active
+port-`20001` LAN discovery), matching API.md §6.
 
 Served by the Deco unit itself on plain HTTP — the same API the unit's own web page
 (`/webpages/index.html`, a jQuery app whose scripts were pulled from the person's
@@ -443,7 +449,7 @@ evidence `ev_169ab4a13f21…`.
 | `/admin/device?form=system` `{operation:"reboot", params:{mac_list:[{mac}]}}` | reboot one unit | — |
 
 - Polling: the unit's web app reloads **clients every 10 s** (mapClients/controllers.js)
-  and performance every 5 s (mapRouter/controllers.js); the rebuild pulls every 10 s.
+  and performance every 5 s (mapRouter/controllers.js); the earlier HTTP rebuild pulled every 10 s (superseded by the pausable 15 s auto-refresh in the TMP-only Tauri UI below).
 - Client rates arrive in Kbps; the unit's web UI shows Kbps below 1024 and
   Mbps above (mapClients real-time-rate renderer). The rebuild deliberately does
   NOT copy the web renderer: it uses the iOS app's own decompiled rule
@@ -452,11 +458,12 @@ evidence `ev_169ab4a13f21…`.
 - Names/SSIDs are base64-encoded by the unit and decoded for display.
 
 **Not served by this API**: Wi-Fi name/password editing (and every write the
-rebuild does not expose). The speed test, QoS, parental controls and the
-message center *are* served — by the Deco app's own control channel, which
-the rebuild now speaks as a second connection (next section).
+desktop app does not expose). Speed test, QoS, parental controls, and the
+message center—along with mesh units, clients, WAN/LAN, Wi-Fi radios, and
+CPU/memory—are served by the Deco app's own TMP-over-SSH control channel, which
+is the desktop app's sole live connection (next section).
 
-## The Deco app channel (TMP over SSH) — the rebuild's second connection
+## The Deco app channel (TMP over SSH) — the desktop app's sole live connection
 
 The official app's own control channel, spoken locally. Protocol values from
 the open reverse engineering **pydeco-tmp** (github.com/mthsg/pydeco-tmp,
@@ -472,38 +479,51 @@ against a captured live session); implemented read-only in `src/tmp.rs`.
 | Framing | TMP type-5: `[1][1][5][0][len u16][0][0][seq u32][crc u32]`, CRC-32 computed with placeholder `0x5A6B7C8D` then written back at offset 12; `seq` starts at 1. Business v2 inside: `[1][2][opcode u16][ptype][err][txid u16][crc u32][total u32][offset u32]`, ptype 2 request / 5 response / 4 pull-fragment |
 | Read body | `{"config_version": <ms>}` → `{"error_code": 0, "result": …}`; keep-alive (type 4) answered with `[1,1,4,0]` |
 
-**Reads the rebuild uses** (names per the app's own opcode table; the four
-are in pydeco's live-confirmed set except speedtest, which is mapped but was
-not seen in the 25/10 emulator pass):
+**Reads the desktop app uses** (`app/src/tmp.rs`, 12 opcodes after `ALLOC` `0x0001`;
+in pydeco's live-confirmed set except speed test `0x4010`, which is mapped and
+answered on the live unit):
 
 | Opcode | Read | Result keys used |
 |---|---|---|
-| `0x4010` | speed test results | down_speed, up_speed, ping_time, last_speed_test_time |
-| `0x4028` | message center | message_list |
-| `0x4219` | QoS bandwidth | upstream_bandwidth, downstream_bandwidth |
-| `0x4270` | parental controls | owner_list (profiles) |
+| `0x4001` | system info | `group_data`, `operation_mode`, `working_status` |
+| `0x4004` | WAN/LAN status | `wan`, `lan` (`ip_info`, `dial_type`, `ipv4.inet_status`) |
+| `0x4009` | radio info | `band2_4`, `band5_1`, `band6` (`host`, `guest`, channel, width) |
+| `0x400F` | Deco units | `device_list` |
+| `0x4010` | speed test results | `down_speed`, `up_speed`, `ping_time`, `last_speed_test_time` |
+| `0x4012` | clients | `client_list` |
+| `0x4028` | message center | `message_list` |
+| `0x40A0` | operation mode | `mode` |
+| `0x4219` | QoS bandwidth | `upstream_bandwidth`, `downstream_bandwidth` |
+| `0x4270` | parental controls | `owner_list` (profiles) |
+| `0x42F0` | Wi-Fi band settings | `band2_4`, `band5`, `band6`, `iot`, `mlo` |
+| `0x4317` | per-device resources | filtered by `device_id` (CPU / memory) |
 
-- Reads run on the same 10 s pull; each failure is logged on the Services
-  page and never faked. A dead channel (EOF) is reported and closed.
+- Reads run on connect, on manual refresh, and on a pausable 15 s
+  visibility-aware auto-refresh in the Tauri UI (`desktop/src/App.tsx`); each
+  failure is logged in the collapsible call log on the Services page and never
+  faked. A dead channel (EOF) is reported and closed.
 - Writes over TMP are **not** exposed: pydeco keeps them behind an explicit
-  confirm and most payload shapes are capture-unconfirmed; the rebuild's one
-  write (reboot) stays on the verified web API.
+  confirm, most payload shapes are capture-unconfirmed, and an immediate reboot
+  opcode is not in the live-confirmed set. Because the desktop app does not call
+  the HTTP web API either, no writes or reboot actions are exposed.
 - The SSH layer uses the system `ssh` (OpenSSH) with `-L` forwarding,
   `NumberOfPasswordPrompts=1`, `PubkeyAuthentication=no`; the account
   password travels via a 0700 ask-pass helper that is deleted the moment
-  the tunnel is up or refused. The unit's host key is ignored
-  (`StrictHostKeyChecking=no`, known-hosts files `/dev/null`) because
-  dropbear regenerates it on reboot.
-- Not verifiable without the person's TP-Link account: the exact message
-  item keys (mapped defensively in `state.rs`) and the speed-test units
-  (treated as Kbps, like every other Deco rate field).
+  the tunnel is up or refused. After a successful sign-in, the Tauri backend
+  stores the login in the macOS Keychain (`desktop/src-tauri/src/credentials.rs`)
+  for auto-connect on launch; passwords never enter snapshots, events, or logs.
+  The unit's host key is ignored (`StrictHostKeyChecking=no`, known-hosts files
+  `/dev/null`) because dropbear regenerates it on reboot.
+- Defensive mapping notes: message item keys are mapped defensively in
+  `state.rs`, and speed-test values are treated as Kbps, like every other Deco
+  rate field.
 
 ## Underlying services (API)
 
 The app reaches its network through five services, all mapped in **API.md** with
 string/class addresses. The iOS app's own local path (SPAKE2+/TLS/TMP stream
 on raw TCP) is mapped in API.md §4; the same TMP business protocol is also
-reachable without SPAKE2+ through the unit's SSH daemon — that is the channel
-the rebuild now speaks (previous section, API.md §7). The unit's own
-local web-management API remains the primary connection — see the earlier
-section and API.md §6.
+reachable without SPAKE2+ through the unit's SSH daemon — that is the sole live
+channel the desktop app speaks (previous section, API.md §7). The unit's own
+local web-management API is no longer called by the desktop app and is kept as
+historical reference — see the earlier section and API.md §6.
