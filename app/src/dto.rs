@@ -25,6 +25,9 @@ pub struct UiUnit {
     pub main: bool,
     pub depth: usize,
     pub firmware: String,
+    pub parent_mac: String,
+    pub need_upgrade: bool,
+    pub new_version: String,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
@@ -36,6 +39,10 @@ pub struct UiClient {
     pub down_kbps: f64,
     pub up_kbps: f64,
     pub interface: String,
+    pub online: bool,
+    pub internet_paused: bool,
+    pub enable_priority: bool,
+    pub unit_mac: String,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
@@ -54,6 +61,7 @@ pub struct UiMessage {
     pub title: String,
     pub detail: String,
     pub time_unix: i64,
+    pub read: bool,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
@@ -72,6 +80,7 @@ pub struct UiSnapshot {
     pub units_reported: bool,
     pub clients: Vec<UiClient>,
     pub clients_reported: bool,
+    pub client_filter: String,
     pub cpu: Option<f64>,
     pub mem: Option<f64>,
     pub ssid: String,
@@ -85,9 +94,13 @@ pub struct UiSnapshot {
     pub speed_down: Option<f64>,
     pub speed_up: Option<f64>,
     pub speed_ping: Option<f64>,
+    pub speed_score: Option<u32>,
+    pub speed_when_unix: Option<i64>,
     pub message_count: usize,
+    pub messages_reported: bool,
     pub messages: Vec<UiMessage>,
     pub parental: String,
+    pub pulled_at_unix: Option<i64>,
     pub sync_summary: String,
     pub log: Vec<UiLogLine>,
 }
@@ -128,6 +141,10 @@ impl UiSnapshot {
                 down_kbps: c.down_kbps,
                 up_kbps: c.up_kbps,
                 interface: c.interface.clone(),
+                online: c.online,
+                internet_paused: c.internet_paused,
+                enable_priority: c.enable_priority,
+                unit_mac: c.unit_mac.clone(),
             })
             .collect();
 
@@ -144,16 +161,21 @@ impl UiSnapshot {
             .map(|q| (Some(q.down_kbps), Some(q.up_kbps)))
             .unwrap_or((None, None));
 
-        let (speedtest_label, speed_down, speed_up, speed_ping) = match &net.tmp.speedtest {
-            Some(s) => (
-                SpeedTest::result_band(s.down_kbps).to_string(),
-                Some(s.down_kbps),
-                Some(s.up_kbps),
-                Some(s.ping_ms),
-            ),
-            None if net.tmp.speedtest_seen => ("no result".into(), None, None, None),
-            None => (String::new(), None, None, None),
-        };
+        let (speedtest_label, speed_down, speed_up, speed_ping, speed_score, speed_when_unix) =
+            match &net.tmp.speedtest {
+                Some(s) => (
+                    SpeedTest::result_band(s.down_kbps).to_string(),
+                    Some(s.down_kbps),
+                    Some(s.up_kbps),
+                    Some(s.ping_ms),
+                    Some(SpeedTest::racing_score(s.down_kbps)),
+                    (s.when_unix > 0).then_some(s.when_unix),
+                ),
+                None if net.tmp.speedtest_seen => {
+                    ("no result".into(), None, None, None, None, None)
+                }
+                None => (String::new(), None, None, None, None, None),
+            };
 
         let messages = net
             .tmp
@@ -172,6 +194,7 @@ impl UiSnapshot {
                     title,
                     detail: m.detail.clone(),
                     time_unix: m.time_unix,
+                    read: m.read,
                 })
             })
             .collect();
@@ -201,6 +224,7 @@ impl UiSnapshot {
             units_reported: net.units_reported,
             clients,
             clients_reported: net.clients_reported,
+            client_filter: net.client_filter.clone(),
             cpu,
             mem,
             ssid: net.wifi.ssid.clone(),
@@ -237,9 +261,13 @@ impl UiSnapshot {
             speed_down,
             speed_up,
             speed_ping,
+            speed_score,
+            speed_when_unix,
             message_count: net.tmp.messages.len(),
+            messages_reported: net.tmp.messages_seen,
             messages,
             parental: parental_line(&net.tmp),
+            pulled_at_unix: net.pulled_at_unix,
             sync_summary: net.web_sync_summary.clone().unwrap_or_default(),
             log,
         }
@@ -258,6 +286,9 @@ fn unit_row(u: &DecoUnit, all: &[DecoUnit]) -> UiUnit {
         main: u.is_main(),
         depth: u.depth(all),
         firmware: u.software_ver.clone(),
+        parent_mac: u.parent_mac.clone(),
+        need_upgrade: u.need_upgrade,
+        new_version: u.new_version.clone(),
     }
 }
 
@@ -314,6 +345,7 @@ fn map_internet(raw: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::state::{Client, DecoMessage};
 
     #[test]
     fn unreported_internet_is_not_offline() {
@@ -324,5 +356,186 @@ mod tests {
         net.internet.online = false;
         let snap = UiSnapshot::from_net(&net, "connected", "192.168.15.165", None);
         assert_eq!(snap.internet, "offline");
+    }
+
+    #[test]
+    fn snapshot_maps_enriched_unit_client_message_and_meta_fields() {
+        let mut net = NetData::default();
+        net.pulled_at_unix = Some(1_735_000_123);
+        net.client_filter = "AA-BB-CC-DD-EE-01".into();
+        net.units_reported = true;
+        net.units = vec![
+            DecoUnit {
+                mac: "AA-BB-CC-DD-EE-01".into(),
+                nickname: "Living Room".into(),
+                model: "BE85".into(),
+                role: "master".into(),
+                parent_mac: String::new(),
+                ip: "192.168.68.1".into(),
+                online: true,
+                software_ver: "1.0.0".into(),
+                hardware_ver: "1.0".into(),
+                need_upgrade: false,
+                new_version: String::new(),
+                ..DecoUnit::default()
+            },
+            DecoUnit {
+                mac: "AA-BB-CC-DD-EE-02".into(),
+                nickname: "Office".into(),
+                model: "BE85".into(),
+                role: "slave".into(),
+                parent_mac: "AA-BB-CC-DD-EE-01".into(),
+                ip: "192.168.68.2".into(),
+                online: true,
+                software_ver: "1.0.0".into(),
+                hardware_ver: "1.0".into(),
+                need_upgrade: true,
+                new_version: "1.1.0".into(),
+                ..DecoUnit::default()
+            },
+        ];
+        net.clients_reported = true;
+        net.clients = vec![
+            Client {
+                name: "Work Laptop".into(),
+                kind: "laptop".into(),
+                mac: "11-22-33-44-55-66".into(),
+                ip: "192.168.68.50".into(),
+                down_kbps: 12_500.0,
+                up_kbps: 3_200.0,
+                interface: "band5".into(),
+                online: true,
+                internet_paused: false,
+                enable_priority: true,
+                unit_mac: "AA-BB-CC-DD-EE-02".into(),
+                ..Client::default()
+            },
+            Client {
+                name: "Kid Tablet".into(),
+                kind: "tablet".into(),
+                mac: "11-22-33-44-55-77".into(),
+                ip: "192.168.68.51".into(),
+                down_kbps: 0.0,
+                up_kbps: 0.0,
+                interface: "band2_4".into(),
+                online: false,
+                internet_paused: true,
+                enable_priority: false,
+                unit_mac: "AA-BB-CC-DD-EE-01".into(),
+                ..Client::default()
+            },
+        ];
+        net.tmp.messages_seen = true;
+        net.tmp.messages = vec![
+            DecoMessage {
+                kind: "security".into(),
+                title: "New device".into(),
+                detail: "Work Laptop joined".into(),
+                time_unix: 1_735_000_010,
+                read: false,
+            },
+            DecoMessage {
+                kind: "firmware".into(),
+                title: "Update available".into(),
+                detail: "1.1.0 ready".into(),
+                time_unix: 1_735_000_020,
+                read: true,
+            },
+        ];
+        net.tmp.speedtest_seen = true;
+        net.tmp.speedtest = Some(SpeedTest {
+            down_kbps: 75_000.0,
+            up_kbps: 25_000.0,
+            ping_ms: 8.5,
+            when_unix: 1_735_000_000,
+        });
+
+        let snap = UiSnapshot::from_net(&net, "connected", "192.168.68.1", None);
+
+        assert_eq!(snap.pulled_at_unix, Some(1_735_000_123));
+        assert_eq!(snap.client_filter, "AA-BB-CC-DD-EE-01");
+        assert!(snap.messages_reported);
+        assert_eq!(snap.speed_score, Some(50));
+        assert_eq!(snap.speed_when_unix, Some(1_735_000_000));
+
+        assert_eq!(snap.units.len(), 2);
+        assert_eq!(snap.units[0].parent_mac, "");
+        assert!(!snap.units[0].need_upgrade);
+        assert_eq!(snap.units[0].new_version, "");
+        assert_eq!(snap.units[1].parent_mac, "AA-BB-CC-DD-EE-01");
+        assert!(snap.units[1].need_upgrade);
+        assert_eq!(snap.units[1].new_version, "1.1.0");
+        assert_eq!(snap.units[1].depth, 1);
+
+        assert_eq!(snap.clients.len(), 2);
+        assert!(snap.clients[0].online);
+        assert!(!snap.clients[0].internet_paused);
+        assert!(snap.clients[0].enable_priority);
+        assert_eq!(snap.clients[0].unit_mac, "AA-BB-CC-DD-EE-02");
+        assert!(!snap.clients[1].online);
+        assert!(snap.clients[1].internet_paused);
+        assert!(!snap.clients[1].enable_priority);
+        assert_eq!(snap.clients[1].unit_mac, "AA-BB-CC-DD-EE-01");
+
+        assert_eq!(snap.messages.len(), 2);
+        assert!(!snap.messages[0].read);
+        assert!(snap.messages[1].read);
+
+        let json = serde_json::to_value(&snap).expect("snapshot serializes to JSON");
+        assert_eq!(json["pulled_at_unix"], 1_735_000_123);
+        assert_eq!(json["client_filter"], "AA-BB-CC-DD-EE-01");
+        assert_eq!(json["messages_reported"], true);
+        assert_eq!(json["speed_score"], 50);
+        assert_eq!(json["speed_when_unix"], 1_735_000_000);
+        assert_eq!(json["units"][1]["parent_mac"], "AA-BB-CC-DD-EE-01");
+        assert_eq!(json["units"][1]["need_upgrade"], true);
+        assert_eq!(json["units"][1]["new_version"], "1.1.0");
+        assert_eq!(json["clients"][0]["online"], true);
+        assert_eq!(json["clients"][0]["internet_paused"], false);
+        assert_eq!(json["clients"][0]["enable_priority"], true);
+        assert_eq!(json["clients"][0]["unit_mac"], "AA-BB-CC-DD-EE-02");
+        assert_eq!(json["messages"][0]["read"], false);
+        assert_eq!(json["messages"][1]["read"], true);
+    }
+
+    #[test]
+    fn speed_when_unix_is_none_when_zero_or_absent() {
+        let mut net = NetData::default();
+        let empty = UiSnapshot::from_net(&net, "disconnected", "", None);
+        assert_eq!(empty.pulled_at_unix, None);
+        assert_eq!(empty.client_filter, "");
+        assert!(!empty.messages_reported);
+        assert_eq!(empty.speed_score, None);
+        assert_eq!(empty.speed_when_unix, None);
+
+        net.tmp.speedtest_seen = true;
+        net.tmp.speedtest = Some(SpeedTest {
+            down_kbps: 120_000.0,
+            up_kbps: 40_000.0,
+            ping_ms: 4.0,
+            when_unix: 0,
+        });
+        let zero_ts = UiSnapshot::from_net(&net, "connected", "192.168.68.1", None);
+        assert_eq!(zero_ts.speed_score, Some(60));
+        assert_eq!(zero_ts.speed_when_unix, None);
+
+        net.tmp.speedtest = Some(SpeedTest {
+            down_kbps: 120_000.0,
+            up_kbps: 40_000.0,
+            ping_ms: 4.0,
+            when_unix: -5,
+        });
+        let neg_ts = UiSnapshot::from_net(&net, "connected", "192.168.68.1", None);
+        assert_eq!(neg_ts.speed_when_unix, None);
+
+        net.tmp.speedtest = Some(SpeedTest {
+            down_kbps: 120_000.0,
+            up_kbps: 40_000.0,
+            ping_ms: 4.0,
+            when_unix: 1_735_111_222,
+        });
+        let pos_ts = UiSnapshot::from_net(&net, "connected", "192.168.68.1", None);
+        assert_eq!(pos_ts.speed_score, Some(60));
+        assert_eq!(pos_ts.speed_when_unix, Some(1_735_111_222));
     }
 }

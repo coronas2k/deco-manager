@@ -1,11 +1,12 @@
-import { Badge, Flex, Stack, Text } from "@chakra-ui/react"
-import { Alert } from "@chakra-ui/react"
-import { Group, Page } from "@/components/chrome"
+import { Alert, Badge, Flex, Stack, Text } from "@chakra-ui/react"
+import { Group, Page, SyncStatus } from "@/components/chrome"
 import { unitTitle } from "@/lib/format"
 import type { UiSnapshot, UiUnit } from "@/lib/types"
 
 type UnitsProps = {
   snapshot: UiSnapshot
+  refreshing: boolean
+  onRefresh: () => void
 }
 
 function UnitRow({ unit, divided }: { unit: UiUnit; divided: boolean }) {
@@ -13,26 +14,37 @@ function UnitRow({ unit, divided }: { unit: UiUnit; divided: boolean }) {
     .map((part) => part.trim())
     .filter((part) => part !== "")
     .join(" · ")
+  const depth = Math.min(Math.max(unit.depth, 0), 4)
+  const upgradeLabel = unit.new_version.trim()
+    ? `Update ${unit.new_version.trim()}`
+    : "Update available"
+
   return (
     <Flex
       align="center"
       justify="space-between"
       gap="3"
       minH="12"
-      px="3"
+      ps={`${12 + depth * 16}px`}
+      pe="3"
       py="2"
       borderBottomWidth={divided ? "1px" : "0"}
       borderColor="border"
     >
       <Stack gap="0" minW="0">
         <Text fontWeight="medium" truncate>
+          {depth > 0 ? (
+            <Text as="span" color="fg.muted" me="1.5" aria-hidden>
+              ↳
+            </Text>
+          ) : null}
           {unitTitle(unit.nickname, unit.main)}
         </Text>
         <Text fontSize="xs" color="fg.muted" truncate>
           {detail}
         </Text>
         {unit.ip.trim() !== "" ? (
-          <Text fontSize="xs" color="fg.muted">
+          <Text fontSize="xs" color="fg.muted" fontVariantNumeric="tabular-nums">
             {unit.ip}
           </Text>
         ) : null}
@@ -42,7 +54,12 @@ function UnitRow({ unit, divided }: { unit: UiUnit; divided: boolean }) {
           </Text>
         ) : null}
       </Stack>
-      <Flex gap="1.5" flexShrink={0}>
+      <Flex gap="1.5" flexShrink={0} align="center" wrap="wrap" justify="flex-end">
+        {unit.need_upgrade ? (
+          <Badge variant="subtle" colorPalette="orange">
+            {upgradeLabel}
+          </Badge>
+        ) : null}
         <Badge variant="subtle" colorPalette={unit.main ? "cyan" : "gray"}>
           {unit.main ? "Main" : "Satellite"}
         </Badge>
@@ -54,14 +71,25 @@ function UnitRow({ unit, divided }: { unit: UiUnit; divided: boolean }) {
   )
 }
 
-export function Units({ snapshot }: UnitsProps) {
+export function Units({ snapshot, refreshing, onRefresh }: UnitsProps) {
   const showSyncAlert =
     !snapshot.units_reported && snapshot.sync_summary.trim() !== ""
+  const showNotReported = !snapshot.units_reported && !showSyncAlert
   const showEmptyMesh = snapshot.units_reported && snapshot.units.length === 0
   const showRows = snapshot.units_reported && snapshot.units.length > 0
 
   return (
-    <Page title="Deco Units">
+    <Page
+      title="Deco Units"
+      trailing={
+        <SyncStatus
+          pulledAtUnix={snapshot.pulled_at_unix}
+          connected={snapshot.status === "connected"}
+          refreshing={refreshing}
+          onRefresh={onRefresh}
+        />
+      }
+    >
       <Stack gap="3">
         {showSyncAlert ? (
           <Alert.Root status="warning">
@@ -70,6 +98,9 @@ export function Units({ snapshot }: UnitsProps) {
               <Alert.Description>{snapshot.sync_summary}</Alert.Description>
             </Alert.Content>
           </Alert.Root>
+        ) : null}
+        {showNotReported ? (
+          <Text color="fg.muted">Not reported</Text>
         ) : null}
         {showEmptyMesh ? (
           <Text>No Deco units are connected to this network.</Text>

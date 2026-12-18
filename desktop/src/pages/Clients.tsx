@@ -1,12 +1,23 @@
-import { useState } from "react"
-import { Button, Table, Text } from "@chakra-ui/react"
-import { Page } from "@/components/chrome"
+import { useEffect, useState } from "react"
+import {
+  Badge,
+  Button,
+  Flex,
+  Input,
+  NativeSelect,
+  Stack,
+  Table,
+  Text,
+} from "@chakra-ui/react"
+import { Page, SyncStatus } from "@/components/chrome"
 import { LuArrowDown, LuArrowUp } from "react-icons/lu"
-import { connLabel, kindLabel, rateLabel } from "@/lib/format"
+import { connLabel, kindLabel, rateLabel, unitTitle } from "@/lib/format"
 import type { UiClient, UiSnapshot } from "@/lib/types"
 
 type ClientsProps = {
   snapshot: UiSnapshot
+  refreshing: boolean
+  onRefresh: () => void
 }
 
 type SortKey = "name" | "kind" | "interface" | "ip" | "mac" | "down" | "up"
@@ -55,9 +66,47 @@ function compare(a: UiClient, b: UiClient, key: SortKey): number {
   return String(left).localeCompare(String(right))
 }
 
-export function Clients({ snapshot }: ClientsProps) {
+function matchesQuery(client: UiClient, query: string): boolean {
+  if (!query) return true
+  const fields = [
+    client.name,
+    client.ip,
+    client.mac,
+    kindLabel(client.kind),
+    connLabel(client.interface),
+  ]
+  return fields.some((field) => field.toLocaleLowerCase().includes(query))
+}
+
+export function Clients({ snapshot, refreshing, onRefresh }: ClientsProps) {
   const [sortKey, setSortKey] = useState<SortKey>("name")
   const [ascending, setAscending] = useState(true)
+  const [query, setQuery] = useState("")
+  const [unitFilter, setUnitFilter] = useState("")
+
+  const selectableUnits = snapshot.units.filter((u) => u.mac.trim() !== "")
+  const normalizedUnitFilter = unitFilter.trim().toLocaleLowerCase()
+  const matchedUnit =
+    normalizedUnitFilter !== ""
+      ? selectableUnits.find(
+          (u) => u.mac.trim().toLocaleLowerCase() === normalizedUnitFilter,
+        )
+      : undefined
+
+  useEffect(() => {
+    if (unitFilter !== "" && !matchedUnit) {
+      setUnitFilter("")
+    }
+  }, [unitFilter, matchedUnit])
+
+  const syncStatus = (
+    <SyncStatus
+      pulledAtUnix={snapshot.pulled_at_unix}
+      connected={snapshot.status === "connected"}
+      refreshing={refreshing}
+      onRefresh={onRefresh}
+    />
+  )
 
   function chooseSort(key: SortKey) {
     if (key === sortKey) {
@@ -70,7 +119,7 @@ export function Clients({ snapshot }: ClientsProps) {
 
   if (!snapshot.clients_reported) {
     return (
-      <Page title="Clients">
+      <Page title="Clients" trailing={syncStatus}>
         <Text color="fg.muted">Not reported</Text>
       </Page>
     )
@@ -78,25 +127,86 @@ export function Clients({ snapshot }: ClientsProps) {
 
   if (snapshot.clients.length === 0) {
     return (
-      <Page title="Clients">
+      <Page title="Clients" trailing={syncStatus}>
         <Text>No clients reported by the unit.</Text>
       </Page>
     )
   }
 
-  const rows = [...snapshot.clients].sort((a, b) => {
-    const order = compare(a, b, sortKey)
-    return ascending ? order : -order
-  })
+  const hasClientUnitMac = snapshot.clients.some((c) => c.unit_mac.trim() !== "")
+  const showUnitSelect = selectableUnits.length > 1 && hasClientUnitMac
+  const effectiveUnitFilter = showUnitSelect && matchedUnit ? matchedUnit.mac : ""
+
+  const trimmedQuery = query.trim().toLocaleLowerCase()
+  const isFiltered = trimmedQuery !== "" || effectiveUnitFilter !== ""
+
+  const rows = snapshot.clients
+    .filter((client) => {
+      if (
+        effectiveUnitFilter !== "" &&
+        client.unit_mac.trim().toLocaleLowerCase() !==
+          effectiveUnitFilter.trim().toLocaleLowerCase()
+      ) {
+        return false
+      }
+      return matchesQuery(client, trimmedQuery)
+    })
+    .sort((a, b) => {
+      const order = compare(a, b, sortKey)
+      return ascending ? order : -order
+    })
 
   return (
-    <Page title="Clients">
-      <Table.ScrollArea
-        borderWidth="1px"
-        borderColor="border"
-        borderRadius="10px"
-        bg="bg.panel"
-      >
+    <Page title="Clients" trailing={syncStatus}>
+      <Stack gap="3">
+        <Flex align="center" gap="2" wrap="wrap">
+          <Input
+            size="sm"
+            flex="1"
+            minW="200px"
+            placeholder="Filter by name, IP, MAC, or type…"
+            aria-label="Filter clients"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+          {showUnitSelect ? (
+            <NativeSelect.Root size="sm" w="auto" minW="160px" maxW="240px">
+              <NativeSelect.Field
+                aria-label="Filter by Deco unit"
+                value={effectiveUnitFilter}
+                onChange={(e) => setUnitFilter(e.target.value)}
+              >
+                <option value="">All Deco units</option>
+                {selectableUnits.map((unit) => (
+                  <option key={unit.mac} value={unit.mac}>
+                    {unitTitle(unit.nickname, unit.main)}
+                  </option>
+                ))}
+              </NativeSelect.Field>
+              <NativeSelect.Indicator />
+            </NativeSelect.Root>
+          ) : null}
+          {isFiltered ? (
+            <Text
+              fontSize="xs"
+              color="fg.muted"
+              whiteSpace="nowrap"
+              fontVariantNumeric="tabular-nums"
+            >
+              Showing {rows.length} of {snapshot.clients.length}
+            </Text>
+          ) : null}
+        </Flex>
+
+        {rows.length === 0 ? (
+          <Text color="fg.muted">No matching clients.</Text>
+        ) : (
+          <Table.ScrollArea
+            borderWidth="1px"
+            borderColor="border"
+            borderRadius="10px"
+            bg="bg.panel"
+          >
             <Table.Root size="sm" interactive>
               <Table.Header position="sticky" top="0" bg="bg.panel" zIndex="1">
                 <Table.Row>
@@ -142,19 +252,46 @@ export function Clients({ snapshot }: ClientsProps) {
                 {rows.map((client) => (
                   <Table.Row key={client.mac || `${client.ip}-${client.name}`}>
                     <Table.Cell ps="3" pe="3">
-                      {client.name.trim() || client.mac || "—"}
+                      <Flex align="center" gap="1.5" wrap="wrap">
+                        <Text>{client.name.trim() || client.mac || "—"}</Text>
+                        {client.enable_priority ? (
+                          <Badge variant="subtle" colorPalette="cyan" size="xs">
+                            Priority
+                          </Badge>
+                        ) : null}
+                        {client.internet_paused ? (
+                          <Badge variant="subtle" colorPalette="orange" size="xs">
+                            Paused
+                          </Badge>
+                        ) : null}
+                        {!client.online ? (
+                          <Badge variant="subtle" colorPalette="gray" size="xs">
+                            Offline
+                          </Badge>
+                        ) : null}
+                      </Flex>
                     </Table.Cell>
                     <Table.Cell ps="3" pe="3">{kindLabel(client.kind)}</Table.Cell>
                     <Table.Cell ps="3" pe="3">{connLabel(client.interface)}</Table.Cell>
-                    <Table.Cell ps="3" pe="3">{client.ip || "—"}</Table.Cell>
-                    <Table.Cell ps="3" pe="3">{client.mac || "—"}</Table.Cell>
-                    <Table.Cell ps="3" pe="3">{rateLabel(client.down_kbps)}</Table.Cell>
-                    <Table.Cell ps="3" pe="3">{rateLabel(client.up_kbps)}</Table.Cell>
+                    <Table.Cell ps="3" pe="3" fontVariantNumeric="tabular-nums">
+                      {client.ip || "—"}
+                    </Table.Cell>
+                    <Table.Cell ps="3" pe="3" fontVariantNumeric="tabular-nums">
+                      {client.mac || "—"}
+                    </Table.Cell>
+                    <Table.Cell ps="3" pe="3" fontVariantNumeric="tabular-nums">
+                      {rateLabel(client.down_kbps)}
+                    </Table.Cell>
+                    <Table.Cell ps="3" pe="3" fontVariantNumeric="tabular-nums">
+                      {rateLabel(client.up_kbps)}
+                    </Table.Cell>
                   </Table.Row>
                 ))}
               </Table.Body>
             </Table.Root>
-      </Table.ScrollArea>
+          </Table.ScrollArea>
+        )}
+      </Stack>
     </Page>
   )
 }

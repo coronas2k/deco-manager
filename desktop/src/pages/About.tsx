@@ -3,13 +3,18 @@ import type { UiSnapshot } from "@/lib/types"
 
 type AboutProps = {
   snapshot: UiSnapshot
+  autoRefresh: boolean
 }
 
-export function About(_props: AboutProps) {
+export function About({ autoRefresh }: AboutProps) {
+  const refreshText = autoRefresh
+    ? "On connect, every 15 s (auto-refresh on), and on Refresh data now"
+    : "On connect and on Refresh data now (auto-refresh off)"
+
   const rows = [
     ["Data source", "TMP channel over SSH"],
     ["Writes", "None"],
-    ["Refresh", "On connect and on Refresh data now"],
+    ["Refresh", refreshText],
   ] as const
 
   return (
