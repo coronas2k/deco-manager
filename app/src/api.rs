@@ -32,7 +32,6 @@
 //! Wrong password: `-5002` with `failureCount`/`attemptsAllowed`; too many
 //! failures: `-5003` (lockout), from the unit's localLogin controller.
 
-use aes::cipher::{generic_array::GenericArray, BlockDecrypt, BlockEncrypt, KeyInit};
 use base64::Engine;
 use rsa::pkcs1v15::Pkcs1v15Encrypt;
 use rsa::traits::PublicKeyParts;
@@ -598,8 +597,24 @@ pub fn discover_decos() -> Vec<FoundDeco> {
         }
     });
     let mut found = results.into_inner().unwrap_or_default();
-    found.sort_by(|x, y| x.ip.cmp(&y.ip));
+    sort_found_decos(&mut found);
     found
+}
+
+fn sort_found_decos(found: &mut [FoundDeco]) {
+    found.sort_by(|x, y| compare_ip_str(&x.ip, &y.ip));
+}
+
+fn compare_ip_str(a: &str, b: &str) -> std::cmp::Ordering {
+    match (
+        a.parse::<std::net::Ipv4Addr>(),
+        b.parse::<std::net::Ipv4Addr>(),
+    ) {
+        (Ok(ip_a), Ok(ip_b)) => ip_a.cmp(&ip_b),
+        (Ok(_), Err(_)) => std::cmp::Ordering::Less,
+        (Err(_), Ok(_)) => std::cmp::Ordering::Greater,
+        (Err(_), Err(_)) => a.cmp(b),
+    }
 }
 
 impl Session {
@@ -633,6 +648,7 @@ impl Session {
 }
 
 /// True when the unit answered `{"data":""}` (rejected signature/session, not idle expiry).
+#[allow(dead_code)]
 pub(crate) fn is_rejected_empty_data(err: &ApiErr) -> bool {
     matches!(err, ApiErr::Server(-2, _))
 }
@@ -825,6 +841,7 @@ mod tests {
         assert_eq!(session_seq_after_login(99), 99);
     }
 
+    #[test]
     fn session_seq_bumps_only_after_successful_post() {
         let auth_seq = 42u64;
         let mut s = Session::for_test(session_seq_after_login(auth_seq));
@@ -844,5 +861,66 @@ mod tests {
         assert!(!note.contains("sign="));
         assert!(!note.contains("data="));
         assert_eq!(note, "protocol error");
+    }
+
+    #[test]
+    fn rejected_empty_data_matches_only_server_minus_two() {
+        assert!(is_rejected_empty_data(&ApiErr::Server(
+            -2,
+            "rejected session (empty data field)".into(),
+        )));
+        assert!(!is_rejected_empty_data(&ApiErr::Server(
+            -5002,
+            "wrong password".into(),
+        )));
+        assert!(!is_rejected_empty_data(&ApiErr::Network("timeout".into())));
+        assert!(!is_rejected_empty_data(&ApiErr::Protocol(
+            "bad JSON".into()
+        )));
+    }
+
+    #[test]
+    fn sort_found_decos_orders_ipv4_numerically_with_string_fallback() {
+        let mut found = vec![
+            FoundDeco {
+                ip: "192.168.15.100".into(),
+                ssid: String::new(),
+            },
+            FoundDeco {
+                ip: "deco-b.local".into(),
+                ssid: String::new(),
+            },
+            FoundDeco {
+                ip: "192.168.15.20".into(),
+                ssid: String::new(),
+            },
+            FoundDeco {
+                ip: "192.168.15.2".into(),
+                ssid: String::new(),
+            },
+            FoundDeco {
+                ip: "192.168.2.5".into(),
+                ssid: String::new(),
+            },
+            FoundDeco {
+                ip: "deco-a.local".into(),
+                ssid: String::new(),
+            },
+        ];
+
+        sort_found_decos(&mut found);
+
+        let ips: Vec<&str> = found.iter().map(|d| d.ip.as_str()).collect();
+        assert_eq!(
+            ips,
+            vec![
+                "192.168.2.5",
+                "192.168.15.2",
+                "192.168.15.20",
+                "192.168.15.100",
+                "deco-a.local",
+                "deco-b.local",
+            ]
+        );
     }
 }

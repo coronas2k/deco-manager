@@ -1,3 +1,4 @@
+import { Alert, Stack } from "@chakra-ui/react"
 import { Group, GroupRow, Page } from "@/components/chrome"
 import { rateLabel, resourceLabel } from "@/lib/format"
 import type { UiSnapshot } from "@/lib/types"
@@ -57,18 +58,31 @@ export function Dashboard({ snapshot }: DashboardProps) {
   }
   if (snapshot.parental.trim() !== "") rows.push(["Parental controls", snapshot.parental])
 
+  const showErrorAlert =
+    snapshot.status === "failed" && snapshot.error.trim() !== ""
+
   return (
     <Page title="Dashboard">
-      <Group>
-        {rows.map(([label, value], index) => (
-          <GroupRow
-            key={label}
-            label={label}
-            value={value}
-            divided={index < rows.length - 1}
-          />
-        ))}
-      </Group>
+      <Stack gap="3">
+        {showErrorAlert ? (
+          <Alert.Root status="error">
+            <Alert.Indicator />
+            <Alert.Content>
+              <Alert.Description>{snapshot.error}</Alert.Description>
+            </Alert.Content>
+          </Alert.Root>
+        ) : null}
+        <Group>
+          {rows.map(([label, value], index) => (
+            <GroupRow
+              key={label}
+              label={label}
+              value={value}
+              divided={index < rows.length - 1}
+            />
+          ))}
+        </Group>
+      </Stack>
     </Page>
   )
 }

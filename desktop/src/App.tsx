@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import {
   Box,
   Button,
@@ -23,7 +23,7 @@ import {
 import type { IconType } from "react-icons"
 import { getCurrentWindow } from "@tauri-apps/api/window"
 import { emptySnapshot } from "@/lib/empty-snapshot"
-import { listenSnapshot, pull } from "@/lib/mesh"
+import { currentSnapshot, listenSnapshot, savedLogin } from "@/lib/mesh"
 import type { UiSnapshot } from "@/lib/types"
 import { About } from "@/pages/About"
 import { Clients } from "@/pages/Clients"
@@ -133,6 +133,8 @@ function ConnectionStatus({ snapshot }: { snapshot: UiSnapshot }) {
 export default function App() {
   const [page, setPage] = useState<PageId>("services")
   const [snapshot, setSnapshot] = useState<UiSnapshot>(latestSnapshot)
+  const [hasSavedLogin, setHasSavedLogin] = useState(false)
+  const autoNavDoneRef = useRef(false)
 
   useEffect(() => {
     void getCurrentWindow()
@@ -143,18 +145,74 @@ export default function App() {
   }, [])
 
   useEffect(() => {
+    let cancelled = false
+    let receivedEvent = false
     let unlisten: (() => void) | undefined
+
     void listenSnapshot((snap) => {
+      if (cancelled) return
+      receivedEvent = true
       latestSnapshot = snap
       setSnapshot(snap)
-    }).then((fn) => {
-      unlisten = fn
-      void pull()
     })
+      .then((fn) => {
+        if (cancelled) {
+          fn()
+          return
+        }
+        unlisten = fn
+        return currentSnapshot().then((snap) => {
+          if (cancelled || receivedEvent) return
+          latestSnapshot = snap
+          setSnapshot(snap)
+        })
+      })
+      .catch(() => {
+        // The browser preview has no Tauri runtime.
+      })
+
     return () => {
+      cancelled = true
       unlisten?.()
     }
   }, [])
+
+  useEffect(() => {
+    let cancelled = false
+    void savedLogin()
+      .then((login) => {
+        if (!cancelled && login) {
+          setHasSavedLogin(true)
+        }
+      })
+      .catch(() => {
+        // The browser preview has no Tauri runtime.
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  useEffect(() => {
+    if (autoNavDoneRef.current) return
+    if (snapshot.status === "failed") {
+      autoNavDoneRef.current = true
+      return
+    }
+    if (
+      hasSavedLogin &&
+      snapshot.status === "connected" &&
+      snapshot.log.length > 0
+    ) {
+      autoNavDoneRef.current = true
+      setPage("dashboard")
+    }
+  }, [hasSavedLogin, snapshot.status, snapshot.log.length])
+
+  function handleSelectPage(nextPage: PageId) {
+    autoNavDoneRef.current = true
+    setPage(nextPage)
+  }
 
   function renderContent() {
     switch (page) {
@@ -204,7 +262,7 @@ export default function App() {
                 bg={selected ? "#1BCFEB" : "transparent"}
                 color={selected ? "#041318" : "fg"}
                 _hover={{ bg: selected ? "#1BCFEB" : "bg.muted" }}
-                onClick={() => setPage(item.id)}
+                onClick={() => handleSelectPage(item.id)}
               >
                 <Box
                   as="span"

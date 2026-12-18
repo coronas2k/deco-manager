@@ -14,7 +14,14 @@ import {
 } from "@chakra-ui/react"
 import { Page } from "@/components/chrome"
 import { LuEye, LuEyeOff } from "react-icons/lu"
-import { connect, disconnect, discover, pull, savedLogin } from "@/lib/mesh"
+import {
+  connect,
+  disconnect,
+  discover,
+  forgetLogin,
+  pull,
+  savedLogin,
+} from "@/lib/mesh"
 import type { FoundUnit, UiSnapshot } from "@/lib/types"
 
 type ServicesProps = {
@@ -30,6 +37,7 @@ export function Services({ snapshot }: ServicesProps) {
   const [showPassword, setShowPassword] = useState(false)
   const [actionError, setActionError] = useState("")
   const [saved, setSaved] = useState(false)
+  const [forgetting, setForgetting] = useState(false)
   const [scanning, setScanning] = useState(false)
 
   const { collection, set, filter } = useListCollection<FoundUnit>({
@@ -40,12 +48,15 @@ export function Services({ snapshot }: ServicesProps) {
       itemText.toLowerCase().includes(filterText.trim().toLowerCase()),
   })
 
+  const connected = snapshot.status === "connected"
+
   useEffect(() => {
     let cancelled = false
     void savedLogin()
       .then((login) => {
-        if (cancelled || !login) return
-        setSaved(true)
+        if (cancelled) return
+        setSaved(Boolean(login))
+        if (!login) return
         setHost((current) => current || login.host)
         setEmail((current) => current || login.email)
       })
@@ -53,16 +64,11 @@ export function Services({ snapshot }: ServicesProps) {
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [snapshot.status])
 
-  const connected = snapshot.status === "connected"
   const errorText =
     actionError ||
-    (snapshot.status === "failed" &&
-    snapshot.error &&
-    snapshot.error !== "not signed in"
-      ? snapshot.error
-      : "")
+    (snapshot.status === "failed" && snapshot.error ? snapshot.error : "")
 
   async function handleConnect() {
     setActionError("")
@@ -103,6 +109,20 @@ export function Services({ snapshot }: ServicesProps) {
       await disconnect()
     } catch (err) {
       setActionError(err instanceof Error ? err.message : String(err))
+    }
+  }
+
+  async function handleForgetLogin() {
+    setForgetting(true)
+    setActionError("")
+    try {
+      await forgetLogin()
+      setSaved(false)
+      setPassword("")
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : String(err))
+    } finally {
+      setForgetting(false)
     }
   }
 
@@ -204,10 +224,24 @@ export function Services({ snapshot }: ServicesProps) {
             </Field.Root>
           </Flex>
 
-          {saved && password.length === 0 ? (
-            <Text color="fg.muted" fontSize="xs">
-              Saved on this Mac. Leave the password blank to use it.
-            </Text>
+          {saved ? (
+            <Flex align="center" justify="space-between" gap="2">
+              <Text color="fg.muted" fontSize="xs">
+                {password.length === 0
+                  ? "Saved on this Mac. Leave the password blank to use it."
+                  : "Saved on this Mac."}
+              </Text>
+              <Button
+                variant="outline"
+                size="xs"
+                flexShrink={0}
+                onClick={() => void handleForgetLogin()}
+                loading={forgetting}
+                disabled={forgetting}
+              >
+                Forget saved login
+              </Button>
+            </Flex>
           ) : null}
 
           <Flex justify="flex-end" gap="2">

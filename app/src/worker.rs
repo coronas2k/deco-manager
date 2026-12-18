@@ -22,7 +22,9 @@ pub enum Cmd {
     Disconnect,
     Pull,
     /// Scan the local network for Deco units (no login attempts).
-    Discover,
+    Discover {
+        id: u64,
+    },
     SetClientFilter {
         mac: String,
     },
@@ -35,7 +37,37 @@ pub enum Ev {
     Snapshot(Box<NetData>, Vec<CallRecord>),
     Note(String),
     CallLog(Vec<CallRecord>),
-    Found(Vec<api::FoundDeco>),
+    Found { id: u64, units: Vec<api::FoundDeco> },
+}
+
+const SESSION_CLOSED_MSG: &str = "the app channel closed — sign in again on the Services page";
+
+fn handle_dead_session(tmp: &mut Option<TmpClient>, tx: &Sender<Ev>, msg: &str) {
+    if let Some(mut gone) = tmp.take() {
+        gone.close();
+    }
+    tx.send(Ev::TmpStatus(TmpState::Failed(msg.into()))).ok();
+    tx.send(Ev::Status(ConnState::Failed { error: msg.into() }))
+        .ok();
+}
+
+fn emit_pull_result(
+    tmp: &mut Option<TmpClient>,
+    tx: &Sender<Ev>,
+    data: NetData,
+    log: Vec<CallRecord>,
+    dead: bool,
+    dead_msg: &str,
+) {
+    if dead {
+        handle_dead_session(tmp, tx, dead_msg);
+    }
+    tx.send(Ev::Snapshot(Box::new(data), log)).ok();
+}
+
+fn handle_discover(id: u64, tx: &Sender<Ev>, scan: impl FnOnce() -> Vec<api::FoundDeco>) {
+    let found = scan();
+    tx.send(Ev::Found { id, units: found }).ok();
 }
 
 /// The API worker owns the TMP session so the UI thread never blocks.
@@ -66,16 +98,14 @@ pub fn worker(rx: Receiver<Cmd>, tx: Sender<Ev>) {
                         tx.send(Ev::TmpStatus(TmpState::Connected)).ok();
                         if let Some(session) = tmp.as_mut() {
                             let (data, log, dead) = full_pull(session, "default");
-                            if dead {
-                                if let Some(mut gone) = tmp.take() {
-                                    gone.close();
-                                }
-                                tx.send(Ev::TmpStatus(TmpState::Failed(
-                                    "the app channel closed during the first read".into(),
-                                )))
-                                .ok();
-                            }
-                            tx.send(Ev::Snapshot(Box::new(data), log)).ok();
+                            emit_pull_result(
+                                &mut tmp,
+                                &tx,
+                                data,
+                                log,
+                                dead,
+                                "the app channel closed during the first read",
+                            );
                         }
                     }
                     Err(e) => {
@@ -101,27 +131,17 @@ pub fn worker(rx: Receiver<Cmd>, tx: Sender<Ev>) {
                     .ok();
                     continue;
                 };
-                let (data, log, tmp_dead) = full_pull(session, &client_filter);
-                if tmp_dead {
-                    if let Some(mut t) = tmp.take() {
-                        t.close();
-                    }
-                    let msg = "the app channel closed — sign in again on the Services page";
-                    tx.send(Ev::TmpStatus(TmpState::Failed(msg.into()))).ok();
-                    tx.send(Ev::Status(ConnState::Failed { error: msg.into() }))
-                        .ok();
-                }
-                tx.send(Ev::Snapshot(Box::new(data), log)).ok();
+                let (data, log, dead) = full_pull(session, &client_filter);
+                emit_pull_result(&mut tmp, &tx, data, log, dead, SESSION_CLOSED_MSG);
             }
-            Cmd::Discover => {
-                let found = api::discover_decos();
-                tx.send(Ev::Found(found)).ok();
+            Cmd::Discover { id } => {
+                handle_discover(id, &tx, api::discover_decos);
             }
             Cmd::SetClientFilter { mac } => {
                 client_filter = mac;
                 if let Some(session) = tmp.as_mut() {
-                    let (data, log, _) = full_pull(session, &client_filter);
-                    tx.send(Ev::Snapshot(Box::new(data), log)).ok();
+                    let (data, log, dead) = full_pull(session, &client_filter);
+                    emit_pull_result(&mut tmp, &tx, data, log, dead, SESSION_CLOSED_MSG);
                 }
             }
         }
@@ -303,5 +323,148 @@ pub fn conn_for_snapshot(conn: &ConnState) -> (String, String, Option<String>) {
             Some("too many failed attempts".into()),
         ),
         ConnState::Failed { error } => ("failed".into(), String::new(), Some(error.clone())),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::mpsc;
+
+    #[test]
+    fn dead_session_emits_tmp_failed_then_conn_failed_before_snapshot() {
+        let (tx, rx) = mpsc::channel();
+        let mut tmp: Option<TmpClient> = None;
+        let msg = "the app channel closed during the first read";
+
+        emit_pull_result(&mut tmp, &tx, NetData::default(), Vec::new(), true, msg);
+
+        assert!(tmp.is_none());
+        let events: Vec<Ev> = rx.try_iter().collect();
+        assert_eq!(events.len(), 3);
+
+        match &events[0] {
+            Ev::TmpStatus(TmpState::Failed(m)) => assert_eq!(m, msg),
+            _ => panic!("expected Ev::TmpStatus(TmpState::Failed)"),
+        }
+        match &events[1] {
+            Ev::Status(conn) => {
+                assert_eq!(
+                    conn_for_snapshot(conn),
+                    ("failed".into(), String::new(), Some(msg.into()))
+                );
+            }
+            _ => panic!("expected Ev::Status(ConnState::Failed)"),
+        }
+        assert!(matches!(&events[2], Ev::Snapshot(_, _)));
+    }
+
+    #[test]
+    fn live_pull_emits_only_snapshot() {
+        let (tx, rx) = mpsc::channel();
+        let mut tmp: Option<TmpClient> = None;
+
+        emit_pull_result(
+            &mut tmp,
+            &tx,
+            NetData::default(),
+            Vec::new(),
+            false,
+            SESSION_CLOSED_MSG,
+        );
+
+        let events: Vec<Ev> = rx.try_iter().collect();
+        assert_eq!(events.len(), 1);
+        assert!(matches!(&events[0], Ev::Snapshot(_, _)));
+    }
+
+    #[test]
+    fn discover_tags_found_event_with_request_id() {
+        let (cmd_tx, cmd_rx) = mpsc::channel();
+        let (ev_tx, ev_rx) = mpsc::channel();
+        let sample = vec![api::FoundDeco {
+            ip: "192.168.15.20".into(),
+            ssid: String::new(),
+        }];
+
+        cmd_tx.send(Cmd::Discover { id: 1 }).unwrap();
+        cmd_tx.send(Cmd::Discover { id: 2 }).unwrap();
+
+        for cmd in cmd_rx.try_iter() {
+            match cmd {
+                Cmd::Discover { id } => {
+                    let units = if id == 1 { Vec::new() } else { sample.clone() };
+                    handle_discover(id, &ev_tx, || units);
+                }
+                _ => panic!("expected Cmd::Discover"),
+            }
+        }
+
+        let events: Vec<Ev> = ev_rx.try_iter().collect();
+        assert_eq!(events.len(), 2);
+        match &events[0] {
+            Ev::Found { id, units } => {
+                assert_eq!(*id, 1);
+                assert!(units.is_empty());
+            }
+            _ => panic!("expected Ev::Found for id 1"),
+        }
+        match &events[1] {
+            Ev::Found { id, units } => {
+                assert_eq!(*id, 2);
+                assert_eq!(units.len(), 1);
+                assert_eq!(units[0].ip, "192.168.15.20");
+                assert!(units[0].ssid.is_empty());
+            }
+            _ => panic!("expected Ev::Found for id 2"),
+        }
+    }
+
+    #[test]
+    fn conn_for_snapshot_maps_all_states() {
+        assert_eq!(
+            conn_for_snapshot(&ConnState::Disconnected),
+            ("disconnected".into(), String::new(), None)
+        );
+        assert_eq!(
+            conn_for_snapshot(&ConnState::Connecting),
+            ("connecting".into(), String::new(), None)
+        );
+        assert_eq!(
+            conn_for_snapshot(&ConnState::Connected {
+                host: "192.168.15.20".into(),
+                since: Instant::now(),
+            }),
+            ("connected".into(), "192.168.15.20".into(), None)
+        );
+        assert_eq!(
+            conn_for_snapshot(&ConnState::WrongPassword {
+                failure_count: 2,
+                attempts_allowed: 8,
+            }),
+            (
+                "failed".into(),
+                String::new(),
+                Some("wrong password (2/8)".into())
+            )
+        );
+        assert_eq!(
+            conn_for_snapshot(&ConnState::Locked),
+            (
+                "failed".into(),
+                String::new(),
+                Some("too many failed attempts".into())
+            )
+        );
+        assert_eq!(
+            conn_for_snapshot(&ConnState::Failed {
+                error: "session dropped".into(),
+            }),
+            (
+                "failed".into(),
+                String::new(),
+                Some("session dropped".into())
+            )
+        );
     }
 }

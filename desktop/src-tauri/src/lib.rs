@@ -1,3 +1,4 @@
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -11,7 +12,7 @@ use deco_desktop::worker::{self, Cmd, Ev};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 
-#[derive(Clone, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct FoundUnit {
     pub ip: String,
     pub ssid: String,
@@ -22,18 +23,21 @@ struct MeshHub {
     conn: Mutex<ConnState>,
     net: Mutex<NetData>,
     log: Mutex<Vec<CallRecord>>,
-    discover_wait: Mutex<Option<Sender<Vec<FoundUnit>>>>,
+    discover_seq: AtomicU64,
+    discover_wait: Mutex<Option<(u64, Sender<Vec<FoundUnit>>)>>,
     /// Login waiting for a successful SSH session before it is written to the keychain.
     pending: Mutex<Option<credentials::SavedLogin>>,
+    /// Non-secret summary of the login saved in the keychain (never stores the password).
+    saved_login: Mutex<Option<SavedLoginView>>,
 }
 
-#[derive(Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 struct SavedLoginView {
     host: String,
     email: String,
 }
 
-fn emit_snapshot(app: &AppHandle, hub: &MeshHub) {
+fn build_snapshot(hub: &MeshHub) -> UiSnapshot {
     let conn = hub
         .conn
         .lock()
@@ -42,8 +46,97 @@ fn emit_snapshot(app: &AppHandle, hub: &MeshHub) {
     let net = hub.net.lock().map(|n| n.clone()).unwrap_or_default();
     let log = hub.log.lock().map(|l| l.clone()).unwrap_or_default();
     let (status, host, err) = worker::conn_for_snapshot(&conn);
-    let snap = UiSnapshot::from_net_with_log(&net, &status, &host, err.as_deref(), &log);
+    UiSnapshot::from_net_with_log(&net, &status, &host, err.as_deref(), &log)
+}
+
+fn emit_snapshot(app: &AppHandle, hub: &MeshHub) {
+    let snap = build_snapshot(hub);
     let _ = app.emit("snapshot", &snap);
+}
+
+fn cached_saved_login(hub: &MeshHub) -> Option<SavedLoginView> {
+    hub.saved_login
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .clone()
+}
+
+fn set_saved_login(hub: &MeshHub, login: Option<SavedLoginView>) {
+    *hub.saved_login.lock().unwrap_or_else(|e| e.into_inner()) = login;
+}
+
+fn finish_pending_save(
+    hub: &MeshHub,
+    save_fn: impl FnOnce(&credentials::SavedLogin) -> Result<(), String>,
+) {
+    let pending_login = hub
+        .pending
+        .lock()
+        .ok()
+        .and_then(|mut pending| pending.take());
+    if let Some(login) = pending_login {
+        match save_fn(&login) {
+            Ok(()) => set_saved_login(
+                hub,
+                Some(SavedLoginView {
+                    host: login.host,
+                    email: login.email,
+                }),
+            ),
+            Err(_) => {
+                eprintln!("could not store the Deco login in the keychain");
+            }
+        }
+    }
+}
+
+fn clear_saved_login(
+    hub: &MeshHub,
+    delete_fn: impl FnOnce() -> Result<(), String>,
+) -> Result<(), String> {
+    hub.pending
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .take();
+    delete_fn()?;
+    set_saved_login(hub, None);
+    Ok(())
+}
+
+fn register_discover_wait(hub: &MeshHub) -> Result<(u64, Receiver<Vec<FoundUnit>>), String> {
+    let mut wait = hub.discover_wait.lock().map_err(|e| e.to_string())?;
+    if wait.is_some() {
+        return Err("discover already in progress".into());
+    }
+    let id = hub.discover_seq.fetch_add(1, Ordering::Relaxed);
+    let (tx, rx) = mpsc::channel();
+    *wait = Some((id, tx));
+    Ok((id, rx))
+}
+
+fn complete_discover_wait(hub: &MeshHub, id: u64, units: Vec<FoundUnit>) -> bool {
+    let reply = if let Ok(mut wait) = hub.discover_wait.lock() {
+        if wait.as_ref().is_some_and(|(wait_id, _)| *wait_id == id) {
+            wait.take().map(|(_, tx)| tx)
+        } else {
+            None
+        }
+    } else {
+        None
+    };
+    if let Some(tx) = reply {
+        tx.send(units).is_ok()
+    } else {
+        false
+    }
+}
+
+fn clear_discover_wait(hub: &MeshHub, id: u64) {
+    if let Ok(mut wait) = hub.discover_wait.lock() {
+        if wait.as_ref().is_some_and(|(wait_id, _)| *wait_id == id) {
+            *wait = None;
+        }
+    }
 }
 
 fn send_cmd(hub: &MeshHub, cmd: Cmd) -> Result<(), String> {
@@ -95,11 +188,18 @@ fn connect(
 }
 
 #[tauri::command]
-fn saved_login() -> Option<SavedLoginView> {
-    credentials::load().map(|login| SavedLoginView {
-        host: login.host,
-        email: login.email,
-    })
+fn saved_login(hub: State<Arc<MeshHub>>) -> Option<SavedLoginView> {
+    cached_saved_login(&hub)
+}
+
+#[tauri::command]
+fn current_snapshot(hub: State<Arc<MeshHub>>) -> UiSnapshot {
+    build_snapshot(&hub)
+}
+
+#[tauri::command]
+fn forget_login(hub: State<Arc<MeshHub>>) -> Result<(), String> {
+    clear_saved_login(&hub, credentials::delete)
 }
 
 #[tauri::command]
@@ -113,25 +213,28 @@ fn pull(hub: State<Arc<MeshHub>>) -> Result<(), String> {
 }
 
 #[tauri::command]
-fn discover(hub: State<Arc<MeshHub>>) -> Result<Vec<FoundUnit>, String> {
-    let (tx, rx) = mpsc::channel();
-    {
-        let mut wait = hub.discover_wait.lock().map_err(|e| e.to_string())?;
-        if wait.is_some() {
-            return Err("discover already in progress".into());
-        }
-        *wait = Some(tx);
+async fn discover(hub: State<'_, Arc<MeshHub>>) -> Result<Vec<FoundUnit>, String> {
+    let (id, rx) = register_discover_wait(&hub)?;
+    if let Err(err) = send_cmd(&hub, Cmd::Discover { id }) {
+        clear_discover_wait(&hub, id);
+        return Err(err);
     }
-    send_cmd(&hub, Cmd::Discover)?;
-    match rx.recv_timeout(Duration::from_secs(120)) {
-        Ok(units) => Ok(units),
-        Err(mpsc::RecvTimeoutError::Timeout) => {
-            if let Ok(mut wait) = hub.discover_wait.lock() {
-                *wait = None;
-            }
+    match tauri::async_runtime::spawn_blocking(move || rx.recv_timeout(Duration::from_secs(120)))
+        .await
+    {
+        Ok(Ok(units)) => Ok(units),
+        Ok(Err(mpsc::RecvTimeoutError::Timeout)) => {
+            clear_discover_wait(&hub, id);
             Err("discover timed out".into())
         }
-        Err(mpsc::RecvTimeoutError::Disconnected) => Err("worker stopped".into()),
+        Ok(Err(mpsc::RecvTimeoutError::Disconnected)) => {
+            clear_discover_wait(&hub, id);
+            Err("worker stopped".into())
+        }
+        Err(_) => {
+            clear_discover_wait(&hub, id);
+            Err("discover task failed".into())
+        }
     }
 }
 
@@ -151,13 +254,7 @@ fn run_event_bridge(app: AppHandle, ev_rx: Receiver<Ev>, hub: Arc<MeshHub>) {
                     ConnState::Failed { .. } | ConnState::WrongPassword { .. } | ConnState::Locked
                 );
                 if connected {
-                    if let Ok(mut pending) = hub.pending.lock() {
-                        if let Some(login) = pending.take() {
-                            if credentials::save(&login).is_err() {
-                                eprintln!("could not store the Deco login in the keychain");
-                            }
-                        }
-                    }
+                    finish_pending_save(&hub, credentials::save);
                 } else if failed {
                     if let Ok(mut pending) = hub.pending.lock() {
                         pending.take();
@@ -185,19 +282,15 @@ fn run_event_bridge(app: AppHandle, ev_rx: Receiver<Ev>, hub: Arc<MeshHub>) {
                 }
                 emit_snapshot(&app, &hub);
             }
-            Ev::Found(found) => {
-                let units: Vec<FoundUnit> = found
+            Ev::Found { id, units } => {
+                let units: Vec<FoundUnit> = units
                     .into_iter()
                     .map(|f| FoundUnit {
                         ip: f.ip,
                         ssid: f.ssid,
                     })
                     .collect();
-                if let Ok(mut wait) = hub.discover_wait.lock() {
-                    if let Some(reply) = wait.take() {
-                        let _ = reply.send(units);
-                    }
-                }
+                complete_discover_wait(&hub, id, units);
             }
             Ev::TmpStatus(_) | Ev::Note(_) | Ev::CallLog(_) => {}
         }
@@ -219,8 +312,10 @@ pub fn run() {
                 conn: Mutex::new(ConnState::Disconnected),
                 net: Mutex::new(NetData::default()),
                 log: Mutex::new(Vec::new()),
+                discover_seq: AtomicU64::new(1),
                 discover_wait: Mutex::new(None),
                 pending: Mutex::new(None),
+                saved_login: Mutex::new(None),
             });
 
             let bridge_hub = Arc::clone(&hub);
@@ -228,6 +323,13 @@ pub fn run() {
             std::thread::spawn(move || run_event_bridge(app_handle, ev_rx, bridge_hub));
 
             if let Some(login) = credentials::load() {
+                set_saved_login(
+                    &hub,
+                    Some(SavedLoginView {
+                        host: login.host.clone(),
+                        email: login.email.clone(),
+                    }),
+                );
                 let _ = hub.cmd_tx.send(Cmd::Connect {
                     host: login.host,
                     email: login.email,
@@ -244,8 +346,187 @@ pub fn run() {
             pull,
             discover,
             set_client_filter,
-            saved_login
+            saved_login,
+            current_snapshot,
+            forget_login
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::mpsc::TryRecvError;
+    use std::time::Instant;
+
+    fn test_hub() -> (MeshHub, Receiver<Cmd>) {
+        let (cmd_tx, cmd_rx) = mpsc::channel();
+        let hub = MeshHub {
+            cmd_tx,
+            conn: Mutex::new(ConnState::Disconnected),
+            net: Mutex::new(NetData::default()),
+            log: Mutex::new(Vec::new()),
+            discover_seq: AtomicU64::new(1),
+            discover_wait: Mutex::new(None),
+            pending: Mutex::new(None),
+            saved_login: Mutex::new(None),
+        };
+        (hub, cmd_rx)
+    }
+
+    #[test]
+    fn build_snapshot_starts_disconnected() {
+        let (hub, _rx) = test_hub();
+        let snap = build_snapshot(&hub);
+        assert_eq!(snap.status, "disconnected");
+        assert!(snap.host.is_empty());
+        assert!(snap.error.is_empty());
+        assert!(snap.units.is_empty());
+        assert!(snap.log.is_empty());
+    }
+
+    #[test]
+    fn build_snapshot_reflects_updated_state_without_exposing_pending_secret() {
+        let (hub, _rx) = test_hub();
+        *hub.conn.lock().unwrap() = ConnState::Connected {
+            host: "192.168.15.165".into(),
+            since: Instant::now(),
+        };
+        {
+            let mut net = hub.net.lock().unwrap();
+            net.network_name = "Home Mesh".into();
+            net.units_reported = true;
+        }
+        hub.log.lock().unwrap().push(CallRecord {
+            when: "12:00:00".into(),
+            endpoint: "TMP_OP_DEVICE_LIST",
+            note: "ok".into(),
+            ok: true,
+        });
+        *hub.pending.lock().unwrap() = Some(credentials::SavedLogin {
+            host: "192.168.15.165".into(),
+            email: "person@example.com".into(),
+            password: "super-secret-password".into(),
+        });
+
+        let snap = build_snapshot(&hub);
+        assert_eq!(snap.status, "connected");
+        assert_eq!(snap.host, "192.168.15.165");
+        assert!(snap.error.is_empty());
+        assert_eq!(snap.network_name, "Home Mesh");
+        assert!(snap.units_reported);
+        assert_eq!(snap.log.len(), 1);
+        assert_eq!(snap.log[0].endpoint, "TMP_OP_DEVICE_LIST");
+
+        let serialized = serde_json::to_string(&snap).unwrap();
+        assert!(!serialized.contains("super-secret-password"));
+    }
+
+    #[test]
+    fn stale_discover_reply_does_not_resolve_or_clear_newer_waiter() {
+        let (hub, _rx) = test_hub();
+
+        let (id1, _rx1) = register_discover_wait(&hub).unwrap();
+        assert_eq!(id1, 1);
+        // Simulate request 1 timing out and clearing its waiter.
+        clear_discover_wait(&hub, id1);
+
+        let (id2, rx2) = register_discover_wait(&hub).unwrap();
+        assert_eq!(id2, 2);
+
+        let stale = vec![FoundUnit {
+            ip: "192.168.15.10".into(),
+            ssid: "OldMesh".into(),
+        }];
+        assert!(!complete_discover_wait(&hub, id1, stale));
+        // Newer waiter must still be waiting and intact.
+        assert!(matches!(rx2.try_recv(), Err(TryRecvError::Empty)));
+        assert!(hub.discover_wait.lock().unwrap().is_some());
+
+        let fresh = vec![FoundUnit {
+            ip: "192.168.15.20".into(),
+            ssid: "FreshMesh".into(),
+        }];
+        assert!(complete_discover_wait(&hub, id2, fresh.clone()));
+        assert_eq!(rx2.try_recv().unwrap(), fresh);
+        assert!(hub.discover_wait.lock().unwrap().is_none());
+    }
+
+    #[test]
+    fn clear_discover_wait_with_mismatched_id_leaves_active_waiter_untouched() {
+        let (hub, _rx) = test_hub();
+
+        let (id1, _rx1) = register_discover_wait(&hub).unwrap();
+        clear_discover_wait(&hub, id1);
+
+        let (id2, rx2) = register_discover_wait(&hub).unwrap();
+        assert_eq!(id2, 2);
+
+        // Old task trying to clear id1 must not touch active waiter id2.
+        clear_discover_wait(&hub, id1);
+        assert!(hub.discover_wait.lock().unwrap().is_some());
+        assert!(matches!(rx2.try_recv(), Err(TryRecvError::Empty)));
+
+        let units = vec![FoundUnit {
+            ip: "192.168.15.30".into(),
+            ssid: "HomeMesh".into(),
+        }];
+        assert!(complete_discover_wait(&hub, id2, units.clone()));
+        assert_eq!(rx2.try_recv().unwrap(), units);
+        assert!(hub.discover_wait.lock().unwrap().is_none());
+    }
+
+    #[test]
+    fn saved_login_cache_lifecycle_without_keychain() {
+        let (hub, _rx) = test_hub();
+        assert_eq!(cached_saved_login(&hub), None);
+
+        let view = SavedLoginView {
+            host: "192.168.15.165".into(),
+            email: "person@example.com".into(),
+        };
+        set_saved_login(&hub, Some(view.clone()));
+        assert_eq!(cached_saved_login(&hub), Some(view.clone()));
+
+        // Failed keychain save on connect leaves existing cache untouched.
+        *hub.pending.lock().unwrap() = Some(credentials::SavedLogin {
+            host: "192.168.15.200".into(),
+            email: "other@example.com".into(),
+            password: "secret".into(),
+        });
+        finish_pending_save(&hub, |_| Err("the keychain is locked".into()));
+        assert!(hub.pending.lock().unwrap().is_none());
+        assert_eq!(cached_saved_login(&hub), Some(view.clone()));
+
+        // Successful keychain save updates cached non-secret view.
+        *hub.pending.lock().unwrap() = Some(credentials::SavedLogin {
+            host: "192.168.15.200".into(),
+            email: "other@example.com".into(),
+            password: "secret".into(),
+        });
+        finish_pending_save(&hub, |_| Ok(()));
+        assert!(hub.pending.lock().unwrap().is_none());
+        assert_eq!(
+            cached_saved_login(&hub),
+            Some(SavedLoginView {
+                host: "192.168.15.200".into(),
+                email: "other@example.com".into(),
+            })
+        );
+
+        // Failed delete clears pending but keeps cached view.
+        *hub.pending.lock().unwrap() = Some(credentials::SavedLogin {
+            host: "192.168.15.200".into(),
+            email: "other@example.com".into(),
+            password: "secret".into(),
+        });
+        assert!(clear_saved_login(&hub, || Err("the keychain is locked".into())).is_err());
+        assert!(hub.pending.lock().unwrap().is_none());
+        assert!(cached_saved_login(&hub).is_some());
+
+        // Successful delete clears cached view to None.
+        clear_saved_login(&hub, || Ok(())).unwrap();
+        assert_eq!(cached_saved_login(&hub), None);
+    }
 }
