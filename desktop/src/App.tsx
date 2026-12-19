@@ -200,11 +200,15 @@ export default function App() {
   }, [clearRefreshTimeout])
 
   useEffect(() => {
-    void getCurrentWindow()
-      .setTitle("Deco")
-      .catch(() => {
-        // The browser preview has no window title permission.
-      })
+    try {
+      void getCurrentWindow()
+        .setTitle("Deco")
+        .catch(() => {
+          // The browser preview has no window title permission.
+        })
+    } catch {
+      // The browser preview has no Tauri runtime.
+    }
   }, [])
 
   useEffect(() => {

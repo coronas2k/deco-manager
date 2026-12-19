@@ -1,0 +1,11 @@
+[package]
+name = "pydeco"
+version = "0.2.0"
+edition = "2021"
+license = "MIT"
+description = "Rust port of pydeco — local TP-Link Deco TMP-over-SSH protocol client and opcode registry"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha1 = "0.10"
