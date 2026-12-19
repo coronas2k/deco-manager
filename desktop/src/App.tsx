@@ -15,6 +15,7 @@ import {
   LuInfo,
   LuLayoutDashboard,
   LuMessageSquare,
+  LuNetwork,
   LuRouter,
   LuSettings,
   LuUsers,
@@ -29,6 +30,7 @@ import { About } from "@/pages/About"
 import { Clients } from "@/pages/Clients"
 import { Dashboard } from "@/pages/Dashboard"
 import { Messages } from "@/pages/Messages"
+import { Network } from "@/pages/Network"
 import { Services } from "@/pages/Services"
 import { Units } from "@/pages/Units"
 import { Wifi } from "@/pages/Wifi"
@@ -38,6 +40,7 @@ const NAV: { id: PageId; label: string; icon: IconType }[] = [
   { id: "units", label: "Deco Units", icon: LuRouter },
   { id: "clients", label: "Clients", icon: LuUsers },
   { id: "wifi", label: "Wi-Fi", icon: LuWifi },
+  { id: "network", label: "Network", icon: LuNetwork },
   { id: "messages", label: "Messages", icon: LuMessageSquare },
   { id: "services", label: "Services", icon: LuCable },
   { id: "about", label: "About", icon: LuInfo },
@@ -50,6 +53,7 @@ type PageId =
   | "units"
   | "clients"
   | "wifi"
+  | "network"
   | "messages"
   | "services"
   | "about"
@@ -363,6 +367,14 @@ export default function App() {
       case "wifi":
         return (
           <Wifi
+            snapshot={snapshot}
+            refreshing={refreshing}
+            onRefresh={() => void handleRefresh()}
+          />
+        )
+      case "network":
+        return (
+          <Network
             snapshot={snapshot}
             refreshing={refreshing}
             onRefresh={() => void handleRefresh()}

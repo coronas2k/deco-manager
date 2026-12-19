@@ -9,7 +9,7 @@ import {
   Table,
   Text,
 } from "@chakra-ui/react"
-import { Page, SyncStatus } from "@/components/chrome"
+import { Group, Page, SyncStatus } from "@/components/chrome"
 import { LuArrowDown, LuArrowUp } from "react-icons/lu"
 import { connLabel, kindLabel, rateLabel, unitTitle } from "@/lib/format"
 import type { UiClient, UiSnapshot } from "@/lib/types"
@@ -78,6 +78,64 @@ function matchesQuery(client: UiClient, query: string): boolean {
   return fields.some((field) => field.toLocaleLowerCase().includes(query))
 }
 
+function BlockedClientsSection({ snapshot }: { snapshot: UiSnapshot }) {
+  if (!snapshot.blocked_clients_reported || snapshot.blocked_clients.length === 0) {
+    return null
+  }
+  return (
+    <Stack gap="1.5">
+      <Flex align="center" gap="2" px="1">
+        <Text
+          fontSize="xs"
+          fontWeight="semibold"
+          color="fg.muted"
+          textTransform="uppercase"
+          letterSpacing="0.04em"
+        >
+          Blocked Clients
+        </Text>
+        <Badge variant="subtle" colorPalette="red" size="xs">
+          {snapshot.blocked_clients.length}
+        </Badge>
+      </Flex>
+      <Group>
+        {snapshot.blocked_clients.map((blocked, idx) => (
+          <Flex
+            key={blocked.mac || `${blocked.name}-${idx}`}
+            align="center"
+            justify="space-between"
+            gap="3"
+            minH="36px"
+            px="3"
+            py="1.5"
+            borderBottomWidth={idx < snapshot.blocked_clients.length - 1 ? "1px" : "0"}
+            borderColor="border"
+          >
+            <Flex align="center" gap="2" minW="0">
+              <Text truncate>{blocked.name || blocked.mac || "—"}</Text>
+              {blocked.kind ? (
+                <Text fontSize="xs" color="fg.muted" flexShrink={0}>
+                  {kindLabel(blocked.kind)}
+                </Text>
+              ) : null}
+            </Flex>
+            <Flex align="center" gap="2" flexShrink={0}>
+              {blocked.mac ? (
+                <Text fontSize="xs" color="fg.muted" fontVariantNumeric="tabular-nums">
+                  {blocked.mac}
+                </Text>
+              ) : null}
+              <Badge variant="subtle" colorPalette="red" size="xs">
+                Blocked
+              </Badge>
+            </Flex>
+          </Flex>
+        ))}
+      </Group>
+    </Stack>
+  )
+}
+
 export function Clients({ snapshot, refreshing, onRefresh }: ClientsProps) {
   const [sortKey, setSortKey] = useState<SortKey>("name")
   const [ascending, setAscending] = useState(true)
@@ -128,7 +186,10 @@ export function Clients({ snapshot, refreshing, onRefresh }: ClientsProps) {
   if (snapshot.clients.length === 0) {
     return (
       <Page title="Clients" trailing={syncStatus}>
-        <Text>No clients reported by the unit.</Text>
+        <Stack gap="3">
+          <Text>No clients reported by the unit.</Text>
+          <BlockedClientsSection snapshot={snapshot} />
+        </Stack>
       </Page>
     )
   }
@@ -291,6 +352,8 @@ export function Clients({ snapshot, refreshing, onRefresh }: ClientsProps) {
             </Table.Root>
           </Table.ScrollArea>
         )}
+
+        <BlockedClientsSection snapshot={snapshot} />
       </Stack>
     </Page>
   )

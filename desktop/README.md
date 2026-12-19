@@ -42,8 +42,8 @@ Also run `cargo test --offline` in `../app` when modifying shared Rust code in `
 
 ## Key Files
 
-- `src/App.tsx` — Sidebar navigation (7 screens), appearance & 15 s auto-refresh Settings menu, and `snapshot` event subscription.
-- `src/pages/` — `Dashboard`, `Units`, `Clients`, `Wifi`, `Messages`, `Services`, and `About`.
+- `src/App.tsx` — Sidebar navigation (8 screens), appearance & 15 s auto-refresh Settings menu, and `snapshot` event subscription.
+- `src/pages/` — `Dashboard`, `Units`, `Clients`, `Wifi`, `Network`, `Messages`, `Services`, and `About`.
 - `src/lib/mesh.ts` — Typed wrappers around the 8 Tauri IPC commands and `"snapshot"` listener.
 - `src-tauri/src/lib.rs` — `MeshHub`, worker event bridge, Keychain auto-connect, and Tauri command handlers.
 - `src-tauri/src/credentials.rs` — macOS Keychain load/save/delete and redaction helpers.

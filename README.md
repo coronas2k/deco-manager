@@ -7,9 +7,10 @@ Deco connects directly to a Deco unit on your LAN—no cloud relay and no demo d
 ## Features
 
 - **Dashboard** — Internet connectivity, WAN/LAN addresses, operation mode, Deco unit status, online client count, Wi-Fi summary, CPU/memory usage, QoS bandwidth, last router speed test, parental control profiles, and connection/sync error alerts.
-- **Deco Units** — Mesh hierarchy ordered via depth-first traversal (main unit and satellites with indentation), backhaul signal levels, and firmware update badges.
-- **Clients** — Sortable client table with search, per-unit filtering, live rates (formatted using the Deco app's kbps/Mbps/Gbps cascade), and Priority, Paused, and Offline badges.
+- **Deco Units** — Mesh hierarchy ordered via depth-first traversal (main unit and satellites with indentation), backhaul signal levels, wireless backhaul bands, unit LED schedule, and firmware catalog / update badges.
+- **Clients** — Sortable client table with search, per-unit filtering, live rates (enriched by `client_list_speed` and formatted using the Deco app's kbps/Mbps/Gbps cascade), Priority/Paused/Offline badges, and blocked client list.
 - **Wi-Fi** — Main, Guest, IoT, and MLO network status with per-band channel and width details.
+- **Network** — Read-only IPv6, Secure DNS (DoH), UPnP, HomeShield status, active DHCP leases, static DHCP reservations, and port forwarding rules.
 - **Messages** — Read-only message center list with formatted timestamps and unread badges.
 - **Services** — LAN unit discovery combobox, TP-Link account sign-in, Keychain credential management (**Forget saved login**), and a collapsible TMP call log.
 - **About** — Runtime data source, read-only policy, and active refresh mode summary.

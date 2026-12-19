@@ -1,5 +1,5 @@
 import { Alert, Badge, Flex, Stack, Text } from "@chakra-ui/react"
-import { Group, Page, SyncStatus } from "@/components/chrome"
+import { Group, GroupRow, Page, SyncStatus } from "@/components/chrome"
 import { unitTitle } from "@/lib/format"
 import type { UiSnapshot, UiUnit } from "@/lib/types"
 
@@ -115,6 +115,75 @@ export function Units({ snapshot, refreshing, onRefresh }: UnitsProps) {
               />
             ))}
           </Group>
+        ) : null}
+        {snapshot.wireless_link.trim() !== "" || snapshot.led_schedule.trim() !== "" ? (
+          <Group>
+            {snapshot.wireless_link.trim() !== "" ? (
+              <GroupRow
+                label="Wireless backhaul"
+                value={snapshot.wireless_link}
+                divided={snapshot.led_schedule.trim() !== ""}
+              />
+            ) : null}
+            {snapshot.led_schedule.trim() !== "" ? (
+              <GroupRow
+                label="Unit LEDs"
+                value={snapshot.led_schedule}
+                divided={false}
+              />
+            ) : null}
+          </Group>
+        ) : null}
+        {snapshot.firmware_reported && snapshot.firmware_list.length > 0 ? (
+          <Stack gap="1.5">
+            <Text
+              px="1"
+              fontSize="xs"
+              fontWeight="semibold"
+              color="fg.muted"
+              textTransform="uppercase"
+              letterSpacing="0.04em"
+            >
+              Firmware
+            </Text>
+            <Group>
+              {snapshot.firmware_list.map((fw, index) => {
+                const label = [fw.model, fw.hardware].filter(Boolean).join(" · ") || "Deco"
+                const version = fw.current_version || "—"
+                return (
+                  <Flex
+                    key={`${fw.model}-${fw.hardware}-${index}`}
+                    align="center"
+                    justify="space-between"
+                    gap="3"
+                    minH="36px"
+                    px="3"
+                    py="1.5"
+                    borderBottomWidth={index < snapshot.firmware_list.length - 1 ? "1px" : "0"}
+                    borderColor="border"
+                  >
+                    <Text color="fg.muted" truncate>
+                      {label}
+                    </Text>
+                    <Flex align="center" gap="2" flexShrink={0}>
+                      <Text fontSize="xs" fontVariantNumeric="tabular-nums">
+                        {version}
+                      </Text>
+                      {fw.need_upgrade ? (
+                        <Badge variant="subtle" colorPalette="orange" size="xs">
+                          {fw.new_version ? `Update ${fw.new_version}` : "Update available"}
+                        </Badge>
+                      ) : (
+                        <Badge variant="subtle" colorPalette="green" size="xs">
+                          Up to date
+                        </Badge>
+                      )}
+                    </Flex>
+                  </Flex>
+                )
+              })}
+            </Group>
+          </Stack>
         ) : null}
       </Stack>
     </Page>
