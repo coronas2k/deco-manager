@@ -14,8 +14,8 @@ In this repository, `crates/pydeco` centralizes all live router interactions. Th
 | Module | Purpose |
 |---|---|
 | `opcodes` | Complete `pydeco` v0.2.0 business-v2 opcode registry: `73` `READ` opcodes (`66` in `LIVE_CONFIRMED_READ`), `1` unsolicited `PUSH` (`client_notify` `0x4015`), and `45` `WRITE` opcodes (`19` capture-confirmed, `26` inferred). Includes `OP_ALLOC` (`0x0001`), `op::*` convenience constants, and lookup helpers (`read_by_name`, `write_by_name`, `push_by_name`, `name_by_code`, `is_live_confirmed_read`). |
-| `transport` | Low-level `DecoTransport` over an OpenSSH `-L` tunnel (`<host>:20001` → `127.0.0.1:20002`). Enforces single-attempt password authentication (`NumberOfPasswordPrompts=1`, `PubkeyAuthentication=no`) with an RAII `AskpassGuard` that removes the temporary `0o700` ask-pass script on every exit or error path. Implements TMP type-5 / business-v2 framing, CRC-32 (`0x5A6B7C8D` placeholder), keep-alive echo, fragment reassembly, `ALLOC` 32-hex session token validation, `DecoError`, and the `CallRecord` audit log. |
-| `client` | High-level `DecoClient` wrapping `DecoTransport` with `connect`, `get`, `get_op`, `raw`, `snapshot`, convenience shortcuts (`get_devices`, `get_clients`, `get_reservations`, `get_dhcp_leases`, `get_system_info`), and guarded writes via `set` + `WriteGuard { confirm, allow_unconfirmed }`. |
+| `transport` | Low-level `DecoTransport` over an OpenSSH `-L` tunnel (`<host>:20001` → `127.0.0.1:20002`). Enforces single-attempt password authentication (`NumberOfPasswordPrompts=1`, `PubkeyAuthentication=no`) with RAII cleanup of the temporary `0o700` ask-pass script and optional `0o600` pinned `known_hosts` file. Supports configurable `ConnectOptions` (`timeout` and optional `host_key_sha256` pinning via `ssh-keyscan`), TMP type-5 / business-v2 framing, CRC-32, keep-alive echo, fragment reassembly, `ALLOC` 32-hex session token validation, `DecoError`, and the `CallRecord` audit log. |
+| `client` | High-level `DecoClient` wrapping `DecoTransport` with `connect`, `connect_with_options`, `get`, `get_op`, `raw`, `snapshot`, convenience shortcuts (`get_devices`, `get_clients`, `get_reservations`, `get_dhcp_leases`, `get_system_info`), and guarded writes via `set` + `WriteGuard { confirm, allow_unconfirmed }`. |
 | `discover` | Passive `/24` LAN scanner (`discover_decos`, `FoundDeco`, `sort_found_decos`) that probes TCP port `20001` with numeric IPv4 sorting. Sends no SSH login attempts and no HTTP traffic. |
 
 ## Usage
@@ -69,7 +69,7 @@ fn main() -> Result<(), DecoError> {
 
 ## Verification
 
-Run the crate's 30 unit and wire-level E2E tests offline from the repository root:
+Run the crate's 37 unit and wire-level E2E tests offline from the repository root:
 
 ```bash
 cargo test --offline --manifest-path crates/pydeco/Cargo.toml

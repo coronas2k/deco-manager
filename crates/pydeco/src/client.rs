@@ -9,7 +9,7 @@
 use serde_json::Value;
 
 use crate::opcodes::{self, WriteOp, READ};
-use crate::transport::{CallRecord, DecoError, DecoTransport};
+use crate::transport::{CallRecord, ConnectOptions, DecoError, DecoTransport};
 
 /// Explicit confirmation guard required for [`DecoClient::set`].
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -64,6 +64,18 @@ impl DecoClient {
     /// Connect to `<host>:20001` via SSH and allocate a TMP session token.
     pub fn connect(host: &str, email: &str, password: &str) -> Result<Self, DecoError> {
         let transport = DecoTransport::connect(host, email, password)?;
+        Ok(Self { transport })
+    }
+
+    /// Connect to `<host>:20001` using custom [`ConnectOptions`] (timeout and
+    /// optional `host_key_sha256` pinning).
+    pub fn connect_with_options(
+        host: &str,
+        email: &str,
+        password: &str,
+        options: &ConnectOptions,
+    ) -> Result<Self, DecoError> {
+        let transport = DecoTransport::connect_with_options(host, email, password, options)?;
         Ok(Self { transport })
     }
 
