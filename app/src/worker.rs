@@ -35,8 +35,6 @@ pub enum Ev {
     Status(ConnState),
     TmpStatus(TmpState),
     Snapshot(Box<NetData>, Vec<CallRecord>),
-    Note(String),
-    CallLog(Vec<CallRecord>),
     Found { id: u64, units: Vec<api::FoundDeco> },
 }
 
@@ -123,7 +121,6 @@ pub fn worker(rx: Receiver<Cmd>, tx: Sender<Ev>) {
                 }
                 tx.send(Ev::Status(ConnState::Disconnected)).ok();
                 tx.send(Ev::TmpStatus(TmpState::Off)).ok();
-                tx.send(Ev::CallLog(Vec::new())).ok();
             }
             Cmd::Pull => {
                 let Some(session) = tmp.as_mut() else {

@@ -135,10 +135,7 @@ pub struct TmpClient {
     child: Child,
     seq: u32,
     txid: u16,
-    #[allow(dead_code)]
-    token: String,
     pub log: Vec<CallRecord>,
-    pub calls: u64,
 }
 
 fn now_ms() -> u128 {
@@ -276,9 +273,7 @@ impl TmpClient {
             child,
             seq: 1,
             txid: 0,
-            token: String::new(),
             log: Vec::new(),
-            calls: 0,
         };
 
         // Opening the channel IS the connection; one ALLOC gives the token.
@@ -290,13 +285,11 @@ impl TmpClient {
                 token_len = token.len()
             )));
         }
-        client.token = token.clone();
         client.log("tmp ALLOC 0x0001", "ok — session allocated", true);
         Ok(client)
     }
 
     fn log(&mut self, endpoint: &'static str, note: impl Into<String>, ok: bool) {
-        self.calls += 1;
         self.log.push(CallRecord {
             when: crate::state::local_time_label(),
             endpoint,

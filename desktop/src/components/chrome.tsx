@@ -104,12 +104,10 @@ export function Group({ children, ...rest }: BoxProps) {
 export function GroupRow({
   label,
   value,
-  trailing,
   divided = true,
 }: {
   label: string
-  value?: string
-  trailing?: ReactNode
+  value: string
   divided?: boolean
 }) {
   return (
@@ -126,11 +124,9 @@ export function GroupRow({
       <Text color="fg.muted" flexShrink={0}>
         {label}
       </Text>
-      {trailing ?? (
-        <Text textAlign="end" truncate minW="0" title={value}>
-          {value}
-        </Text>
-      )}
+      <Text textAlign="end" truncate minW="0" title={value}>
+        {value}
+      </Text>
     </Flex>
   )
 }
