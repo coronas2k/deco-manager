@@ -59,6 +59,18 @@ export function Wifi({ snapshot, refreshing, onRefresh }: WifiProps) {
             ))
           )}
         </Group>
+        <Group>
+          <GroupRow
+            label="Fast Roaming (802.11r)"
+            value={shown(snapshot.fast_roaming)}
+          />
+          <GroupRow label="Beamforming" value={shown(snapshot.beamforming)} />
+          <GroupRow
+            label="Client Isolation"
+            value={shown(snapshot.client_isolation)}
+            divided={false}
+          />
+        </Group>
       </Stack>
     </Page>
   )

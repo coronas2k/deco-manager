@@ -44,23 +44,49 @@ describe("emptySnapshot", () => {
     expect(snap.homeshield).toBe("")
     expect(snap.led_schedule).toBe("")
     expect(snap.wireless_link).toBe("")
+    expect(snap.fast_roaming).toBe("")
+    expect(snap.beamforming).toBe("")
+    expect(snap.client_isolation).toBe("")
+    expect(snap.reboot_schedule).toBe("")
+    expect(snap.auto_update).toBe("")
+    expect(snap.timezone).toBe("")
+    expect(snap.lan_config).toBe("")
+    expect(snap.dhcp_pool).toBe("")
+    expect(snap.ddns).toBe("")
+    expect(snap.iptv_vlan).toBe("")
+    expect(snap.sip_alg).toBe("")
+    expect(snap.mac_clone).toBe("")
+    expect(snap.fixed_wan_port).toBe("")
+    expect(snap.vpn_client).toBe("")
+    expect(snap.internet_backup).toBe("")
+    expect(snap.dpi_qos).toBe("")
+    expect(snap.access_control).toBe("")
+    expect(snap.network_quality).toBe("")
+    expect(snap.family_time).toBe("")
+    expect(snap.family_care).toBe("")
     expect(snap.sync_summary).toBe("")
 
+    expect(snap.parental_reported).toBe(false)
     expect(snap.blocked_clients_reported).toBe(false)
     expect(snap.dhcp_leases_reported).toBe(false)
     expect(snap.reservations_reported).toBe(false)
     expect(snap.port_forwarding_reported).toBe(false)
     expect(snap.firmware_reported).toBe(false)
+    expect(snap.static_routes_reported).toBe(false)
+    expect(snap.access_control_list_reported).toBe(false)
 
     expect(snap.units).toEqual([])
     expect(snap.clients).toEqual([])
     expect(snap.wifi_bands).toEqual([])
     expect(snap.messages).toEqual([])
+    expect(snap.parental_profiles).toEqual([])
     expect(snap.blocked_clients).toEqual([])
     expect(snap.dhcp_leases).toEqual([])
     expect(snap.reservations).toEqual([])
     expect(snap.port_forwarding).toEqual([])
     expect(snap.firmware_list).toEqual([])
+    expect(snap.static_routes).toEqual([])
+    expect(snap.access_control_list).toEqual([])
     expect(snap.log).toEqual([])
   })
 
@@ -73,11 +99,14 @@ describe("emptySnapshot", () => {
     expect(first.clients).not.toBe(second.clients)
     expect(first.wifi_bands).not.toBe(second.wifi_bands)
     expect(first.messages).not.toBe(second.messages)
+    expect(first.parental_profiles).not.toBe(second.parental_profiles)
     expect(first.blocked_clients).not.toBe(second.blocked_clients)
     expect(first.dhcp_leases).not.toBe(second.dhcp_leases)
     expect(first.reservations).not.toBe(second.reservations)
     expect(first.port_forwarding).not.toBe(second.port_forwarding)
     expect(first.firmware_list).not.toBe(second.firmware_list)
+    expect(first.static_routes).not.toBe(second.static_routes)
+    expect(first.access_control_list).not.toBe(second.access_control_list)
     expect(first.log).not.toBe(second.log)
 
     first.status = "connected"
@@ -95,6 +124,10 @@ describe("emptySnapshot", () => {
       parent_mac: "",
       need_upgrade: false,
       new_version: "",
+      cpu: null,
+      mem: null,
+      down_kbps: null,
+      up_kbps: null,
     })
     first.clients.push({
       name: "Laptop",

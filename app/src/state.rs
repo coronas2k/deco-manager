@@ -65,6 +65,12 @@ pub struct DecoUnit {
     pub need_upgrade: bool,
     /// Backhaul signal, when `signal_level` is present (`2.4 GHz 3 · 5 GHz 4`).
     pub signal: String,
+    /// Per-unit CPU/RAM from `0x4317` (fraction 0..1 or percent 0..100).
+    pub cpu: Option<f64>,
+    pub mem: Option<f64>,
+    /// Per-unit throughput from `0x422F` (Kbps).
+    pub down_kbps: Option<f64>,
+    pub up_kbps: Option<f64>,
 }
 
 impl DecoUnit {
@@ -312,9 +318,15 @@ pub struct Qos {
 }
 
 /// One parental-control profile (opcode 0x4270, `owner_list`).
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ParentalProfile {
     pub name: String,
+    pub internet_blocked: bool,
+    pub client_count: usize,
+    pub filter_level: String,
+    pub time_limits_enabled: bool,
+    pub bed_time_enabled: bool,
+    pub off_time_enabled: bool,
 }
 
 /// One blocked client from `blocked_list` (opcode 0x4018).
@@ -363,6 +375,17 @@ pub struct FirmwareEntry {
     pub need_upgrade: bool,
 }
 
+/// One static route entry from `static_routes` (opcode 0x4294).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct StaticRoute {
+    pub name: String,
+    pub network: String,
+    pub mask: String,
+    pub gateway: String,
+    pub interface: String,
+    pub enabled: Option<bool>,
+}
+
 /// Detail-tier read-only domains pulled on connect and on a slower cadence.
 /// Carried forward across intermediate live-tier ticks so the UI never flickers.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -388,6 +411,45 @@ pub struct DetailData {
     pub wireless_link_seen: bool,
     pub firmware: Vec<FirmwareEntry>,
     pub firmware_seen: bool,
+    pub fast_roaming: Option<bool>,
+    pub beamforming: Option<bool>,
+    pub client_isolation: Option<bool>,
+    pub reboot_schedule: String,
+    pub reboot_schedule_seen: bool,
+    pub auto_update: Option<bool>,
+    pub timezone: String,
+    pub timezone_seen: bool,
+    pub lan_config: String,
+    pub lan_config_seen: bool,
+    pub dhcp_pool: String,
+    pub dhcp_pool_seen: bool,
+    pub ddns: String,
+    pub ddns_seen: bool,
+    pub iptv_vlan: String,
+    pub iptv_vlan_seen: bool,
+    pub sip_alg: Option<bool>,
+    pub mac_clone: String,
+    pub mac_clone_seen: bool,
+    pub fixed_wan_port: String,
+    pub fixed_wan_port_seen: bool,
+    pub vpn_client: String,
+    pub vpn_client_seen: bool,
+    pub internet_backup: String,
+    pub internet_backup_seen: bool,
+    pub dpi_qos: String,
+    pub dpi_qos_seen: bool,
+    pub static_routes: Vec<StaticRoute>,
+    pub static_routes_seen: bool,
+    pub access_control: String,
+    pub access_control_seen: bool,
+    pub access_control_list: Vec<BlockedClient>,
+    pub access_control_list_seen: bool,
+    pub network_quality: String,
+    pub network_quality_seen: bool,
+    pub family_time: String,
+    pub family_time_seen: bool,
+    pub family_care: String,
+    pub family_care_seen: bool,
 }
 
 impl DetailData {
@@ -641,13 +703,19 @@ impl DetailData {
         self.firmware = list
             .iter()
             .map(|item| {
-                let new_version = str_any(item, &["new_version", "new_ver", "version"]);
+                let new_version = text_field(item, "new_version")
+                    .or_else(|| text_field(item, "new_ver"))
+                    .or_else(|| text_field(item, "version"))
+                    .unwrap_or_default();
                 let need_upgrade = bool_any(item, &["need_to_upgrade", "need_upgrade"])
                     .unwrap_or(!new_version.is_empty());
                 FirmwareEntry {
                     model: str_any(item, &["device_model", "model"]),
                     hardware_ver: str_any(item, &["hardware_ver", "hw_ver"]),
-                    current_version: str_any(item, &["software_ver", "cur_ver", "current_version"]),
+                    current_version: text_field(item, "software_ver")
+                        .or_else(|| text_field(item, "cur_ver"))
+                        .or_else(|| text_field(item, "current_version"))
+                        .unwrap_or_default(),
                     new_version,
                     need_upgrade,
                 }
@@ -656,6 +724,607 @@ impl DetailData {
                 !f.model.is_empty() || !f.current_version.is_empty() || !f.new_version.is_empty()
             })
             .collect();
+    }
+
+    /// 0x4208 result: `enable` (802.11r fast roaming).
+    pub fn apply_fast_roaming(&mut self, v: &Value) {
+        if let Some(enabled) = bool_any(v, &["enable", "enabled"]) {
+            self.fast_roaming = Some(enabled);
+        }
+    }
+
+    /// 0x421B result: `enable` (beamforming).
+    pub fn apply_beamforming(&mut self, v: &Value) {
+        if let Some(enabled) = bool_any(v, &["enable", "enabled"]) {
+            self.beamforming = Some(enabled);
+        }
+    }
+
+    /// 0x4302 result: `enable` (client / device isolation).
+    pub fn apply_client_isolation(&mut self, v: &Value) {
+        if let Some(enabled) = bool_any(v, &["enable", "enabled"]) {
+            self.client_isolation = Some(enabled);
+        }
+    }
+
+    /// 0x42E0 result: `enable` + optional `setting` (`mode`, `time`, `day`).
+    pub fn apply_reboot_schedule(&mut self, v: &Value) {
+        let Some(enabled) = bool_any(v, &["enable", "enabled"]) else {
+            return;
+        };
+        self.reboot_schedule_seen = true;
+        if !enabled {
+            self.reboot_schedule = "Off".into();
+            return;
+        }
+        let mut parts = vec!["On".to_string()];
+        if let Some(setting) = v.get("setting").filter(|s| s.is_object()) {
+            let mode = str_any(setting, &["mode", "repeat_mode", "type"]);
+            if !mode.is_empty() {
+                let day_name = setting
+                    .get("day")
+                    .and_then(Value::as_i64)
+                    .and_then(|d| ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].get(d as usize).copied());
+                let pretty_mode = match mode.to_ascii_lowercase().as_str() {
+                    "every_day" | "daily" => "Daily".to_string(),
+                    "every_week" | "weekly" => match day_name {
+                        Some(day) => format!("Weekly ({day})"),
+                        None => "Weekly".to_string(),
+                    },
+                    "every_month" | "monthly" => "Monthly".to_string(),
+                    _ => mode.replace('_', " "),
+                };
+                parts.push(pretty_mode);
+            }
+            if let Some(mins) = setting.get("time").and_then(Value::as_i64) {
+                if (0..=1440).contains(&mins) {
+                    parts.push(format!("{:02}:{:02}", mins / 60, mins % 60));
+                }
+            } else {
+                let time_str = str_any(setting, &["time"]);
+                if !time_str.is_empty() {
+                    parts.push(time_str);
+                }
+            }
+        }
+        self.reboot_schedule = parts.join(" · ");
+    }
+
+    /// 0x427E result: `enable_auto_update` (or `enable`).
+    pub fn apply_auto_update(&mut self, v: &Value) {
+        if let Some(enabled) = bool_any(v, &["enable_auto_update", "enable", "enabled"]) {
+            self.auto_update = Some(enabled);
+        }
+    }
+
+    /// 0x427C result: `tz_region`, `timezone`, `time`.
+    pub fn apply_timezone(&mut self, v: &Value) {
+        let region = str_any(v, &["tz_region", "region", "city"]);
+        let tz = int_or_str(v, "timezone");
+        if region.is_empty() && tz.is_empty() {
+            return;
+        }
+        self.timezone_seen = true;
+        let mut parts = Vec::new();
+        if !region.is_empty() {
+            parts.push(region);
+        }
+        if !tz.is_empty() {
+            parts.push(format_utc_offset(&tz));
+        }
+        self.timezone = parts.join(" · ");
+    }
+
+    /// 0x4211 result: `lan_ip` (`ip`, `mask`) and optional `dns_server_ip`.
+    pub fn apply_lan_ip(&mut self, v: &Value) {
+        let lan_obj = v.get("lan_ip").filter(|x| x.is_object());
+        let ip = lan_obj
+            .map(|o| str_any(o, &["ip", "ipaddr", "ip_addr"]))
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| str_any(v, &["lan_ip", "ip", "ipaddr"]));
+        let mask = lan_obj
+            .map(|o| str_any(o, &["mask", "netmask", "subnet_mask"]))
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| str_any(v, &["mask", "netmask"]));
+        let dns = str_any(v, &["dns_server_ip", "pri_dns"]);
+        if ip.is_empty() && mask.is_empty() && dns.is_empty() {
+            return;
+        }
+        self.lan_config_seen = true;
+        let mut parts = Vec::new();
+        if !ip.is_empty() {
+            parts.push(ip);
+        }
+        if !mask.is_empty() {
+            parts.push(mask);
+        }
+        if !dns.is_empty() {
+            parts.push(format!("DNS {dns}"));
+        }
+        self.lan_config = parts.join(" · ");
+    }
+
+    /// 0x4213 result: `start_ip`, `end_ip`, `gateway`, `enable`.
+    pub fn apply_dhcp_server(&mut self, v: &Value) {
+        let enabled = bool_any(v, &["enable", "enabled"]);
+        let start = str_any(v, &["start_ip", "ip_start"]);
+        let end = str_any(v, &["end_ip", "ip_end"]);
+        let gw = str_any(v, &["gateway", "default_gateway"]);
+        if enabled.is_none() && start.is_empty() && end.is_empty() && gw.is_empty() {
+            return;
+        }
+        self.dhcp_pool_seen = true;
+        if enabled == Some(false) {
+            self.dhcp_pool = "Off".into();
+            return;
+        }
+        let mut parts = Vec::new();
+        if !start.is_empty() && !end.is_empty() {
+            parts.push(format!("{start} – {end}"));
+        } else if !start.is_empty() {
+            parts.push(start);
+        }
+        if !gw.is_empty() {
+            parts.push(format!("GW {gw}"));
+        }
+        self.dhcp_pool = if parts.is_empty() {
+            "On".into()
+        } else {
+            parts.join(" · ")
+        };
+    }
+
+    /// 0x40D0 result: `ddns_enable`, `ddns_info` (domain/mode/status only — never credentials).
+    pub fn apply_ddns(&mut self, v: &Value) {
+        let info = v.get("ddns_info").filter(|x| x.is_object());
+        let enabled = bool_any(v, &["ddns_enable", "ddns_status", "enable"])
+            .or_else(|| info.and_then(|o| bool_any(o, &["ddns_status", "enable", "enabled"])));
+        let Some(enabled) = enabled else {
+            return;
+        };
+        self.ddns_seen = true;
+        if !enabled {
+            self.ddns = "Off".into();
+            return;
+        }
+        let mut parts = vec!["On".to_string()];
+        let mode = info
+            .map(|o| str_any(o, &["mode", "provider", "type"]))
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| str_any(v, &["mode", "provider"]));
+        let domain = info
+            .map(|o| str_any(o, &["domain_name", "domain"]))
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| str_any(v, &["domain_name", "domain"]));
+        if !mode.is_empty() {
+            parts.push(mode);
+        }
+        if !domain.is_empty() {
+            parts.push(domain);
+        }
+        self.ddns = parts.join(" · ");
+    }
+
+    /// 0x420D result: `vlan` (`enable`, `id`, `mode`/`isp_name`).
+    pub fn apply_iptv_vlan(&mut self, v: &Value) {
+        let vlan = v.get("vlan").filter(|x| x.is_object()).unwrap_or(v);
+        let Some(enabled) = bool_any(vlan, &["enable", "enabled"]) else {
+            return;
+        };
+        self.iptv_vlan_seen = true;
+        if !enabled {
+            self.iptv_vlan = "Off".into();
+            return;
+        }
+        let mut parts = vec!["On".to_string()];
+        let isp = str_any(vlan, &["isp_name", "mode"]);
+        if !isp.is_empty() {
+            parts.push(isp);
+        }
+        let vid = int_or_str(vlan, "id");
+        if !vid.is_empty() {
+            parts.push(format!("VLAN {vid}"));
+        }
+        self.iptv_vlan = parts.join(" · ");
+    }
+
+    /// 0x421D result: `enable` (SIP ALG helper).
+    pub fn apply_sip_alg(&mut self, v: &Value) {
+        if let Some(enabled) = bool_any(v, &["enable", "enabled"]) {
+            self.sip_alg = Some(enabled);
+        }
+    }
+
+    /// 0x4226 result: `clone_mode` (+ optional `enable` / `mac`).
+    pub fn apply_mac_clone(&mut self, v: &Value) {
+        let enabled = bool_any(v, &["enable", "enabled"]);
+        let mode = str_any(v, &["clone_mode", "mode"]);
+        if enabled.is_none() && mode.is_empty() {
+            return;
+        }
+        self.mac_clone_seen = true;
+        if enabled == Some(false) || mode.eq_ignore_ascii_case("default") || mode.eq_ignore_ascii_case("off") {
+            self.mac_clone = "Off".into();
+            return;
+        }
+        let mut parts = Vec::new();
+        if !mode.is_empty() {
+            parts.push(mode.replace('_', " "));
+        } else {
+            parts.push("On".into());
+        }
+        let mac = str_any(v, &["mac", "mac_addr"]);
+        if !mac.is_empty() {
+            parts.push(mac);
+        }
+        self.mac_clone = parts.join(" · ");
+    }
+
+    /// 0x4242 result: `fixed_wan_port`, `linked_port`, `port_list`.
+    pub fn apply_fixed_wan_port(&mut self, v: &Value) {
+        let fixed = int_or_str(v, "fixed_wan_port");
+        let linked = int_or_str(v, "linked_port");
+        let port_count = v
+            .get("port_list")
+            .and_then(Value::as_array)
+            .map(Vec::len)
+            .unwrap_or(0);
+        if fixed.is_empty() && linked.is_empty() && port_count == 0 {
+            return;
+        }
+        self.fixed_wan_port_seen = true;
+        let mut parts = Vec::new();
+        if !fixed.is_empty() {
+            if fixed == "-1" || fixed == "0" {
+                parts.push("Auto".into());
+            } else {
+                parts.push(format!("Port {fixed}"));
+            }
+        }
+        if !linked.is_empty() && linked != "-1" {
+            parts.push(format!("Linked port {linked}"));
+        }
+        if port_count > 0 {
+            parts.push(format!("{port_count} ports"));
+        }
+        self.fixed_wan_port = parts.join(" · ");
+    }
+
+    /// 0x4370 result: `enable`, `client_access`, `server_setting` (status/type only — never credentials).
+    pub fn apply_vpn_client(&mut self, v: &Value) {
+        let Some(enabled) = bool_any(v, &["enable", "enabled"]) else {
+            return;
+        };
+        self.vpn_client_seen = true;
+        if !enabled {
+            self.vpn_client = "Off".into();
+            return;
+        }
+        let mut parts = vec!["On".to_string()];
+        if let Some(setting) = v.get("server_setting").filter(|s| s.is_object()) {
+            let kind = str_any(setting, &["type", "vpn_type", "protocol"]);
+            if !kind.is_empty() {
+                parts.push(kind);
+            }
+            let status = str_any(setting, &["status", "connect_status"]);
+            if !status.is_empty() {
+                parts.push(status);
+            }
+        }
+        let access = str_any(v, &["client_access"]);
+        if !access.is_empty() {
+            parts.push(access.replace('_', " "));
+        }
+        self.vpn_client = parts.join(" · ");
+    }
+
+    /// 0x43E0 result: `enable`, `client_access`, `hotspot_list` (count/status only — never passwords).
+    pub fn apply_internet_backup(&mut self, v: &Value) {
+        let Some(enabled) = bool_any(v, &["enable", "enabled"]) else {
+            return;
+        };
+        self.internet_backup_seen = true;
+        if !enabled {
+            self.internet_backup = "Off".into();
+            return;
+        }
+        let mut parts = vec!["On".to_string()];
+        let access = str_any(v, &["client_access"]);
+        if !access.is_empty() {
+            parts.push(access.replace('_', " "));
+        }
+        if let Some(list) = v.get("hotspot_list").and_then(Value::as_array) {
+            if !list.is_empty() {
+                let n = list.len();
+                parts.push(if n == 1 {
+                    "1 hotspot".into()
+                } else {
+                    format!("{n} hotspots")
+                });
+            }
+        }
+        self.internet_backup = parts.join(" · ");
+    }
+
+    /// 0x4378 result: `dpi_qos_mode_info`, `most_used_apps`, `enable`.
+    pub fn apply_dpi_qos(&mut self, v: &Value) {
+        let enabled = bool_any(v, &["enable", "enabled"]);
+        let mode_info = v.get("dpi_qos_mode_info");
+        let apps = v.get("most_used_apps").and_then(Value::as_array);
+        if enabled.is_none() && mode_info.is_none() && apps.is_none() {
+            return;
+        }
+        self.dpi_qos_seen = true;
+        if enabled == Some(false) {
+            self.dpi_qos = "Off".into();
+            return;
+        }
+        let mut parts = Vec::new();
+        if let Some(m) = mode_info {
+            if let Some(s) = m.get("mode").and_then(Value::as_str) {
+                if !s.is_empty() {
+                    parts.push(s.to_string());
+                }
+            } else if let Some(arr) = m.as_array() {
+                let active: Vec<String> = arr
+                    .iter()
+                    .filter(|item| bool_any(item, &["enable", "selected"]).unwrap_or(true))
+                    .map(|item| str_any(item, &["mode", "name", "type"]))
+                    .filter(|s| !s.is_empty())
+                    .take(3)
+                    .collect();
+                if !active.is_empty() {
+                    parts.push(active.join(", "));
+                }
+            }
+        }
+        if let Some(list) = apps {
+            if !list.is_empty() {
+                let n = list.len();
+                parts.push(if n == 1 {
+                    "1 tracked app".into()
+                } else {
+                    format!("{n} tracked apps")
+                });
+            }
+        }
+        self.dpi_qos = if parts.is_empty() {
+            if enabled == Some(true) {
+                "On".into()
+            } else {
+                "Configured".into()
+            }
+        } else {
+            parts.join(" · ")
+        };
+    }
+
+    /// 0x4294 result: `route_static_list`.
+    pub fn apply_static_routes(&mut self, v: &Value) {
+        self.static_routes_seen = true;
+        let list = v
+            .get("route_static_list")
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default();
+        self.static_routes = list
+            .iter()
+            .map(|item| StaticRoute {
+                name: text_field(item, "name")
+                    .or_else(|| text_field(item, "description"))
+                    .unwrap_or_default(),
+                network: str_any(item, &["network", "target", "dst_ip", "ip"]),
+                mask: str_any(item, &["mask", "netmask"]),
+                gateway: str_any(item, &["gateway", "next_hop"]),
+                interface: str_any(item, &["interface", "iface"]),
+                enabled: bool_any(item, &["enable", "enabled"]),
+            })
+            .filter(|r| !r.network.is_empty() || !r.gateway.is_empty())
+            .collect();
+    }
+
+    /// 0x4401 result: `access_control_mode`, `guest_network_access`, `new_device_notify`.
+    pub fn apply_access_control_mode(&mut self, v: &Value) {
+        let mode = str_any(v, &["access_control_mode", "mode"]);
+        let guest = bool_any(v, &["guest_network_access"]);
+        let notify = bool_any(v, &["new_device_notify"]);
+        if mode.is_empty() && guest.is_none() && notify.is_none() {
+            return;
+        }
+        self.access_control_seen = true;
+        let mut parts = Vec::new();
+        if !mode.is_empty() {
+            let label = match mode.to_ascii_lowercase().as_str() {
+                "block_list" | "blacklist" => "Block list".to_string(),
+                "white_list" | "whitelist" | "allow_list" => "Allow list".to_string(),
+                _ => mode.replace('_', " "),
+            };
+            parts.push(label);
+        }
+        if let Some(g) = guest {
+            parts.push(if g {
+                "Guest allowed".into()
+            } else {
+                "Guest isolated".into()
+            });
+        }
+        if notify == Some(true) {
+            parts.push("New-device alerts on".into());
+        }
+        self.access_control = parts.join(" · ");
+    }
+
+    /// 0x4403 result: `client_list` of access-control allow/block entries.
+    pub fn apply_access_control_list(&mut self, v: &Value) {
+        self.access_control_list_seen = true;
+        let list = v
+            .get("client_list")
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default();
+        self.access_control_list = list
+            .iter()
+            .map(|c| BlockedClient {
+                name: text_field(c, "name")
+                    .or_else(|| text_field(c, "client_name"))
+                    .unwrap_or_default(),
+                mac: str_any(c, &["mac", "client_mac"]),
+                kind: str_any(c, &["client_type", "type"]),
+            })
+            .filter(|c| !c.mac.is_empty() || !c.name.is_empty())
+            .collect();
+    }
+
+    /// 0x4265 result: `network_quality` and optional `network_security` scan result.
+    pub fn apply_network_quality(&mut self, v: &Value) {
+        let nq = v.get("network_quality");
+        let ns = v.get("network_security");
+        if nq.is_none() && ns.is_none() {
+            return;
+        }
+        self.network_quality_seen = true;
+        if let Some(s) = nq.and_then(Value::as_str) {
+            if !s.is_empty() {
+                self.network_quality = s.to_string();
+                return;
+            }
+        }
+        let mut parts = Vec::new();
+        if let Some(nq) = nq.filter(|x| x.is_object()) {
+            let status = str_any(nq, &["status", "result", "quality"]);
+            if !status.is_empty() {
+                parts.push(status.replace('_', " "));
+            }
+            if let Some(score) = nq.get("score").and_then(Value::as_i64) {
+                parts.push(format!("Score {score}"));
+            }
+            if let Some(issues) = nq.get("issue_count").and_then(Value::as_i64) {
+                parts.push(if issues == 0 {
+                    "No issues".into()
+                } else if issues == 1 {
+                    "1 issue".into()
+                } else {
+                    format!("{issues} issues")
+                });
+            }
+            if let Some(detail) = nq.get("detail").and_then(Value::as_array) {
+                for item in detail {
+                    let kind = str_any(item, &["type"]);
+                    let state = str_any(item, &["state"]);
+                    if !state.is_empty() {
+                        if kind.eq_ignore_ascii_case("channel_quality") {
+                            parts.push(format!("Channels {state}"));
+                        } else if !kind.is_empty() {
+                            parts.push(format!("{} {state}", kind.replace('_', " ")));
+                        } else {
+                            parts.push(state);
+                        }
+                    }
+                }
+            }
+            if parts.is_empty() {
+                let state = str_any(nq, &["state"]);
+                if !state.is_empty() {
+                    parts.push(state.replace('_', " "));
+                }
+            }
+        }
+        if let Some(detail) = ns
+            .and_then(|s| s.get("detail"))
+            .and_then(Value::as_array)
+        {
+            let unsafe_items: Vec<String> = detail
+                .iter()
+                .filter(|item| str_any(item, &["state"]).eq_ignore_ascii_case("unsafe"))
+                .map(|item| str_any(item, &["type"]).replace('_', " "))
+                .filter(|s| !s.is_empty())
+                .collect();
+            let safe_count = detail
+                .iter()
+                .filter(|item| str_any(item, &["state"]).eq_ignore_ascii_case("safe"))
+                .count();
+            if !unsafe_items.is_empty() {
+                let n = unsafe_items.len();
+                let label = if n == 1 { "1 alert" } else { "alerts" };
+                if n == 1 {
+                    parts.push(format!("{label} ({})", unsafe_items.join(", ")));
+                } else {
+                    parts.push(format!("{n} {label} ({})", unsafe_items.join(", ")));
+                }
+            } else if safe_count > 0 {
+                parts.push(format!("{safe_count} security checks safe"));
+            }
+        }
+        self.network_quality = if parts.is_empty() {
+            "No scan result".into()
+        } else {
+            parts.join(" · ")
+        };
+    }
+
+    /// 0x4278 result: `enable`, `remaining_time`, `client_list` (Family Time pause).
+    pub fn apply_family_time(&mut self, v: &Value) {
+        let Some(enabled) = bool_any(v, &["enable", "enabled"]) else {
+            return;
+        };
+        self.family_time_seen = true;
+        if !enabled {
+            self.family_time = "Off".into();
+            return;
+        }
+        let mut parts = vec!["Paused".to_string()];
+        let remain = lease_time_label(&serde_json::json!({
+            "remain_time": v.get("remaining_time").or_else(|| v.get("remain_time"))
+        }));
+        if !remain.is_empty() {
+            parts.push(format!("{remain} left"));
+        }
+        if let Some(clients) = v.get("client_list").and_then(Value::as_array) {
+            if !clients.is_empty() {
+                let n = clients.len();
+                parts.push(if n == 1 {
+                    "1 device".into()
+                } else {
+                    format!("{n} devices")
+                });
+            }
+        }
+        self.family_time = parts.join(" · ");
+    }
+
+    /// 0x4330 result: `family_care` (HomeShield parental status).
+    pub fn apply_family_care(&mut self, v: &Value) {
+        let Some(fc) = v.get("family_care") else {
+            return;
+        };
+        self.family_care_seen = true;
+        if let Some(b) = fc.as_bool() {
+            self.family_care = if b { "On".into() } else { "Off".into() };
+            return;
+        }
+        if let Some(arr) = fc.as_array() {
+            self.family_care = match arr.len() {
+                0 => "No profiles".into(),
+                1 => "1 profile".into(),
+                n => format!("{n} profiles"),
+            };
+            return;
+        }
+        if let Some(enabled) = bool_any(fc, &["enable", "enabled"]) {
+            let status = str_any(fc, &["state", "status", "version"]);
+            self.family_care = match (enabled, status.is_empty()) {
+                (false, _) => "Off".into(),
+                (true, true) => "On".into(),
+                (true, false) => format!("On · {status}"),
+            };
+            return;
+        }
+        let status = str_any(fc, &["state", "status", "version"]);
+        self.family_care = if status.is_empty() {
+            "Configured".into()
+        } else {
+            status
+        };
     }
 }
 
@@ -754,6 +1423,22 @@ impl TmpData {
                     .or_else(|| text_field(o, "owner_name"))
                     .or_else(|| text_field(o, "nick_name"))
                     .unwrap_or_default(),
+                internet_blocked: bool_any(o, &["internet_blocked", "blocked", "is_blocked"])
+                    .unwrap_or(false),
+                client_count: o
+                    .get("client_list")
+                    .and_then(Value::as_array)
+                    .map(Vec::len)
+                    .or_else(|| {
+                        o.get("client_count")
+                            .and_then(Value::as_u64)
+                            .map(|n| n as usize)
+                    })
+                    .unwrap_or(0),
+                filter_level: str_any(o, &["filter_level", "level", "age_level"]),
+                time_limits_enabled: flag_or_nested_enable(o, "time_limits").unwrap_or(false),
+                bed_time_enabled: flag_or_nested_enable(o, "bed_time").unwrap_or(false),
+                off_time_enabled: flag_or_nested_enable(o, "off_time").unwrap_or(false),
             })
             .collect();
     }
@@ -786,6 +1471,13 @@ fn bool_any(v: &Value, keys: &[&str]) -> Option<bool> {
         }
         if let Some(n) = v.get(*k).and_then(|x| x.as_i64()) {
             return Some(n != 0);
+        }
+        if let Some(s) = v.get(*k).and_then(|x| x.as_str()) {
+            match s.trim().to_ascii_lowercase().as_str() {
+                "true" | "on" | "1" => return Some(true),
+                "false" | "off" | "0" => return Some(false),
+                _ => {}
+            }
         }
     }
     None
@@ -861,6 +1553,18 @@ fn format_minute_range(v: &Value) -> Option<String> {
         end / 60,
         end % 60
     ))
+}
+
+fn format_utc_offset(raw: &str) -> String {
+    let trimmed = raw.trim();
+    if let Ok(mins) = trimmed.parse::<i64>() {
+        if (-720..=840).contains(&mins) {
+            let sign = if mins >= 0 { '+' } else { '-' };
+            let abs = mins.unsigned_abs();
+            return format!("UTC{sign}{:02}:{:02}", abs / 60, abs % 60);
+        }
+    }
+    trimmed.to_string()
 }
 
 fn normalize_mac(mac: &str) -> String {
@@ -977,6 +1681,10 @@ impl NetData {
                         .and_then(|n| n.as_bool())
                         .unwrap_or(false),
                 signal: signal_line(d),
+                cpu: None,
+                mem: None,
+                down_kbps: None,
+                up_kbps: None,
             })
             .collect();
         if self.internet.raw.is_empty() {
@@ -1259,33 +1967,132 @@ impl NetData {
         }
     }
 
-    /// Per-device resource read (`0x4317`). Uses the first reported device.
+    /// Per-device resource read (`0x4317`). Populates per-unit CPU/RAM when
+    /// entries match known units (by `device_id` or `mac`) and sets the mesh
+    /// summary performance from the main unit (or the first reported device).
     pub fn apply_tmp_resource(&mut self, v: &Value) {
         self.performance_reported = true;
-        let src = v
-            .get("device_list")
-            .and_then(|d| d.as_array())
-            .and_then(|a| a.first())
-            .unwrap_or(v);
-        if let Some(cpu) = num_field(src, &["cpu_usage", "cpu", "cpuUsage"]) {
-            self.performance.cpu = Some(cpu);
-        }
-        if let Some(mem) = num_field(src, &["mem_usage", "memory_usage", "memUsage"]) {
-            self.performance.mem = Some(mem);
-        } else if let (Some(used), Some(total)) = (
-            num_field(src, &["mem_used", "memory_used", "used_mem"]),
-            num_field(src, &["mem_total", "memory_total", "total_mem"]),
-        ) {
-            if total > 0.0 {
-                self.performance.mem = Some(used / total);
+        let list = v.get("device_list").and_then(|d| d.as_array());
+        if let Some(entries) = list {
+            let main_id = self
+                .units
+                .iter()
+                .find(|u| u.is_main())
+                .map(|u| u.device_id.clone())
+                .unwrap_or_default();
+            let main_mac = self
+                .units
+                .iter()
+                .find(|u| u.is_main())
+                .map(|u| normalize_mac(&u.mac))
+                .unwrap_or_default();
+
+            let mut main_perf: Option<(Option<f64>, Option<f64>)> = None;
+            for entry in entries {
+                let (cpu, mem) = extract_resource_pair(entry);
+                let id = str_field(entry, "device_id");
+                let mac = normalize_mac(&str_any(entry, &["mac", "device_mac"]));
+                if let Some(unit) = self.units.iter_mut().find(|u| {
+                    (!id.is_empty() && u.device_id.eq_ignore_ascii_case(&id))
+                        || (!mac.is_empty() && normalize_mac(&u.mac) == mac)
+                }) {
+                    if cpu.is_some() {
+                        unit.cpu = cpu;
+                    }
+                    if mem.is_some() {
+                        unit.mem = mem;
+                    }
+                }
+                let is_main = (!main_id.is_empty() && id.eq_ignore_ascii_case(&main_id))
+                    || (!main_mac.is_empty() && !mac.is_empty() && mac == main_mac);
+                if is_main {
+                    main_perf = Some((cpu, mem));
+                }
             }
-        } else if let Some(mem) = num_field(src, &["mem"]) {
-            // A lone byte count is not a percentage. Keep only a 0–100 reading.
-            if (0.0..=100.0).contains(&mem) {
-                self.performance.mem = Some(mem);
+            let (cpu, mem) = main_perf
+                .or_else(|| entries.first().map(extract_resource_pair))
+                .unwrap_or((None, None));
+            if let Some(c) = cpu {
+                self.performance.cpu = Some(c);
+            }
+            if let Some(m) = mem {
+                self.performance.mem = Some(m);
+            }
+            return;
+        }
+        let (cpu, mem) = extract_resource_pair(v);
+        if let Some(c) = cpu {
+            self.performance.cpu = Some(c);
+        }
+        if let Some(m) = mem {
+            self.performance.mem = Some(m);
+        }
+    }
+
+    /// Per-device speed read (`0x422F`). Merges down/up Kbps onto matching units.
+    pub fn apply_device_list_speed(&mut self, v: &Value) {
+        let Some(entries) = v
+            .get("device_list")
+            .or_else(|| v.get("device_list_speed"))
+            .and_then(Value::as_array)
+        else {
+            return;
+        };
+        for entry in entries {
+            let id = str_field(entry, "device_id");
+            let mac = normalize_mac(&str_any(entry, &["mac", "device_mac"]));
+            if id.is_empty() && mac.is_empty() {
+                continue;
+            }
+            let down = entry
+                .get("down_speed")
+                .or_else(|| entry.get("download_speed"))
+                .and_then(Value::as_f64)
+                .filter(|&d| d >= 0.0);
+            let up = entry
+                .get("up_speed")
+                .or_else(|| entry.get("upload_speed"))
+                .and_then(Value::as_f64)
+                .filter(|&u| u >= 0.0);
+            if let Some(unit) = self.units.iter_mut().find(|u| {
+                (!id.is_empty() && u.device_id.eq_ignore_ascii_case(&id))
+                    || (!mac.is_empty() && normalize_mac(&u.mac) == mac)
+            }) {
+                if down.is_some() {
+                    unit.down_kbps = down;
+                }
+                if up.is_some() {
+                    unit.up_kbps = up;
+                }
             }
         }
     }
+}
+
+fn extract_resource_pair(src: &Value) -> (Option<f64>, Option<f64>) {
+    let cpu = num_field(src, &["cpu_usage", "cpu", "cpuUsage"]);
+    let mem = if let (Some(used), Some(total)) = (
+        num_field(
+            src,
+            &[
+                "mem_used",
+                "memory_used",
+                "used_mem",
+                "mem_usage",
+                "memory_usage",
+                "memUsage",
+            ],
+        ),
+        num_field(src, &["mem_total", "memory_total", "total_mem"]),
+    ) {
+        (total > 0.0).then_some(used / total)
+    } else if let Some(mem) = num_field(src, &["mem_usage", "memory_usage", "memUsage", "mem"]) {
+        // A lone byte/KB count is not a percentage. Keep only a 0–100 reading.
+        (0.0..=100.0).contains(&mem).then_some(mem)
+    } else {
+        None
+    };
+    (cpu, mem)
 }
 
 // ---- helpers -----------------------------------------------------------
@@ -2262,5 +3069,199 @@ mod tests {
         assert!(d.firmware_seen);
         assert_eq!(d.firmware[0].model, "BE85");
         assert!(d.firmware[0].need_upgrade);
+    }
+
+    #[test]
+    fn per_unit_resource_and_speed_attach_by_device_id_and_mac() {
+        let mut net = NetData::default();
+        net.apply_device_list(&json!({
+            "device_list": [
+                { "device_id": "id-main", "mac": "AA:BB:CC:00:00:01", "role": "master", "nickname": "Main" },
+                { "device_id": "id-sat", "mac": "AA:BB:CC:00:00:02", "role": "slave", "previous": "AA:BB:CC:00:00:01", "nickname": "Office" }
+            ]
+        }));
+        net.apply_tmp_resource(&json!({
+            "device_list": [
+                { "device_id": "id-sat", "cpu_usage": 22.0, "mem_usage": 48.0 },
+                { "device_id": "id-main", "cpu_usage": 15.0, "mem_usage": 60.0 }
+            ]
+        }));
+        assert_eq!(net.performance.cpu, Some(15.0));
+        assert_eq!(net.performance.mem, Some(60.0));
+        assert_eq!(net.units[0].cpu, Some(15.0));
+        assert_eq!(net.units[0].mem, Some(60.0));
+        assert_eq!(net.units[1].cpu, Some(22.0));
+        assert_eq!(net.units[1].mem, Some(48.0));
+
+        net.apply_device_list_speed(&json!({
+            "device_list": [
+                { "device_id": "id-main", "down_speed": 120_000, "up_speed": 15_000 },
+                { "mac": "aa-bb-cc-00-00-02", "down_speed": 45_000, "up_speed": -1 }
+            ]
+        }));
+        assert_eq!(net.units[0].down_kbps, Some(120_000.0));
+        assert_eq!(net.units[0].up_kbps, Some(15_000.0));
+        assert_eq!(net.units[1].down_kbps, Some(45_000.0));
+        assert_eq!(net.units[1].up_kbps, None);
+    }
+
+    #[test]
+    fn parity_detail_parsers_and_enriched_parental_map_defensively() {
+        let mut d = DetailData::default();
+
+        d.apply_fast_roaming(&json!({ "enable": true }));
+        d.apply_beamforming(&json!({ "enable": true }));
+        d.apply_client_isolation(&json!({ "enable": false }));
+        assert_eq!(d.fast_roaming, Some(true));
+        assert_eq!(d.beamforming, Some(true));
+        assert_eq!(d.client_isolation, Some(false));
+
+        d.apply_reboot_schedule(&json!({ "enable": true, "setting": { "mode": "weekly", "time": 180 } }));
+        assert_eq!(d.reboot_schedule, "On · Weekly · 03:00");
+        d.apply_auto_update(&json!({ "enable_auto_update": true }));
+        assert_eq!(d.auto_update, Some(true));
+        d.apply_timezone(&json!({ "tz_region": "Asia/Riyadh", "timezone": 180 }));
+        assert_eq!(d.timezone, "Asia/Riyadh · UTC+03:00");
+
+        d.apply_lan_ip(&json!({ "lan_ip": { "ip": "192.168.15.1", "mask": "255.255.255.0" }, "dns_server_ip": "1.1.1.1" }));
+        assert_eq!(d.lan_config, "192.168.15.1 · 255.255.255.0 · DNS 1.1.1.1");
+        d.apply_dhcp_server(&json!({ "enable": true, "start_ip": "192.168.15.100", "end_ip": "192.168.15.250", "gateway": "192.168.15.1" }));
+        assert_eq!(d.dhcp_pool, "192.168.15.100 – 192.168.15.250 · GW 192.168.15.1");
+        d.apply_ddns(&json!({ "ddns_enable": true, "ddns_info": { "mode": "tplink", "domain_name": "home.tplinkdns.com", "password": "secret" } }));
+        assert_eq!(d.ddns, "On · tplink · home.tplinkdns.com");
+        assert!(!d.ddns.contains("secret"));
+        d.apply_iptv_vlan(&json!({ "vlan": { "enable": true, "isp_name": "Custom", "id": 35 } }));
+        assert_eq!(d.iptv_vlan, "On · Custom · VLAN 35");
+        d.apply_sip_alg(&json!({ "enable": false }));
+        assert_eq!(d.sip_alg, Some(false));
+        d.apply_mac_clone(&json!({ "clone_mode": "custom", "mac": "AA:BB:CC:11:22:33" }));
+        assert_eq!(d.mac_clone, "custom · AA:BB:CC:11:22:33");
+        d.apply_fixed_wan_port(&json!({ "fixed_wan_port": 1, "linked_port": 1, "port_list": [{}, {}] }));
+        assert_eq!(d.fixed_wan_port, "Port 1 · Linked port 1 · 2 ports");
+        d.apply_vpn_client(&json!({ "enable": true, "client_access": "all_clients", "server_setting": { "type": "wireguard", "status": "connected", "private_key": "topsecret" } }));
+        assert_eq!(d.vpn_client, "On · wireguard · connected · all clients");
+        assert!(!d.vpn_client.contains("topsecret"));
+        d.apply_internet_backup(&json!({ "enable": true, "client_access": "all_clients", "hotspot_list": [{ "ssid": "Phone", "password": "secret" }] }));
+        assert_eq!(d.internet_backup, "On · all clients · 1 hotspot");
+        assert!(!d.internet_backup.contains("secret"));
+        d.apply_dpi_qos(&json!({ "enable": true, "dpi_qos_mode_info": { "mode": "gaming" }, "most_used_apps": [{}, {}] }));
+        assert_eq!(d.dpi_qos, "gaming · 2 tracked apps");
+        d.apply_static_routes(&json!({
+            "route_static_list": [{
+                "name": "Lab",
+                "network": "10.0.0.0",
+                "mask": "255.255.255.0",
+                "gateway": "192.168.15.2",
+                "interface": "lan",
+                "enable": true
+            }]
+        }));
+        assert!(d.static_routes_seen);
+        assert_eq!(d.static_routes.len(), 1);
+        assert_eq!(d.static_routes[0].network, "10.0.0.0");
+
+        d.apply_access_control_mode(&json!({ "access_control_mode": "block_list", "guest_network_access": false, "new_device_notify": true }));
+        assert_eq!(d.access_control, "Block list · Guest isolated · New-device alerts on");
+        d.apply_access_control_list(&json!({ "client_list": [{ "name": "Guest", "mac": "AA:BB:CC:00:00:99", "client_type": "phone" }] }));
+        assert!(d.access_control_list_seen);
+        assert_eq!(d.access_control_list.len(), 1);
+        d.apply_network_quality(&json!({ "network_quality": { "status": "good", "score": 95, "issue_count": 0 } }));
+        assert_eq!(d.network_quality, "good · Score 95 · No issues");
+        d.apply_family_time(&json!({ "enable": true, "remaining_time": 1800, "client_list": ["m1", "m2"] }));
+        assert_eq!(d.family_time, "Paused · 30m left · 2 devices");
+        d.apply_family_care(&json!({ "family_care": { "enable": true, "status": "active" } }));
+        assert_eq!(d.family_care, "On · active");
+
+        let mut tmp = TmpData::default();
+        tmp.apply_parental(&json!({
+            "owner_list": [{
+                "name": "Kids",
+                "internet_blocked": true,
+                "client_list": ["AA:BB:CC:00:00:01", "AA:BB:CC:00:00:02"],
+                "filter_level": "child",
+                "time_limits": { "enable": true },
+                "bed_time": { "enable": true },
+                "off_time": { "enable": false }
+            }]
+        }));
+        assert_eq!(tmp.parental.len(), 1);
+        assert_eq!(tmp.parental[0].name, "Kids");
+        assert!(tmp.parental[0].internet_blocked);
+        assert_eq!(tmp.parental[0].client_count, 2);
+        assert_eq!(tmp.parental[0].filter_level, "child");
+        assert!(tmp.parental[0].time_limits_enabled);
+        assert!(tmp.parental[0].bed_time_enabled);
+        assert!(!tmp.parental[0].off_time_enabled);
+    }
+
+    #[test]
+    fn real_hardware_shapes_parse_cleanly() {
+        use serde_json::json;
+
+        let mut net = NetData::default();
+        net.apply_device_list(&json!({
+            "device_list": [{ "role": "master", "device_id": "M1", "mac": "AA:BB:CC:00:00:01" }]
+        }));
+        net.apply_tmp_resource(&json!({
+            "device_list": [{
+                "device_id": "M1",
+                "cpu_usage": 15,
+                "memory_usage": 441726,
+                "memory_total": 883452
+            }]
+        }));
+        assert_eq!(net.units[0].cpu, Some(15.0));
+        assert_eq!(net.units[0].mem, Some(0.5));
+        assert_eq!(net.performance.mem, Some(0.5));
+
+        let mut lone_kb = NetData::default();
+        lone_kb.apply_tmp_resource(&json!({ "memory_usage": 441726 }));
+        assert!(lone_kb.performance.mem.is_none());
+
+        let mut d = DetailData::default();
+        d.apply_reboot_schedule(&json!({
+            "enable": true,
+            "setting": { "day": 0, "mode": "every_week", "time": 300 }
+        }));
+        assert_eq!(d.reboot_schedule, "On · Weekly (Sun) · 05:00");
+
+        d.apply_family_time(&json!({
+            "enable": "false",
+            "remaining_time": 0,
+            "client_list": []
+        }));
+        assert_eq!(d.family_time, "Off");
+
+        d.apply_family_care(&json!({ "family_care": [] }));
+        assert_eq!(d.family_care, "No profiles");
+
+        d.apply_network_quality(&json!({
+            "network_quality": {
+                "state": "idle",
+                "detail": [{ "type": "channel_quality", "state": "optimal" }]
+            },
+            "network_security": {
+                "state": "idle",
+                "detail": [
+                    { "type": "upnp", "state": "unsafe" },
+                    { "type": "wps", "state": "unsafe" },
+                    { "type": "dmz", "state": "safe" }
+                ]
+            }
+        }));
+        assert_eq!(
+            d.network_quality,
+            "Channels optimal · 2 alerts (upnp, wps)"
+        );
+
+        d.apply_firmware(&json!({
+            "fw_list": [{
+                "device_model": "BE63",
+                "new_version": "MS4zLjYgQnVpbGQgMjYxMTE4MTIgUmVsLiAyMjU5MQ==",
+                "need_to_upgrade": true
+            }]
+        }));
+        assert_eq!(d.firmware.len(), 1);
+        assert_eq!(d.firmware[0].new_version, "1.3.6 Build 26111812 Rel. 22591");
     }
 }

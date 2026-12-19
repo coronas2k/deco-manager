@@ -28,6 +28,10 @@ pub struct UiUnit {
     pub parent_mac: String,
     pub need_upgrade: bool,
     pub new_version: String,
+    pub cpu: Option<f64>,
+    pub mem: Option<f64>,
+    pub down_kbps: Option<f64>,
+    pub up_kbps: Option<f64>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
@@ -106,6 +110,27 @@ pub struct UiFirmwareInfo {
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+pub struct UiParentalProfile {
+    pub name: String,
+    pub internet_blocked: bool,
+    pub client_count: usize,
+    pub filter_level: String,
+    pub time_limits_enabled: bool,
+    pub bed_time_enabled: bool,
+    pub off_time_enabled: bool,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+pub struct UiStaticRoute {
+    pub name: String,
+    pub network: String,
+    pub mask: String,
+    pub gateway: String,
+    pub interface: String,
+    pub enabled: Option<bool>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub struct UiSnapshot {
     pub status: String,
     pub host: String,
@@ -141,6 +166,8 @@ pub struct UiSnapshot {
     pub messages_reported: bool,
     pub messages: Vec<UiMessage>,
     pub parental: String,
+    pub parental_profiles: Vec<UiParentalProfile>,
+    pub parental_reported: bool,
     pub blocked_clients: Vec<UiBlockedClient>,
     pub blocked_clients_reported: bool,
     pub dhcp_leases: Vec<UiDhcpLease>,
@@ -157,6 +184,30 @@ pub struct UiSnapshot {
     pub wireless_link: String,
     pub firmware_list: Vec<UiFirmwareInfo>,
     pub firmware_reported: bool,
+    pub fast_roaming: String,
+    pub beamforming: String,
+    pub client_isolation: String,
+    pub reboot_schedule: String,
+    pub auto_update: String,
+    pub timezone: String,
+    pub lan_config: String,
+    pub dhcp_pool: String,
+    pub ddns: String,
+    pub iptv_vlan: String,
+    pub sip_alg: String,
+    pub mac_clone: String,
+    pub fixed_wan_port: String,
+    pub vpn_client: String,
+    pub internet_backup: String,
+    pub dpi_qos: String,
+    pub static_routes: Vec<UiStaticRoute>,
+    pub static_routes_reported: bool,
+    pub access_control: String,
+    pub access_control_list: Vec<UiBlockedClient>,
+    pub access_control_list_reported: bool,
+    pub network_quality: String,
+    pub family_time: String,
+    pub family_care: String,
     pub pulled_at_unix: Option<i64>,
     pub sync_summary: String,
     pub log: Vec<UiLogLine>,
@@ -318,11 +369,41 @@ impl UiSnapshot {
                 need_upgrade: f.need_upgrade,
             })
             .collect();
-        let upnp = match detail.upnp {
-            Some(true) => "On".into(),
-            Some(false) => "Off".into(),
-            None => String::new(),
-        };
+        let parental_profiles = net
+            .tmp
+            .parental
+            .iter()
+            .map(|p| UiParentalProfile {
+                name: p.name.clone(),
+                internet_blocked: p.internet_blocked,
+                client_count: p.client_count,
+                filter_level: p.filter_level.clone(),
+                time_limits_enabled: p.time_limits_enabled,
+                bed_time_enabled: p.bed_time_enabled,
+                off_time_enabled: p.off_time_enabled,
+            })
+            .collect();
+        let static_routes = detail
+            .static_routes
+            .iter()
+            .map(|r| UiStaticRoute {
+                name: r.name.clone(),
+                network: r.network.clone(),
+                mask: r.mask.clone(),
+                gateway: r.gateway.clone(),
+                interface: r.interface.clone(),
+                enabled: r.enabled,
+            })
+            .collect();
+        let access_control_list = detail
+            .access_control_list
+            .iter()
+            .map(|b| UiBlockedClient {
+                name: b.name.clone(),
+                mac: b.mac.clone(),
+                kind: b.kind.clone(),
+            })
+            .collect();
 
         Self {
             status: status.to_string(),
@@ -382,6 +463,8 @@ impl UiSnapshot {
             messages_reported: net.tmp.messages_seen,
             messages,
             parental: parental_line(&net.tmp),
+            parental_profiles,
+            parental_reported: net.tmp.parental_seen,
             blocked_clients,
             blocked_clients_reported: detail.blocked_seen,
             dhcp_leases,
@@ -390,38 +473,58 @@ impl UiSnapshot {
             reservations_reported: detail.reservations_seen,
             port_forwarding,
             port_forwarding_reported: detail.port_forwarding_seen,
-            ipv6: if detail.ipv6_seen {
-                detail.ipv6.clone()
-            } else {
-                String::new()
-            },
-            doh: if detail.doh_seen {
-                detail.doh.clone()
-            } else {
-                String::new()
-            },
-            upnp,
-            homeshield: if detail.homeshield_seen {
-                detail.homeshield.clone()
-            } else {
-                String::new()
-            },
-            led_schedule: if detail.led_schedule_seen {
-                detail.led_schedule.clone()
-            } else {
-                String::new()
-            },
-            wireless_link: if detail.wireless_link_seen {
-                detail.wireless_link.clone()
-            } else {
-                String::new()
-            },
+            ipv6: seen_text(detail.ipv6_seen, &detail.ipv6),
+            doh: seen_text(detail.doh_seen, &detail.doh),
+            upnp: opt_bool_label(detail.upnp),
+            homeshield: seen_text(detail.homeshield_seen, &detail.homeshield),
+            led_schedule: seen_text(detail.led_schedule_seen, &detail.led_schedule),
+            wireless_link: seen_text(detail.wireless_link_seen, &detail.wireless_link),
             firmware_list,
             firmware_reported: detail.firmware_seen,
+            fast_roaming: opt_bool_label(detail.fast_roaming),
+            beamforming: opt_bool_label(detail.beamforming),
+            client_isolation: opt_bool_label(detail.client_isolation),
+            reboot_schedule: seen_text(detail.reboot_schedule_seen, &detail.reboot_schedule),
+            auto_update: opt_bool_label(detail.auto_update),
+            timezone: seen_text(detail.timezone_seen, &detail.timezone),
+            lan_config: seen_text(detail.lan_config_seen, &detail.lan_config),
+            dhcp_pool: seen_text(detail.dhcp_pool_seen, &detail.dhcp_pool),
+            ddns: seen_text(detail.ddns_seen, &detail.ddns),
+            iptv_vlan: seen_text(detail.iptv_vlan_seen, &detail.iptv_vlan),
+            sip_alg: opt_bool_label(detail.sip_alg),
+            mac_clone: seen_text(detail.mac_clone_seen, &detail.mac_clone),
+            fixed_wan_port: seen_text(detail.fixed_wan_port_seen, &detail.fixed_wan_port),
+            vpn_client: seen_text(detail.vpn_client_seen, &detail.vpn_client),
+            internet_backup: seen_text(detail.internet_backup_seen, &detail.internet_backup),
+            dpi_qos: seen_text(detail.dpi_qos_seen, &detail.dpi_qos),
+            static_routes,
+            static_routes_reported: detail.static_routes_seen,
+            access_control: seen_text(detail.access_control_seen, &detail.access_control),
+            access_control_list,
+            access_control_list_reported: detail.access_control_list_seen,
+            network_quality: seen_text(detail.network_quality_seen, &detail.network_quality),
+            family_time: seen_text(detail.family_time_seen, &detail.family_time),
+            family_care: seen_text(detail.family_care_seen, &detail.family_care),
             pulled_at_unix: net.pulled_at_unix,
             sync_summary: net.web_sync_summary.clone().unwrap_or_default(),
             log,
         }
+    }
+}
+
+fn opt_bool_label(v: Option<bool>) -> String {
+    match v {
+        Some(true) => "On".into(),
+        Some(false) => "Off".into(),
+        None => String::new(),
+    }
+}
+
+fn seen_text(seen: bool, s: &str) -> String {
+    if seen {
+        s.to_string()
+    } else {
+        String::new()
     }
 }
 
@@ -440,6 +543,10 @@ fn unit_row(u: &DecoUnit, all: &[DecoUnit]) -> UiUnit {
         parent_mac: u.parent_mac.clone(),
         need_upgrade: u.need_upgrade,
         new_version: u.new_version.clone(),
+        cpu: u.cpu,
+        mem: u.mem,
+        down_kbps: u.down_kbps,
+        up_kbps: u.up_kbps,
     }
 }
 
@@ -759,5 +866,101 @@ mod tests {
         assert_eq!(snap.port_forwarding[0].external_port, "2222");
         assert!(snap.firmware_reported);
         assert_eq!(snap.firmware_list[0].model, "BE85");
+    }
+
+    #[test]
+    fn snapshot_maps_parity_read_domains_and_per_unit_telemetry() {
+        let mut net = NetData::default();
+        let empty = UiSnapshot::from_net(&net, "disconnected", "", None);
+        assert!(!empty.parental_reported);
+        assert!(!empty.static_routes_reported);
+        assert!(!empty.access_control_list_reported);
+        assert_eq!(empty.fast_roaming, "");
+        assert_eq!(empty.beamforming, "");
+        assert_eq!(empty.client_isolation, "");
+        assert_eq!(empty.reboot_schedule, "");
+        assert_eq!(empty.auto_update, "");
+        assert_eq!(empty.timezone, "");
+        assert_eq!(empty.lan_config, "");
+        assert_eq!(empty.dhcp_pool, "");
+        assert_eq!(empty.ddns, "");
+        assert_eq!(empty.iptv_vlan, "");
+        assert_eq!(empty.sip_alg, "");
+        assert_eq!(empty.mac_clone, "");
+        assert_eq!(empty.fixed_wan_port, "");
+        assert_eq!(empty.vpn_client, "");
+        assert_eq!(empty.internet_backup, "");
+        assert_eq!(empty.dpi_qos, "");
+        assert_eq!(empty.access_control, "");
+        assert_eq!(empty.network_quality, "");
+        assert_eq!(empty.family_time, "");
+        assert_eq!(empty.family_care, "");
+
+        net.units_reported = true;
+        net.units = vec![DecoUnit {
+            mac: "AA:BB:CC:00:00:01".into(),
+            role: "master".into(),
+            cpu: Some(18.0),
+            mem: Some(52.0),
+            down_kbps: Some(85_000.0),
+            up_kbps: Some(12_000.0),
+            ..DecoUnit::default()
+        }];
+        net.tmp.apply_parental(&serde_json::json!({
+            "owner_list": [{
+                "name": "Kids",
+                "internet_blocked": true,
+                "client_list": ["m1"],
+                "filter_level": "teen",
+                "bed_time": { "enable": true }
+            }]
+        }));
+        net.tmp
+            .detail
+            .apply_fast_roaming(&serde_json::json!({ "enable": true }));
+        net.tmp
+            .detail
+            .apply_beamforming(&serde_json::json!({ "enable": true }));
+        net.tmp
+            .detail
+            .apply_client_isolation(&serde_json::json!({ "enable": false }));
+        net.tmp
+            .detail
+            .apply_auto_update(&serde_json::json!({ "enable_auto_update": true }));
+        net.tmp
+            .detail
+            .apply_sip_alg(&serde_json::json!({ "enable": false }));
+        net.tmp.detail.apply_static_routes(&serde_json::json!({
+            "route_static_list": [{
+                "name": "Lab",
+                "network": "10.0.0.0",
+                "mask": "255.255.255.0",
+                "gateway": "192.168.15.2",
+                "enable": true
+            }]
+        }));
+        net.tmp.detail.apply_access_control_list(&serde_json::json!({
+            "client_list": [{ "name": "Phone", "mac": "AA:BB:CC:00:00:09", "client_type": "phone" }]
+        }));
+
+        let snap = UiSnapshot::from_net(&net, "connected", "192.168.15.1", None);
+        assert_eq!(snap.units[0].cpu, Some(18.0));
+        assert_eq!(snap.units[0].mem, Some(52.0));
+        assert_eq!(snap.units[0].down_kbps, Some(85_000.0));
+        assert_eq!(snap.units[0].up_kbps, Some(12_000.0));
+        assert!(snap.parental_reported);
+        assert_eq!(snap.parental_profiles.len(), 1);
+        assert_eq!(snap.parental_profiles[0].name, "Kids");
+        assert!(snap.parental_profiles[0].internet_blocked);
+        assert!(snap.parental_profiles[0].bed_time_enabled);
+        assert_eq!(snap.fast_roaming, "On");
+        assert_eq!(snap.beamforming, "On");
+        assert_eq!(snap.client_isolation, "Off");
+        assert_eq!(snap.auto_update, "On");
+        assert_eq!(snap.sip_alg, "Off");
+        assert!(snap.static_routes_reported);
+        assert_eq!(snap.static_routes[0].network, "10.0.0.0");
+        assert!(snap.access_control_list_reported);
+        assert_eq!(snap.access_control_list[0].name, "Phone");
     }
 }

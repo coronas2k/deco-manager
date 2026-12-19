@@ -7,10 +7,11 @@ Deco connects directly to a Deco unit on your LAN—no cloud relay and no demo d
 ## Features
 
 - **Dashboard** — Internet connectivity, WAN/LAN addresses, operation mode, Deco unit status, online client count, Wi-Fi summary, CPU/memory usage, QoS bandwidth, last router speed test, parental control profiles, and connection/sync error alerts.
-- **Deco Units** — Mesh hierarchy ordered via depth-first traversal (main unit and satellites with indentation), backhaul signal levels, wireless backhaul bands, unit LED schedule, and firmware catalog / update badges.
-- **Clients** — Sortable client table with search, per-unit filtering, live rates (enriched by `client_list_speed` and formatted using the Deco app's kbps/Mbps/Gbps cascade), Priority/Paused/Offline badges, and blocked client list.
-- **Wi-Fi** — Main, Guest, IoT, and MLO network status with per-band channel and width details.
-- **Network** — Read-only IPv6, Secure DNS (DoH), UPnP, HomeShield status, active DHCP leases, static DHCP reservations, and port forwarding rules.
+- **Deco Units** — Mesh hierarchy ordered via depth-first traversal (main unit and satellites with indentation), per-unit CPU/RAM and live throughput, backhaul signal levels, wireless backhaul bands, unit LED schedule, auto-update, scheduled reboot, system timezone, and firmware catalog / update badges.
+- **Clients** — Sortable client table with search, per-unit and online/offline filtering, linked Deco unit display, live rates (enriched by `client_list_speed` and formatted using the Deco app's kbps/Mbps/Gbps cascade), Priority/Paused/Private MAC/Offline badges, and blocked client list.
+- **Wi-Fi** — Main, Guest, IoT, and MLO network status with per-band channel and width details, plus Fast Roaming (802.11r), Beamforming, and Client Isolation status.
+- **Network** — Read-only IPv6, Secure DNS (DoH), UPnP, SIP ALG, IPTV/VLAN, Fixed WAN Port, MAC Clone, DDNS, LAN/DHCP Server pool, VPN Client, Internet Backup, DPI/AI-QoS, active DHCP leases, static DHCP reservations, port forwarding rules, and static routes.
+- **Security** — Read-only HomeShield status, network quality scan result, access control mode & list, Family Time / Family Care status, parental control profiles with schedules/device counts, and blocked clients.
 - **Messages** — Read-only message center list with formatted timestamps and unread badges.
 - **Services** — LAN unit discovery combobox, TP-Link account sign-in, Keychain credential management (**Forget saved login**), and a collapsible TMP call log.
 - **About** — Runtime data source, read-only policy, and active refresh mode summary.
@@ -84,19 +85,19 @@ cargo run -- --deco-find
 
 ## Testing and Verification
 
-Run all five checks (98 automated tests total plus the frontend production build) before shipping changes:
+Run all five checks (115 automated tests total plus the frontend production build) before shipping changes:
 
 ```bash
-# pydeco router protocol crate tests (30 tests)
+# pydeco router protocol crate tests (37 tests)
 cargo test --offline --manifest-path crates/pydeco/Cargo.toml
 
-# Core Rust library tests (36 tests)
+# Core Rust library tests (45 tests)
 cd app && cargo test --offline
 
 # Tauri backend and Keychain codec tests (10 tests)
 cargo test --offline --manifest-path desktop/src-tauri/Cargo.toml
 
-# Frontend unit tests (22 Vitest tests)
+# Frontend unit tests (23 Vitest tests)
 cd desktop && npm test
 
 # Frontend TypeScript check and production build
@@ -105,7 +106,7 @@ cd desktop && npm run build
 
 ## Security and Read-Only Design
 
-- **Centralized protocol crate, strictly read-only desktop app** — All live router communication lives in `crates/pydeco` over TMP-over-SSH. While the standalone `pydeco` crate provides guarded writes behind `WriteGuard { confirm, allow_unconfirmed }` for library consumers, the Deco desktop app (`app/src/worker.rs` + `desktop/`) remains strictly read-only: it uses only 12 read-only opcodes (`0x4001`, `0x4004`, `0x4009`, `0x400F`, `0x4010`, `0x4012`, `0x4028`, `0x40A0`, `0x4219`, `0x4270`, `0x42F0`, `0x4317`) after session allocation (`0x0001`), never calls `DecoClient::set`, and exposes no write operations, Wi-Fi edits, or unit reboots.
+- **Centralized protocol crate, strictly read-only desktop app** — All live router communication lives in `crates/pydeco` over TMP-over-SSH. While the standalone `pydeco` crate provides guarded writes behind `WriteGuard { confirm, allow_unconfirmed }` for library consumers, the Deco desktop app (`app/src/worker.rs` + `desktop/`) remains strictly read-only: it uses only read-only opcodes (live tier + periodic detail/config tier with graceful optional-opcode degradation) after session allocation (`0x0001`), never calls `DecoClient::set`, and exposes no write operations, Wi-Fi edits, or unit reboots.
 - **Single-attempt authentication** — OpenSSH (`crates/pydeco/src/transport.rs`) runs with `NumberOfPasswordPrompts=1` and `PubkeyAuthentication=no` to respect the Deco unit's per-unit failed-login lockout counter. The password is passed to `ssh` via a temporary `0o700` ask-pass helper owned by an RAII `AskpassGuard` that removes it on every exit or error path.
 - **Keychain storage and secret isolation** — Saved logins live only in the macOS Keychain (`desktop/src-tauri/src/credentials.rs`, service `"Deco"`, account `"login"`). `MeshHub` caches only the non-secret `{ host, email }` pair in memory; passwords never enter `UiSnapshot`, Tauri events, `Debug` output, or call logs, and keychain errors map to fixed strings. Use **Forget saved login** on the Services screen to remove the Keychain entry.
 - **Minimal Tauri ACL and strict CSP** — `desktop/src-tauri/capabilities/default.json` allows only `core:default`, `opener:default`, and 8 application commands (`connect`, `disconnect`, `pull`, `discover`, `set_client_filter`, `saved_login`, `current_snapshot`, `forget_login`), with zero shell permissions. `desktop/src-tauri/tauri.conf.json` enforces a strict Content Security Policy (`default-src 'self'`, `connect-src ipc: http://ipc.localhost`, `object-src 'none'`, `frame-ancestors 'none'`).
