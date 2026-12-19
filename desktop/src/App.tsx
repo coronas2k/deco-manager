@@ -18,6 +18,7 @@ import {
   LuNetwork,
   LuRouter,
   LuSettings,
+  LuShieldCheck,
   LuUsers,
   LuWifi,
 } from "react-icons/lu"
@@ -31,6 +32,7 @@ import { Clients } from "@/pages/Clients"
 import { Dashboard } from "@/pages/Dashboard"
 import { Messages } from "@/pages/Messages"
 import { Network } from "@/pages/Network"
+import { Security } from "@/pages/Security"
 import { Services } from "@/pages/Services"
 import { Units } from "@/pages/Units"
 import { Wifi } from "@/pages/Wifi"
@@ -41,6 +43,7 @@ const NAV: { id: PageId; label: string; icon: IconType }[] = [
   { id: "clients", label: "Clients", icon: LuUsers },
   { id: "wifi", label: "Wi-Fi", icon: LuWifi },
   { id: "network", label: "Network", icon: LuNetwork },
+  { id: "security", label: "Security", icon: LuShieldCheck },
   { id: "messages", label: "Messages", icon: LuMessageSquare },
   { id: "services", label: "Services", icon: LuCable },
   { id: "about", label: "About", icon: LuInfo },
@@ -54,6 +57,7 @@ type PageId =
   | "clients"
   | "wifi"
   | "network"
+  | "security"
   | "messages"
   | "services"
   | "about"
@@ -375,6 +379,14 @@ export default function App() {
       case "network":
         return (
           <Network
+            snapshot={snapshot}
+            refreshing={refreshing}
+            onRefresh={() => void handleRefresh()}
+          />
+        )
+      case "security":
+        return (
+          <Security
             snapshot={snapshot}
             refreshing={refreshing}
             onRefresh={() => void handleRefresh()}

@@ -25,7 +25,7 @@ You can also run Vite on its own (`npm run dev`, served at `http://localhost:142
 ## Testing and Building
 
 ```bash
-# Frontend unit tests (22 Vitest tests)
+# Frontend unit tests (23 Vitest tests)
 npm test
 
 # TypeScript type-check and production frontend build (tsc && vite build)
@@ -42,8 +42,8 @@ Also run `cargo test --offline` in `../app` when modifying shared Rust code in `
 
 ## Key Files
 
-- `src/App.tsx` — Sidebar navigation (8 screens), appearance & 15 s auto-refresh Settings menu, and `snapshot` event subscription.
-- `src/pages/` — `Dashboard`, `Units`, `Clients`, `Wifi`, `Network`, `Messages`, `Services`, and `About`.
+- `src/App.tsx` — Sidebar navigation (9 screens), appearance & 15 s auto-refresh Settings menu, and `snapshot` event subscription.
+- `src/pages/` — `Dashboard`, `Units`, `Clients`, `Wifi`, `Network`, `Security`, `Messages`, `Services`, and `About`.
 - `src/lib/mesh.ts` — Typed wrappers around the 8 Tauri IPC commands and `"snapshot"` listener.
 - `src-tauri/src/lib.rs` — `MeshHub`, worker event bridge, Keychain auto-connect, and Tauri command handlers.
 - `src-tauri/src/credentials.rs` — macOS Keychain load/save/delete and redaction helpers.

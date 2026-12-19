@@ -4,6 +4,7 @@ import {
   formatClockTime,
   formatTimestamp,
   internetHeading,
+  isPrivateMac,
   kindLabel,
   qosLabel,
   rateLabel,
@@ -181,6 +182,19 @@ describe("unitTitle", () => {
     expect(unitTitle("   \t\n ", true)).toBe("Main Deco")
     expect(unitTitle("", false)).toBe("Deco satellite")
     expect(unitTitle("   ", false)).toBe("Deco satellite")
+  })
+})
+
+describe("isPrivateMac", () => {
+  it("identifies locally administered unicast MAC addresses across separators", () => {
+    expect(isPrivateMac("02:11:22:33:44:55")).toBe(true)
+    expect(isPrivateMac("A6-BB-CC-DD-EE-FF")).toBe(true)
+    expect(isPrivateMac("fe:12:34:56:78:9a")).toBe(true)
+    expect(isPrivateMac("00:11:22:33:44:55")).toBe(false)
+    expect(isPrivateMac("D8:0D:17:AA:BB:CC")).toBe(false)
+    expect(isPrivateMac("03:11:22:33:44:55")).toBe(false)
+    expect(isPrivateMac("not-a-mac")).toBe(false)
+    expect(isPrivateMac("")).toBe(false)
   })
 })
 

@@ -19,6 +19,10 @@ export interface UiUnit {
   parent_mac: string
   need_upgrade: boolean
   new_version: string
+  cpu: number | null
+  mem: number | null
+  down_kbps: number | null
+  up_kbps: number | null
 }
 
 export interface UiWifiBand {
@@ -88,6 +92,25 @@ export interface UiFirmwareInfo {
   need_upgrade: boolean
 }
 
+export interface UiParentalProfile {
+  name: string
+  internet_blocked: boolean
+  client_count: number
+  filter_level: string
+  time_limits_enabled: boolean
+  bed_time_enabled: boolean
+  off_time_enabled: boolean
+}
+
+export interface UiStaticRoute {
+  name: string
+  network: string
+  mask: string
+  gateway: string
+  interface: string
+  enabled: boolean | null
+}
+
 export interface UiSnapshot {
   status: string
   host: string
@@ -123,6 +146,8 @@ export interface UiSnapshot {
   messages_reported: boolean
   messages: UiMessage[]
   parental: string
+  parental_profiles: UiParentalProfile[]
+  parental_reported: boolean
   blocked_clients: UiBlockedClient[]
   blocked_clients_reported: boolean
   dhcp_leases: UiDhcpLease[]
@@ -139,6 +164,30 @@ export interface UiSnapshot {
   wireless_link: string
   firmware_list: UiFirmwareInfo[]
   firmware_reported: boolean
+  fast_roaming: string
+  beamforming: string
+  client_isolation: string
+  reboot_schedule: string
+  auto_update: string
+  timezone: string
+  lan_config: string
+  dhcp_pool: string
+  ddns: string
+  iptv_vlan: string
+  sip_alg: string
+  mac_clone: string
+  fixed_wan_port: string
+  vpn_client: string
+  internet_backup: string
+  dpi_qos: string
+  static_routes: UiStaticRoute[]
+  static_routes_reported: boolean
+  access_control: string
+  access_control_list: UiBlockedClient[]
+  access_control_list_reported: boolean
+  network_quality: string
+  family_time: string
+  family_care: string
   pulled_at_unix: number | null
   sync_summary: string
   log: UiLogLine[]

@@ -11,7 +11,7 @@ import {
 } from "@chakra-ui/react"
 import { Group, Page, SyncStatus } from "@/components/chrome"
 import { LuArrowDown, LuArrowUp } from "react-icons/lu"
-import { connLabel, kindLabel, rateLabel, unitTitle } from "@/lib/format"
+import { connLabel, isPrivateMac, kindLabel, rateLabel, unitTitle } from "@/lib/format"
 import type { UiClient, UiSnapshot } from "@/lib/types"
 
 type ClientsProps = {
@@ -141,8 +141,15 @@ export function Clients({ snapshot, refreshing, onRefresh }: ClientsProps) {
   const [ascending, setAscending] = useState(true)
   const [query, setQuery] = useState("")
   const [unitFilter, setUnitFilter] = useState("")
+  const [statusFilter, setStatusFilter] = useState<"all" | "online" | "offline">("all")
 
   const selectableUnits = snapshot.units.filter((u) => u.mac.trim() !== "")
+  const unitNameByMac = new Map(
+    selectableUnits.map((u) => [
+      u.mac.trim().toLocaleLowerCase(),
+      unitTitle(u.nickname, u.main),
+    ]),
+  )
   const normalizedUnitFilter = unitFilter.trim().toLocaleLowerCase()
   const matchedUnit =
     normalizedUnitFilter !== ""
@@ -197,12 +204,19 @@ export function Clients({ snapshot, refreshing, onRefresh }: ClientsProps) {
   const hasClientUnitMac = snapshot.clients.some((c) => c.unit_mac.trim() !== "")
   const showUnitSelect = selectableUnits.length > 1 && hasClientUnitMac
   const effectiveUnitFilter = showUnitSelect && matchedUnit ? matchedUnit.mac : ""
+  const hasOfflineClients = snapshot.clients.some((c) => !c.online)
+  const effectiveStatusFilter = hasOfflineClients ? statusFilter : "all"
 
   const trimmedQuery = query.trim().toLocaleLowerCase()
-  const isFiltered = trimmedQuery !== "" || effectiveUnitFilter !== ""
+  const isFiltered =
+    trimmedQuery !== "" ||
+    effectiveUnitFilter !== "" ||
+    effectiveStatusFilter !== "all"
 
   const rows = snapshot.clients
     .filter((client) => {
+      if (effectiveStatusFilter === "online" && !client.online) return false
+      if (effectiveStatusFilter === "offline" && client.online) return false
       if (
         effectiveUnitFilter !== "" &&
         client.unit_mac.trim().toLocaleLowerCase() !==
@@ -243,6 +257,22 @@ export function Clients({ snapshot, refreshing, onRefresh }: ClientsProps) {
                     {unitTitle(unit.nickname, unit.main)}
                   </option>
                 ))}
+              </NativeSelect.Field>
+              <NativeSelect.Indicator />
+            </NativeSelect.Root>
+          ) : null}
+          {hasOfflineClients ? (
+            <NativeSelect.Root size="sm" w="auto" minW="120px">
+              <NativeSelect.Field
+                aria-label="Filter by status"
+                value={effectiveStatusFilter}
+                onChange={(e) =>
+                  setStatusFilter(e.target.value as "all" | "online" | "offline")
+                }
+              >
+                <option value="all">All statuses</option>
+                <option value="online">Online</option>
+                <option value="offline">Offline</option>
               </NativeSelect.Field>
               <NativeSelect.Indicator />
             </NativeSelect.Root>
@@ -325,6 +355,11 @@ export function Clients({ snapshot, refreshing, onRefresh }: ClientsProps) {
                             Paused
                           </Badge>
                         ) : null}
+                        {isPrivateMac(client.mac) ? (
+                          <Badge variant="subtle" colorPalette="purple" size="xs">
+                            Private MAC
+                          </Badge>
+                        ) : null}
                         {!client.online ? (
                           <Badge variant="subtle" colorPalette="gray" size="xs">
                             Offline
@@ -333,7 +368,15 @@ export function Clients({ snapshot, refreshing, onRefresh }: ClientsProps) {
                       </Flex>
                     </Table.Cell>
                     <Table.Cell ps="3" pe="3">{kindLabel(client.kind)}</Table.Cell>
-                    <Table.Cell ps="3" pe="3">{connLabel(client.interface)}</Table.Cell>
+                    <Table.Cell ps="3" pe="3">
+                      {(() => {
+                        const unitName = unitNameByMac.get(
+                          client.unit_mac.trim().toLocaleLowerCase(),
+                        )
+                        const conn = connLabel(client.interface)
+                        return unitName ? `${conn} · ${unitName}` : conn
+                      })()}
+                    </Table.Cell>
                     <Table.Cell ps="3" pe="3" fontVariantNumeric="tabular-nums">
                       {client.ip || "—"}
                     </Table.Cell>

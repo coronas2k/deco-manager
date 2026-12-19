@@ -326,24 +326,36 @@ pub fn tiered_pull(
             }
         }
         if !dead.get() {
-            if let Some(id) = data
+            if let Some(v) = accept_optional_read(tmp.get_op(0x43B0, "mlo 0x43B0", None), &dead) {
+                data.apply_tmp_wifi(&v);
+            }
+        }
+        if !dead.get() {
+            let device_ids: Vec<Value> = data
                 .units
                 .iter()
-                .find(|u| u.is_main())
-                .or_else(|| data.units.first())
-                .map(|u| u.device_id.clone())
-                .filter(|id| !id.is_empty())
-            {
-                let params = serde_json::json!({ "device_list": [{ "device_id": id }] });
+                .filter(|u| !u.device_id.is_empty())
+                .map(|u| serde_json::json!({ "device_id": u.device_id }))
+                .collect();
+            if !device_ids.is_empty() {
+                let params = serde_json::json!({ "device_list": device_ids });
                 if let Some(v) = step(
                     "device_resource_info 0x4317",
                     tmp.get_op(
                         op::DEVICE_RESOURCE,
                         "device_resource_info 0x4317",
-                        Some(params),
+                        Some(params.clone()),
                     ),
                 ) {
                     data.apply_tmp_resource(&v);
+                }
+                if !dead.get() {
+                    if let Some(v) = accept_optional_read(
+                        tmp.get_op(0x422F, "device_list_speed 0x422F", Some(params)),
+                        &dead,
+                    ) {
+                        data.apply_device_list_speed(&v);
+                    }
                 }
             }
         }
@@ -415,12 +427,81 @@ pub fn tiered_pull(
                     DetailData::apply_wireless_link,
                 ),
                 (0x4301, "firmware 0x4301", DetailData::apply_firmware),
+                (
+                    0x4208,
+                    "ieee_802_11r 0x4208",
+                    DetailData::apply_fast_roaming,
+                ),
+                (0x421B, "beamforming 0x421B", DetailData::apply_beamforming),
+                (
+                    0x4302,
+                    "client_isolation 0x4302",
+                    DetailData::apply_client_isolation,
+                ),
+                (
+                    0x42E0,
+                    "reboot_schedule 0x42E0",
+                    DetailData::apply_reboot_schedule,
+                ),
+                (0x427E, "auto_update 0x427E", DetailData::apply_auto_update),
+                (0x427C, "timezone 0x427C", DetailData::apply_timezone),
+                (0x4211, "lan_ip 0x4211", DetailData::apply_lan_ip),
+                (0x4213, "dhcp_server 0x4213", DetailData::apply_dhcp_server),
+                (0x40D0, "ddns 0x40D0", DetailData::apply_ddns),
+                (0x420D, "iptv_vlan 0x420D", DetailData::apply_iptv_vlan),
+                (0x421D, "sip_alg 0x421D", DetailData::apply_sip_alg),
+                (0x4226, "mac_clone 0x4226", DetailData::apply_mac_clone),
+                (
+                    0x4242,
+                    "fixed_wan_port 0x4242",
+                    DetailData::apply_fixed_wan_port,
+                ),
+                (
+                    0x4370,
+                    "vpn_client_info 0x4370",
+                    DetailData::apply_vpn_client,
+                ),
+                (
+                    0x43E0,
+                    "internet_backup 0x43E0",
+                    DetailData::apply_internet_backup,
+                ),
+                (0x4378, "dpi_qos 0x4378", DetailData::apply_dpi_qos),
+                (
+                    0x4294,
+                    "static_routes 0x4294",
+                    DetailData::apply_static_routes,
+                ),
+                (
+                    0x4401,
+                    "access_control_mode 0x4401",
+                    DetailData::apply_access_control_mode,
+                ),
+                (
+                    0x4403,
+                    "access_control_white_list 0x4403",
+                    DetailData::apply_access_control_list,
+                ),
+                (
+                    0x4265,
+                    "network_quality 0x4265",
+                    DetailData::apply_network_quality,
+                ),
+                (0x4278, "family_time 0x4278", DetailData::apply_family_time),
+                (0x4330, "family_care 0x4330", DetailData::apply_family_care),
             ];
             for &(code, label, apply) in detail_reads {
                 if dead.get() {
                     break;
                 }
-                if let Some(v) = accept_optional_read(tmp.get_op(code, label, None), &dead) {
+                let params = if code == 0x4265 {
+                    Some(serde_json::json!({
+                        "scan_type": ["network_security", "network_quality"]
+                    }))
+                } else {
+                    None
+                };
+                if let Some(v) = accept_optional_read(tmp.get_op(code, label, params), &dead) {
                     apply(&mut detail, &v);
                 }
             }

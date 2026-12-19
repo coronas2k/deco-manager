@@ -121,6 +121,13 @@ export function unitTitle(nickname: string, main: boolean): string {
   return main ? "Main Deco" : "Deco satellite"
 }
 
+export function isPrivateMac(mac: string): boolean {
+  const hex = mac.replace(/[^0-9a-fA-F]/g, "")
+  if (hex.length !== 12) return false
+  const firstOctet = Number.parseInt(hex.slice(0, 2), 16)
+  return (firstOctet & 0x02) !== 0 && (firstOctet & 0x01) === 0
+}
+
 const timestampFormatter = new Intl.DateTimeFormat(undefined, {
   month: "short",
   day: "numeric",

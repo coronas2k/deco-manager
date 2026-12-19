@@ -1,6 +1,6 @@
 import { Alert, Badge, Flex, Stack, Text } from "@chakra-ui/react"
 import { Group, GroupRow, Page, SyncStatus } from "@/components/chrome"
-import { unitTitle } from "@/lib/format"
+import { rateLabel, resourceLabel, unitTitle } from "@/lib/format"
 import type { UiSnapshot, UiUnit } from "@/lib/types"
 
 type UnitsProps = {
@@ -18,6 +18,16 @@ function UnitRow({ unit, divided }: { unit: UiUnit; divided: boolean }) {
   const upgradeLabel = unit.new_version.trim()
     ? `Update ${unit.new_version.trim()}`
     : "Update available"
+  const telemetryParts: string[] = []
+  if (unit.cpu !== null || unit.mem !== null) {
+    telemetryParts.push(`CPU / RAM ${resourceLabel(unit.cpu, unit.mem)}`)
+  }
+  if (unit.down_kbps !== null || unit.up_kbps !== null) {
+    const down = unit.down_kbps !== null ? rateLabel(unit.down_kbps) : "—"
+    const up = unit.up_kbps !== null ? rateLabel(unit.up_kbps) : "—"
+    telemetryParts.push(`Down ${down} · Up ${up}`)
+  }
+  const telemetry = telemetryParts.join(" · ")
 
   return (
     <Flex
@@ -51,6 +61,11 @@ function UnitRow({ unit, divided }: { unit: UiUnit; divided: boolean }) {
         {unit.signal.trim() !== "" ? (
           <Text fontSize="xs" color="fg.muted">
             {unit.signal}
+          </Text>
+        ) : null}
+        {telemetry !== "" ? (
+          <Text fontSize="xs" color="fg.muted" fontVariantNumeric="tabular-nums">
+            {telemetry}
           </Text>
         ) : null}
       </Stack>
@@ -116,24 +131,37 @@ export function Units({ snapshot, refreshing, onRefresh }: UnitsProps) {
             ))}
           </Group>
         ) : null}
-        {snapshot.wireless_link.trim() !== "" || snapshot.led_schedule.trim() !== "" ? (
-          <Group>
-            {snapshot.wireless_link.trim() !== "" ? (
-              <GroupRow
-                label="Wireless backhaul"
-                value={snapshot.wireless_link}
-                divided={snapshot.led_schedule.trim() !== ""}
-              />
-            ) : null}
-            {snapshot.led_schedule.trim() !== "" ? (
-              <GroupRow
-                label="Unit LEDs"
-                value={snapshot.led_schedule}
-                divided={false}
-              />
-            ) : null}
-          </Group>
-        ) : null}
+        {(() => {
+          const systemRows: [string, string][] = []
+          if (snapshot.wireless_link.trim() !== "") {
+            systemRows.push(["Wireless backhaul", snapshot.wireless_link])
+          }
+          if (snapshot.led_schedule.trim() !== "") {
+            systemRows.push(["Unit LEDs", snapshot.led_schedule])
+          }
+          if (snapshot.auto_update.trim() !== "") {
+            systemRows.push(["Auto-update", snapshot.auto_update])
+          }
+          if (snapshot.reboot_schedule.trim() !== "") {
+            systemRows.push(["Scheduled reboot", snapshot.reboot_schedule])
+          }
+          if (snapshot.timezone.trim() !== "") {
+            systemRows.push(["System time", snapshot.timezone])
+          }
+          if (systemRows.length === 0) return null
+          return (
+            <Group>
+              {systemRows.map(([label, value], index) => (
+                <GroupRow
+                  key={label}
+                  label={label}
+                  value={value}
+                  divided={index < systemRows.length - 1}
+                />
+              ))}
+            </Group>
+          )
+        })()}
         {snapshot.firmware_reported && snapshot.firmware_list.length > 0 ? (
           <Stack gap="1.5">
             <Text

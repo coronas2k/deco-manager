@@ -25,10 +25,10 @@ Project-level engineering guide for the Deco desktop monitor (`crates/pydeco/` +
   - `desktop/src-tauri/src/credentials.rs` — macOS Keychain storage (`keyring` with `apple-native-keyring-store`, service `"Deco"`, account `"login"`).
   - `desktop/src-tauri/capabilities/default.json` — Tauri ACL granting strictly `core:default`, `opener:default`, and the 8 app commands.
   - `desktop/src-tauri/tauri.conf.json` — Window geometry, build hooks, and strict CSP.
-  - `desktop/src/App.tsx` — Navigation shell (8 screens), appearance menu, visibility-aware 15 s auto-refresh, and `snapshot` event listener.
+  - `desktop/src/App.tsx` — Navigation shell (9 screens), appearance menu, visibility-aware 15 s auto-refresh, and `snapshot` event listener.
   - `desktop/src/components/chrome.tsx` — Shared `Page`, `SyncStatus` (`Updated HH:MM:SS` + manual refresh), `Group`, and `GroupRow` primitives.
   - `desktop/src/lib/` — IPC wrapper (`mesh.ts`), TypeScript DTO types (`types.ts`), empty snapshot, formatting helpers, and Vitest unit tests.
-  - `desktop/src/pages/` — `Dashboard`, `Units`, `Clients`, `Wifi`, `Network`, `Messages`, `Services`, and `About`.
+  - `desktop/src/pages/` — `Dashboard`, `Units`, `Clients`, `Wifi`, `Network`, `Security`, `Messages`, `Services`, and `About`.
 
 ## Build, Run, and Verify Commands
 
@@ -37,15 +37,15 @@ Run all verification commands from the repository root (or the indicated subdire
 | Purpose | Command |
 |---|---|
 | `pydeco` crate tests (37 tests) | `cargo test --offline --manifest-path crates/pydeco/Cargo.toml` |
-| Core Rust tests (41 tests) | `cd app && cargo test --offline` |
+| Core Rust tests (45 tests) | `cd app && cargo test --offline` |
 | Tauri backend tests (10 tests) | `cargo test --offline --manifest-path desktop/src-tauri/Cargo.toml` |
-| Frontend unit tests (22 tests) | `cd desktop && npm test` |
+| Frontend unit tests (23 tests) | `cd desktop && npm test` |
 | Frontend type-check & build | `cd desktop && npm run build` |
 | Run Tauri desktop in dev mode | `cd desktop && npm run tauri dev` |
 | Build release desktop bundle | `cd desktop && npm run tauri build` |
 | Headless LAN discovery scan | `cd app && cargo run -- --deco-find` |
 
-Always run all five verification commands (`crates/pydeco` tests, `app/` tests, `desktop/src-tauri` tests, `npm test`, and `npm run build` — 110 automated tests total) before declaring a change complete.
+Always run all five verification commands (`crates/pydeco` tests, `app/` tests, `desktop/src-tauri` tests, `npm test`, and `npm run build` — 115 automated tests total) before declaring a change complete.
 
 ## Non-Negotiable Project Invariants
 

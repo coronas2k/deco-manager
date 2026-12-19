@@ -41,14 +41,45 @@ export function Network({ snapshot, refreshing, onRefresh }: NetworkProps) {
     <Page title="Network" trailing={syncStatus}>
       <Stack gap="4">
         <Stack gap="1.5">
-          <SectionHeading title="Services & Security" />
+          <SectionHeading title="Services & Protocols" />
           <Group>
             <GroupRow label="IPv6" value={shown(snapshot.ipv6)} />
             <GroupRow label="Secure DNS (DoH)" value={shown(snapshot.doh)} />
             <GroupRow label="UPnP" value={shown(snapshot.upnp)} />
+            <GroupRow label="SIP ALG" value={shown(snapshot.sip_alg)} />
+            <GroupRow label="IPTV / VLAN" value={shown(snapshot.iptv_vlan)} />
+            <GroupRow label="Fixed WAN Port" value={shown(snapshot.fixed_wan_port)} />
+            <GroupRow label="MAC Clone" value={shown(snapshot.mac_clone)} />
+            <GroupRow label="DDNS" value={shown(snapshot.ddns)} divided={false} />
+          </Group>
+        </Stack>
+
+        <Stack gap="1.5">
+          <SectionHeading title="LAN & DHCP Server" />
+          <Group>
             <GroupRow
-              label="HomeShield"
-              value={shown(snapshot.homeshield)}
+              label="LAN IP"
+              value={shown(snapshot.lan_config || snapshot.lan)}
+            />
+            <GroupRow
+              label="DHCP Pool"
+              value={shown(snapshot.dhcp_pool)}
+              divided={false}
+            />
+          </Group>
+        </Stack>
+
+        <Stack gap="1.5">
+          <SectionHeading title="VPN, Backup & QoS" />
+          <Group>
+            <GroupRow label="VPN Client" value={shown(snapshot.vpn_client)} />
+            <GroupRow
+              label="Internet Backup"
+              value={shown(snapshot.internet_backup)}
+            />
+            <GroupRow
+              label="DPI / AI-QoS"
+              value={shown(snapshot.dpi_qos)}
               divided={false}
             />
           </Group>
@@ -205,6 +236,72 @@ export function Network({ snapshot, refreshing, onRefresh }: NetworkProps) {
                             size="xs"
                           >
                             {rule.enabled ? "Enabled" : "Disabled"}
+                          </Badge>
+                        )}
+                      </Table.Cell>
+                    </Table.Row>
+                  ))}
+                </Table.Body>
+              </Table.Root>
+            </Table.ScrollArea>
+          )}
+        </Stack>
+
+        <Stack gap="1.5">
+          <SectionHeading
+            title="Static Routes"
+            count={snapshot.static_routes_reported ? snapshot.static_routes.length : undefined}
+          />
+          {!snapshot.static_routes_reported ? (
+            <Group>
+              <GroupRow label="Status" value="Not reported" divided={false} />
+            </Group>
+          ) : snapshot.static_routes.length === 0 ? (
+            <Group>
+              <GroupRow label="Status" value="No static routes" divided={false} />
+            </Group>
+          ) : (
+            <Table.ScrollArea
+              borderWidth="1px"
+              borderColor="border"
+              borderRadius="10px"
+              bg="bg.panel"
+            >
+              <Table.Root size="sm">
+                <Table.Header>
+                  <Table.Row>
+                    <Table.ColumnHeader ps="3" pe="3">Name</Table.ColumnHeader>
+                    <Table.ColumnHeader ps="3" pe="3">Network</Table.ColumnHeader>
+                    <Table.ColumnHeader ps="3" pe="3">Gateway</Table.ColumnHeader>
+                    <Table.ColumnHeader ps="3" pe="3">Interface</Table.ColumnHeader>
+                    <Table.ColumnHeader ps="3" pe="3">Status</Table.ColumnHeader>
+                  </Table.Row>
+                </Table.Header>
+                <Table.Body>
+                  {snapshot.static_routes.map((route, idx) => (
+                    <Table.Row key={`${route.network}-${route.gateway}-${idx}`}>
+                      <Table.Cell ps="3" pe="3">{route.name || "—"}</Table.Cell>
+                      <Table.Cell ps="3" pe="3" fontVariantNumeric="tabular-nums">
+                        {route.network
+                          ? route.mask
+                            ? `${route.network} / ${route.mask}`
+                            : route.network
+                          : "—"}
+                      </Table.Cell>
+                      <Table.Cell ps="3" pe="3" fontVariantNumeric="tabular-nums">
+                        {route.gateway || "—"}
+                      </Table.Cell>
+                      <Table.Cell ps="3" pe="3">{route.interface || "—"}</Table.Cell>
+                      <Table.Cell ps="3" pe="3">
+                        {route.enabled === null ? (
+                          "—"
+                        ) : (
+                          <Badge
+                            variant="subtle"
+                            colorPalette={route.enabled ? "green" : "gray"}
+                            size="xs"
+                          >
+                            {route.enabled ? "Enabled" : "Disabled"}
                           </Badge>
                         )}
                       </Table.Cell>
