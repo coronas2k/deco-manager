@@ -1262,12 +1262,7 @@ pub fn local_hour() -> f32 {
 }
 
 pub fn local_time_label() -> String {
-    let h = local_hour();
-    format!(
-        "Today {:.0}:{:02}",
-        h.floor(),
-        ((h.fract() * 60.0) as f32).floor()
-    )
+    pydeco::transport::local_time_label()
 }
 
 #[cfg(test)]

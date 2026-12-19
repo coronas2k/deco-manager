@@ -1,16 +1,23 @@
 # CLAUDE.md
 
-Project-level engineering guide for the Deco desktop monitor (`app/` + `desktop/`).
+Project-level engineering guide for the Deco desktop monitor (`crates/pydeco/` + `app/` + `desktop/`).
 
 ## Repository Layout
 
-- `app/` — Rust library crate `deco-desktop` (edition 2021) + headless CLI binary (`--deco-find`):
+- `crates/pydeco/` — Standalone Rust port of `pydeco` v0.2.0 (`github.com/mthsg/pydeco`, edition 2021, MIT) centralizing all live router interactions:
+  - `crates/pydeco/src/lib.rs` — Public module exports and top-level re-exports (`DecoClient`, `WriteGuard`, `discover_decos`, `FoundDeco`, `CallRecord`, `DecoError`, `DecoTransport`, `SSH_PORT`, `TMP_DAEMON`).
+  - `crates/pydeco/src/opcodes.rs` — Complete v0.2.0 business-v2 opcode registry (`73` `READ`, `66` `LIVE_CONFIRMED_READ`, `1` `PUSH` `client_notify` `0x4015`, `45` `WRITE` — `19` confirmed, `26` inferred), `op::*` constants, and lookup helpers.
+  - `crates/pydeco/src/transport.rs` — OpenSSH `-L` tunnel (`<host>:20001` → `127.0.0.1:20002`, single-attempt auth, RAII `AskpassGuard` `0o700` cleanup), TMP type-5 / business-v2 framing, CRC-32, keep-alive echo, fragmentation reassembly, `ALLOC` token validation, and `CallRecord` audit log.
+  - `crates/pydeco/src/client.rs` — `DecoClient` (`connect`, `get`, `get_op`, `raw`, `snapshot`, convenience shortcuts, and guarded `set` requiring `WriteGuard { confirm, allow_unconfirmed }`).
+  - `crates/pydeco/src/discover.rs` — Passive `/24` LAN port-`20001` discovery (`discover_decos`, `FoundDeco`, numeric IPv4 sort).
+  - `crates/pydeco/README.md` — Crate overview, module reference, usage snippet, and MIT attribution.
+- `app/` — Rust library crate `deco-desktop` (edition 2021, depends on `pydeco` at `../crates/pydeco`) + headless CLI binary (`--deco-find`):
   - `app/src/lib.rs` — Public module exports (`api`, `dto`, `state`, `tmp`, `worker`).
-  - `app/src/tmp.rs` — Sole live data channel: TMP-over-SSH client (`<host>:20001` → `127.0.0.1:20002`, `ALLOC` `0x0001` + 12 read opcodes).
-  - `app/src/worker.rs` — Background `mpsc` worker (`Cmd` / `Ev`) managing SSH sessions, discovery, and snapshot pulls.
+  - `app/src/tmp.rs` — Thin re-export facade over `pydeco` (`TmpClient`, `TmpErr`, `op`, `SSH_PORT`, `TMP_DAEMON`).
+  - `app/src/worker.rs` — Background `mpsc` worker (`Cmd` / `Ev`) performing strictly read-only pulls over `pydeco::DecoClient` (`DecoClient::set` is never called) plus discovery requests.
   - `app/src/state.rs` — Payload parsers, DFS mesh hierarchy ordering, and formatting rules from the Deco iOS binary.
   - `app/src/dto.rs` — Serializable `UiSnapshot` DTO for the Tauri bridge.
-  - `app/src/api.rs` — Local `/24` port-`20001` discovery (`discover_decos`) plus historical local LuCI HTTP implementation and tests kept as reference.
+  - `app/src/api.rs` — Re-exports `CallRecord`, `FoundDeco`, and `discover_decos` from `pydeco`, while retaining the historical local LuCI HTTP implementation and tests as reference.
   - `app/src/main.rs` — Headless `--deco-find` scanner entrypoint.
   - `app/API.md`, `app/MECHANICS.md` — Protocol map and reverse-engineered iOS app mechanics.
 - `desktop/` — Tauri 2 + React 19 + TypeScript + Vite 8 + Chakra UI v3 desktop app (`productName: "Deco"`, `identifier: "com.nayef.deco"`, window `960x640`, min `860x600`):
@@ -29,7 +36,8 @@ Run all verification commands from the repository root (or the indicated subdire
 
 | Purpose | Command |
 |---|---|
-| Core Rust tests (42 tests) | `cd app && cargo test --offline` |
+| `pydeco` crate tests (30 tests) | `cargo test --offline --manifest-path crates/pydeco/Cargo.toml` |
+| Core Rust tests (36 tests) | `cd app && cargo test --offline` |
 | Tauri backend tests (10 tests) | `cargo test --offline --manifest-path desktop/src-tauri/Cargo.toml` |
 | Frontend unit tests (22 tests) | `cd desktop && npm test` |
 | Frontend type-check & build | `cd desktop && npm run build` |
@@ -37,13 +45,13 @@ Run all verification commands from the repository root (or the indicated subdire
 | Build release desktop bundle | `cd desktop && npm run tauri build` |
 | Headless LAN discovery scan | `cd app && cargo run -- --deco-find` |
 
-Always run all four verification commands (`app/` tests, `desktop/src-tauri` tests, `npm test`, and `npm run build`) before declaring a change complete.
+Always run all five verification commands (`crates/pydeco` tests, `app/` tests, `desktop/src-tauri` tests, `npm test`, and `npm run build` — 98 automated tests total) before declaring a change complete.
 
 ## Non-Negotiable Project Invariants
 
-1. **Read-only TMP-over-SSH is the sole live data channel.**
-   - Every live screen reads exclusively through `app/src/tmp.rs` (port `20001` → `127.0.0.1:20002`, `ALLOC` + 12 read opcodes).
-   - Do not expose write operations, Wi-Fi edits, or unit reboots, and do not re-enable live calls to the unit's HTTP LuCI web API.
+1. **Centralize all live router interactions in `crates/pydeco`, and keep the desktop app strictly read-only.**
+   - Every live router call goes through `crates/pydeco` (`<host>:20001` → `127.0.0.1:20002`, `ALLOC` `0x0001` + TMP business v2). While `pydeco` offers guarded writes behind `WriteGuard { confirm, allow_unconfirmed }` for library callers, `app/src/worker.rs` and the desktop app must never call `DecoClient::set` and must read exclusively via the 12 read opcodes.
+   - Do not expose write operations, Wi-Fi edits, or unit reboots in the desktop app, and do not re-enable live calls to the unit's HTTP LuCI web API.
 2. **Never leak secrets into DTOs, events, logs, or error strings.**
    - Passwords must never enter `UiSnapshot`, emitted `"snapshot"` events, `CallRecord` entries, `Debug` representations (`SavedLogin::fmt` redacts `password`), or returned error messages (`credentials::keychain_message` maps `keyring::Error` to fixed strings).
    - `MeshHub::saved_login` stores only the non-secret `{ host, email }` summary (`SavedLoginView`).
@@ -53,9 +61,9 @@ Always run all four verification commands (`app/` tests, `desktop/src-tauri` tes
    - Keep the strict CSP in `desktop/src-tauri/tauri.conf.json` (`default-src 'self'`, `connect-src ipc: http://ipc.localhost`, `object-src 'none'`, `frame-ancestors 'none'`).
 4. **Never touch the live macOS Keychain in unit tests.**
    - Unit tests in `desktop/src-tauri/src/credentials.rs` and `desktop/src-tauri/src/lib.rs` must only test pure codec/mapping helpers and injected `save_fn`/`delete_fn` closures. Do not call `credentials::load`, `credentials::save`, or `credentials::delete` from tests.
-5. **Preserve `app/src/api.rs`, `app/src/tmp.rs`, and existing test suites.**
-   - `app/src/api.rs` owns active `/24` port-`20001` discovery (`discover_decos`) and retains the verified LuCI HTTP implementation and tests as reference. Do not delete or break it.
-   - Keep `NumberOfPasswordPrompts=1`, `PubkeyAuthentication=no`, and immediate deletion of the `0700` temporary SSH ask-pass helper in `app/src/tmp.rs` so failed auth never burns extra attempts against the Deco lockout counter.
+5. **Preserve `crates/pydeco`, `app/src/api.rs`, `app/src/tmp.rs`, and existing test suites.**
+   - `crates/pydeco/src/discover.rs` owns active `/24` port-`20001` discovery (`discover_decos`), re-exported via `app/src/api.rs`; `app/src/api.rs` also retains the verified LuCI HTTP implementation and tests as reference, and `app/src/tmp.rs` remains a thin facade over `pydeco`. Do not delete or break them.
+   - Keep `NumberOfPasswordPrompts=1`, `PubkeyAuthentication=no`, and RAII `AskpassGuard` cleanup of the `0o700` temporary SSH ask-pass helper in `crates/pydeco/src/transport.rs` so failed auth never burns extra attempts against the Deco lockout counter.
 6. **Keep formatting rules faithful to `app/MECHANICS.md`.**
    - Client rates use the Deco iOS app's ÷1000 cascade (`kbps` / `Mbps` / `Gbps`, adaptive 0/1/2 decimals, `-1` → `"- - "` in Rust / `"- -"` in the UI).
    - Speed-test values format as `%.2f` Mbps (`"--"` at zero) with the decompiled result bands, score out of 60, and latency bands (100/200/300 ms).
