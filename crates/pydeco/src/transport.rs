@@ -23,7 +23,7 @@
 use std::fmt;
 use std::io::{Read, Write};
 use std::net::{IpAddr, SocketAddr, TcpListener, TcpStream};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -38,11 +38,51 @@ pub const SSH_PORT: u16 = 20001;
 /// TMP daemon endpoint behind the SSH daemon, addressed from the unit itself.
 pub const TMP_DAEMON: (&str, u16) = ("127.0.0.1", 20002);
 
+/// Default timeout for SSH tunnel establishment and TMP stream I/O.
+pub const DEFAULT_TIMEOUT: Duration = Duration::from_secs(15);
+
 const CRC_PLACEHOLDER: u32 = 0x5A6B7C8D;
 const PT_PUSH: u8 = 2;
 const PT_PULL: u8 = 4;
 const PT_RESP: u8 = 5;
 const MAX_LOG_ENTRIES: usize = 80;
+
+/// Optional connection settings for [`DecoTransport::connect_with_options`] and
+/// [`crate::DecoClient::connect_with_options`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ConnectOptions {
+    /// Timeout applied to SSH connection, tunnel readiness wait, and stream
+    /// read/write operations. Defaults to [`DEFAULT_TIMEOUT`] (15 s).
+    pub timeout: Duration,
+    /// Optional SSH host key SHA-256 fingerprint pin. Accepts OpenSSH format
+    /// (`"SHA256:<base64>"` or raw `<base64>`) or 64-character hex (with
+    /// optional `:` separators). When `None`, host key checking is bypassed
+    /// because Dropbear regenerates keys across unit reboots.
+    pub host_key_sha256: Option<String>,
+}
+
+impl Default for ConnectOptions {
+    fn default() -> Self {
+        Self {
+            timeout: DEFAULT_TIMEOUT,
+            host_key_sha256: None,
+        }
+    }
+}
+
+impl ConnectOptions {
+    /// Override the connection and stream I/O timeout.
+    pub fn with_timeout(mut self, timeout: Duration) -> Self {
+        self.timeout = timeout;
+        self
+    }
+
+    /// Pin the Deco unit's SSH host key to the given SHA-256 fingerprint.
+    pub fn with_host_key_sha256(mut self, fingerprint: impl Into<String>) -> Self {
+        self.host_key_sha256 = Some(fingerprint.into());
+        self
+    }
+}
 
 /// One logged protocol call (never contains passwords or raw wire material).
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
@@ -106,8 +146,9 @@ impl fmt::Display for DecoError {
 
 impl std::error::Error for DecoError {}
 
-/// RAII guard that unconditionally removes the temporary `0o700` SSH ask-pass
-/// helper script when dropped, guaranteeing cleanup on every exit/error path.
+/// RAII guard that unconditionally removes a temporary helper file (such as
+/// the `0o700` SSH ask-pass script or `0o600` pinned `known_hosts` file) when
+/// dropped, guaranteeing cleanup on every exit/error path.
 struct AskpassGuard(PathBuf);
 
 impl Drop for AskpassGuard {
@@ -149,13 +190,33 @@ impl DecoTransport {
     /// Open the SSH tunnel with the TP-Link account and allocate the TMP
     /// session token (`ALLOC` `0x0001`). Makes exactly one SSH auth attempt.
     pub fn connect(host: &str, email: &str, password: &str) -> Result<Self, DecoError> {
+        Self::connect_with_options(host, email, password, &ConnectOptions::default())
+    }
+
+    /// Open the SSH tunnel using custom [`ConnectOptions`] (configurable
+    /// timeout and optional `host_key_sha256` pinning). Makes exactly one SSH
+    /// auth attempt.
+    pub fn connect_with_options(
+        host: &str,
+        email: &str,
+        password: &str,
+        options: &ConnectOptions,
+    ) -> Result<Self, DecoError> {
+        if options.timeout.is_zero() {
+            return Err(DecoError::Tunnel(
+                "connect timeout must be greater than zero".into(),
+            ));
+        }
+
         let user = sha1_hex(email.trim().as_bytes());
-        let host = host
-            .trim()
-            .trim_start_matches("http://")
-            .trim_start_matches("https://")
-            .trim_end_matches('/')
-            .to_string();
+        let host = normalize_host(host)?;
+
+        let expected_host_key = match options.host_key_sha256.as_deref() {
+            Some(pin) => Some(parse_host_key_sha256(pin)?),
+            None => None,
+        };
+
+        let connect_timeout_secs = options.timeout.as_secs().clamp(1, 300);
 
         // Reserve a local loopback port for the SSH -L forward.
         let port = {
@@ -164,6 +225,21 @@ impl DecoTransport {
             l.local_addr()
                 .map_err(|e| DecoError::Tunnel(format!("no local port: {e}")))?
                 .port()
+        };
+
+        // When host key pinning is enabled, fetch and verify the host key before
+        // sending any credentials, and pin it in a temporary 0o600 known_hosts file.
+        let known_hosts_guard = if let Some(expected) = expected_host_key {
+            let pinned_lines =
+                fetch_and_verify_host_key(&host, SSH_PORT, connect_timeout_secs, &expected)?;
+            let kh_path = std::env::temp_dir()
+                .join(format!("deco-known-hosts-{}-{port}", std::process::id()));
+            let guard = AskpassGuard(kh_path.clone());
+            write_private_file(&kh_path, pinned_lines.as_bytes(), 0o600)
+                .map_err(|e| DecoError::Tunnel(format!("known_hosts helper: {e}")))?;
+            Some(guard)
+        } else {
+            None
         };
 
         // The 0o700 ask-pass helper hands the password to ssh exactly once;
@@ -175,23 +251,10 @@ impl DecoTransport {
             "#!/bin/sh\nprintf '%s\\n' {}\n",
             shell_single_quote(password)
         );
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::OpenOptionsExt;
-            let mut f = std::fs::OpenOptions::new()
-                .create_new(true)
-                .write(true)
-                .mode(0o700)
-                .open(&askpass)
-                .map_err(|e| DecoError::Tunnel(format!("ask-pass helper: {e}")))?;
-            f.write_all(askpass_script.as_bytes())
-                .map_err(|e| DecoError::Tunnel(format!("ask-pass helper: {e}")))?;
-        }
-        #[cfg(not(unix))]
-        {
-            std::fs::write(&askpass, askpass_script)
-                .map_err(|e| DecoError::Tunnel(format!("ask-pass helper: {e}")))?;
-        }
+        write_private_file(&askpass, askpass_script.as_bytes(), 0o700)
+            .map_err(|e| DecoError::Tunnel(format!("ask-pass helper: {e}")))?;
+
+        let host_key_args = ssh_host_key_args(known_hosts_guard.as_ref().map(|g| g.0.as_path()));
 
         let mut child = Command::new("ssh")
             .arg("-N") // forward only, no shell
@@ -206,9 +269,9 @@ impl DecoTransport {
             .arg("PreferredAuthentications=password")
             .arg("-o")
             .arg("KbdInteractiveAuthentication=no")
-            .args(ssh_host_key_bypass())
+            .args(&host_key_args)
             .arg("-o")
-            .arg("ConnectTimeout=8")
+            .arg(format!("ConnectTimeout={connect_timeout_secs}"))
             .arg("-o")
             .arg("ExitOnForwardFailure=yes")
             .arg("-o")
@@ -229,7 +292,7 @@ impl DecoTransport {
             .map_err(|e| DecoError::Tunnel(format!("could not start ssh: {e}")))?;
 
         // Wait for the local forward to accept TCP = authentication succeeded.
-        let deadline = Instant::now() + Duration::from_secs(15);
+        let deadline = Instant::now() + options.timeout;
         let stream = loop {
             match child.try_wait() {
                 Ok(Some(status)) => {
@@ -251,28 +314,31 @@ impl DecoTransport {
                 }
             }
             let addr = SocketAddr::new(IpAddr::from([127, 0, 0, 1]), port);
-            if let Ok(s) = TcpStream::connect_timeout(&addr, Duration::from_millis(400)) {
+            let probe_timeout = Duration::from_millis(400).min(options.timeout);
+            if let Ok(s) = TcpStream::connect_timeout(&addr, probe_timeout) {
                 break s;
             }
-            if Instant::now() > deadline {
+            if Instant::now() >= deadline {
                 let _ = child.kill();
                 let _ = child.wait();
                 return Err(DecoError::Tunnel(
                     "the unit did not answer on port 20001 (is this a Deco, and is the app channel enabled?)".into(),
                 ));
             }
-            std::thread::sleep(Duration::from_millis(200));
+            std::thread::sleep(Duration::from_millis(100).min(options.timeout));
         };
-        // Delete ask-pass helper immediately now that the tunnel is established.
+        // Delete ask-pass and known_hosts helpers immediately now that the tunnel is established.
         drop(askpass_guard);
+        drop(known_hosts_guard);
 
-        Self::init_session(host, stream, Some(child))
+        Self::init_session(host, stream, Some(child), options.timeout)
     }
 
     fn init_session(
         host: String,
         stream: TcpStream,
         child: Option<Child>,
+        io_timeout: Duration,
     ) -> Result<Self, DecoError> {
         let mut transport = Self {
             host,
@@ -286,11 +352,11 @@ impl DecoTransport {
 
         transport
             .stream
-            .set_read_timeout(Some(Duration::from_secs(10)))
+            .set_read_timeout(Some(io_timeout))
             .map_err(|e| DecoError::Protocol(e.to_string()))?;
         transport
             .stream
-            .set_write_timeout(Some(Duration::from_secs(10)))
+            .set_write_timeout(Some(io_timeout))
             .map_err(|e| DecoError::Protocol(e.to_string()))?;
 
         // Opening the channel IS the connection; one ALLOC returns the 32-hex token.
@@ -312,7 +378,16 @@ impl DecoTransport {
         host: impl Into<String>,
         stream: TcpStream,
     ) -> Result<Self, DecoError> {
-        Self::init_session(host.into(), stream, None)
+        Self::init_session(host.into(), stream, None, Duration::from_secs(10))
+    }
+
+    #[cfg(test)]
+    pub(crate) fn connect_stream_with_timeout_for_test(
+        host: impl Into<String>,
+        stream: TcpStream,
+        timeout: Duration,
+    ) -> Result<Self, DecoError> {
+        Self::init_session(host.into(), stream, None, timeout)
     }
 
     pub fn host(&self) -> &str {
@@ -619,6 +694,320 @@ fn ssh_host_key_bypass() -> [&'static str; 6] {
         "-o",
         "GlobalKnownHostsFile=/dev/null",
     ]
+}
+
+fn ssh_host_key_args(known_hosts: Option<&Path>) -> Vec<String> {
+    match known_hosts {
+        None => ssh_host_key_bypass()
+            .into_iter()
+            .map(str::to_string)
+            .collect(),
+        Some(path) => vec![
+            "-o".into(),
+            "StrictHostKeyChecking=yes".into(),
+            "-o".into(),
+            format!("UserKnownHostsFile={}", path.display()),
+            "-o".into(),
+            "GlobalKnownHostsFile=/dev/null".into(),
+            "-o".into(),
+            "CheckHostIP=no".into(),
+        ],
+    }
+}
+
+fn normalize_host(raw: &str) -> Result<String, DecoError> {
+    let host = raw
+        .trim()
+        .trim_start_matches("http://")
+        .trim_start_matches("https://")
+        .trim_end_matches('/');
+    if host.is_empty()
+        || host.starts_with('-')
+        || host.chars().any(|c| c.is_whitespace() || c.is_control())
+    {
+        return Err(DecoError::Tunnel("invalid Deco host address".into()));
+    }
+    Ok(host.to_string())
+}
+
+fn write_private_file(path: &Path, bytes: &[u8], mode: u32) -> std::io::Result<()> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        let mut f = std::fs::OpenOptions::new()
+            .create_new(true)
+            .write(true)
+            .mode(mode)
+            .open(path)?;
+        f.write_all(bytes)
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = mode;
+        std::fs::write(path, bytes)
+    }
+}
+
+/// Parse an OpenSSH SHA-256 host key fingerprint (`"SHA256:<base64>"`, raw
+/// `<base64>`, or 64-character hex with optional `:` separators) into 32 bytes.
+fn parse_host_key_sha256(pin: &str) -> Result<[u8; 32], DecoError> {
+    let s = pin.trim();
+    let s = s
+        .strip_prefix("SHA256:")
+        .or_else(|| s.strip_prefix("sha256:"))
+        .unwrap_or(s)
+        .trim();
+    if s.is_empty() {
+        return Err(DecoError::Tunnel(
+            "invalid host_key_sha256 pin: empty fingerprint".into(),
+        ));
+    }
+
+    let hex_only: String = s.chars().filter(|&c| c != ':').collect();
+    if hex_only.len() == 64 && hex_only.bytes().all(|b| b.is_ascii_hexdigit()) {
+        let mut out = [0u8; 32];
+        for (i, slot) in out.iter_mut().enumerate() {
+            let byte = u8::from_str_radix(&hex_only[i * 2..i * 2 + 2], 16)
+                .map_err(|_| DecoError::Tunnel("invalid hex host_key_sha256 pin".into()))?;
+            *slot = byte;
+        }
+        return Ok(out);
+    }
+
+    let decoded = base64_decode(s).ok_or_else(|| {
+        DecoError::Tunnel(
+            "invalid host_key_sha256 pin: expected SHA256:<base64> or 64-char hex".into(),
+        )
+    })?;
+    if decoded.len() != 32 {
+        return Err(DecoError::Tunnel(format!(
+            "invalid host_key_sha256 pin: expected 32-byte digest, got {} bytes",
+            decoded.len()
+        )));
+    }
+    let mut out = [0u8; 32];
+    out.copy_from_slice(&decoded);
+    Ok(out)
+}
+
+fn format_openssh_sha256(digest: &[u8; 32]) -> String {
+    format!("SHA256:{}", base64_encode_nopad(digest))
+}
+
+fn constant_time_eq(a: &[u8; 32], b: &[u8; 32]) -> bool {
+    let mut diff = 0u8;
+    for (&x, &y) in a.iter().zip(b.iter()) {
+        diff |= x ^ y;
+    }
+    diff == 0
+}
+
+/// Match `ssh-keyscan` output lines against `expected` SHA-256 digest and
+/// return canonical `known_hosts` lines for `[host]:port`.
+fn match_pinned_host_keys(
+    host: &str,
+    port: u16,
+    keyscan_stdout: &str,
+    expected: &[u8; 32],
+) -> Result<String, DecoError> {
+    let mut matched = Vec::new();
+    let mut seen_digests = Vec::new();
+
+    for raw_line in keyscan_stdout.lines() {
+        let line = raw_line.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let mut parts = line.split_whitespace();
+        let (_host_col, Some(key_type), Some(key_b64)) = (parts.next(), parts.next(), parts.next())
+        else {
+            continue;
+        };
+        let Some(blob) = base64_decode(key_b64) else {
+            continue;
+        };
+        let digest = sha256(&blob);
+        if constant_time_eq(&digest, expected) {
+            matched.push(format!("[{host}]:{port} {key_type} {key_b64}"));
+        } else {
+            seen_digests.push(format_openssh_sha256(&digest));
+        }
+    }
+
+    if !matched.is_empty() {
+        let mut out = matched.join("\n");
+        out.push('\n');
+        return Ok(out);
+    }
+
+    if let Some(first) = seen_digests.first() {
+        Err(DecoError::Tunnel(format!(
+            "host key fingerprint mismatch (expected {}, got {first})",
+            format_openssh_sha256(expected)
+        )))
+    } else {
+        Err(DecoError::Tunnel(format!(
+            "could not fetch SSH host key from {host}:{port}"
+        )))
+    }
+}
+
+fn fetch_and_verify_host_key(
+    host: &str,
+    port: u16,
+    timeout_secs: u64,
+    expected: &[u8; 32],
+) -> Result<String, DecoError> {
+    let output = Command::new("ssh-keyscan")
+        .arg("-T")
+        .arg(timeout_secs.to_string())
+        .arg("-p")
+        .arg(port.to_string())
+        .arg("--")
+        .arg(host)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .output()
+        .map_err(|e| DecoError::Tunnel(format!("could not run ssh-keyscan: {e}")))?;
+
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    match_pinned_host_keys(host, port, &stdout, expected)
+}
+
+/// FIPS 180-4 SHA-256 (self-contained so `pydeco` keeps zero extra dependencies).
+fn sha256(data: &[u8]) -> [u8; 32] {
+    const K: [u32; 64] = [
+        0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4,
+        0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe,
+        0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f,
+        0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7,
+        0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967, 0x27b70a85, 0x2e1b2138, 0x4d2c6dfc,
+        0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b,
+        0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070, 0x19a4c116,
+        0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+        0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7,
+        0xc67178f2,
+    ];
+    let mut h: [u32; 8] = [
+        0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab,
+        0x5be0cd19,
+    ];
+
+    let bit_len = (data.len() as u64).wrapping_mul(8);
+    let mut msg = Vec::with_capacity((data.len() + 9 + 63) & !63);
+    msg.extend_from_slice(data);
+    msg.push(0x80);
+    while (msg.len() % 64) != 56 {
+        msg.push(0);
+    }
+    msg.extend_from_slice(&bit_len.to_be_bytes());
+
+    for chunk in msg.chunks_exact(64) {
+        let mut w = [0u32; 64];
+        for (i, word) in w.iter_mut().take(16).enumerate() {
+            let j = i * 4;
+            *word = u32::from_be_bytes([chunk[j], chunk[j + 1], chunk[j + 2], chunk[j + 3]]);
+        }
+        for i in 16..64 {
+            let s0 = w[i - 15].rotate_right(7) ^ w[i - 15].rotate_right(18) ^ (w[i - 15] >> 3);
+            let s1 = w[i - 2].rotate_right(17) ^ w[i - 2].rotate_right(19) ^ (w[i - 2] >> 10);
+            w[i] = w[i - 16]
+                .wrapping_add(s0)
+                .wrapping_add(w[i - 7])
+                .wrapping_add(s1);
+        }
+
+        let [mut a, mut b, mut c, mut d, mut e, mut f, mut g, mut hh] = h;
+        for i in 0..64 {
+            let s1 = e.rotate_right(6) ^ e.rotate_right(11) ^ e.rotate_right(25);
+            let ch = (e & f) ^ ((!e) & g);
+            let temp1 = hh
+                .wrapping_add(s1)
+                .wrapping_add(ch)
+                .wrapping_add(K[i])
+                .wrapping_add(w[i]);
+            let s0 = a.rotate_right(2) ^ a.rotate_right(13) ^ a.rotate_right(22);
+            let maj = (a & b) ^ (a & c) ^ (b & c);
+            let temp2 = s0.wrapping_add(maj);
+
+            hh = g;
+            g = f;
+            f = e;
+            e = d.wrapping_add(temp1);
+            d = c;
+            c = b;
+            b = a;
+            a = temp1.wrapping_add(temp2);
+        }
+
+        h[0] = h[0].wrapping_add(a);
+        h[1] = h[1].wrapping_add(b);
+        h[2] = h[2].wrapping_add(c);
+        h[3] = h[3].wrapping_add(d);
+        h[4] = h[4].wrapping_add(e);
+        h[5] = h[5].wrapping_add(f);
+        h[6] = h[6].wrapping_add(g);
+        h[7] = h[7].wrapping_add(hh);
+    }
+
+    let mut out = [0u8; 32];
+    for (i, word) in h.iter().enumerate() {
+        out[i * 4..i * 4 + 4].copy_from_slice(&word.to_be_bytes());
+    }
+    out
+}
+
+fn base64_encode_nopad(bytes: &[u8]) -> String {
+    const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity((bytes.len() * 4).div_ceil(3));
+    for chunk in bytes.chunks(3) {
+        let b0 = chunk[0] as u32;
+        let b1 = if chunk.len() > 1 { chunk[1] as u32 } else { 0 };
+        let b2 = if chunk.len() > 2 { chunk[2] as u32 } else { 0 };
+        let n = (b0 << 16) | (b1 << 8) | b2;
+        out.push(TABLE[((n >> 18) & 0x3F) as usize] as char);
+        out.push(TABLE[((n >> 12) & 0x3F) as usize] as char);
+        if chunk.len() > 1 {
+            out.push(TABLE[((n >> 6) & 0x3F) as usize] as char);
+        }
+        if chunk.len() > 2 {
+            out.push(TABLE[(n & 0x3F) as usize] as char);
+        }
+    }
+    out
+}
+
+fn base64_decode(input: &str) -> Option<Vec<u8>> {
+    let trimmed = input.trim_end_matches('=');
+    let pad_len = input.len() - trimmed.len();
+    if pad_len > 2 || trimmed.len() % 4 == 1 {
+        return None;
+    }
+    if pad_len > 0 && (input.len() & 3) != 0 {
+        return None;
+    }
+
+    let mut out = Vec::with_capacity((trimmed.len() * 3) / 4);
+    let mut buf: u32 = 0;
+    let mut bits: u32 = 0;
+    for b in trimmed.bytes() {
+        let val = match b {
+            b'A'..=b'Z' => b - b'A',
+            b'a'..=b'z' => b - b'a' + 26,
+            b'0'..=b'9' => b - b'0' + 52,
+            b'+' => 62,
+            b'/' => 63,
+            _ => return None,
+        };
+        buf = (buf << 6) | (val as u32);
+        bits += 6;
+        if bits >= 8 {
+            bits -= 8;
+            out.push(((buf >> bits) & 0xFF) as u8);
+        }
+    }
+    Some(out)
 }
 
 fn classify_exit(status: &std::process::ExitStatus, stderr: &str) -> DecoError {
@@ -971,5 +1360,161 @@ mod tests {
         assert!(!client.log()[3].ok);
 
         server.join().expect("server thread cleanly finished");
+    }
+
+    #[test]
+    fn sha256_matches_nist_vectors() {
+        let hex =
+            |bytes: [u8; 32]| -> String { bytes.iter().map(|b| format!("{b:02x}")).collect() };
+        assert_eq!(
+            hex(sha256(b"")),
+            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        );
+        assert_eq!(
+            hex(sha256(b"abc")),
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        );
+        assert_eq!(
+            hex(sha256(
+                b"abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq"
+            )),
+            "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1"
+        );
+    }
+
+    #[test]
+    fn base64_encode_and_decode_roundtrip() {
+        assert_eq!(base64_encode_nopad(b""), "");
+        assert_eq!(base64_encode_nopad(b"f"), "Zg");
+        assert_eq!(base64_encode_nopad(b"fo"), "Zm8");
+        assert_eq!(base64_encode_nopad(b"foo"), "Zm9v");
+        assert_eq!(base64_decode("Zm9v").unwrap(), b"foo");
+        assert_eq!(base64_decode("Zm8=").unwrap(), b"fo");
+        assert_eq!(base64_decode("Zg==").unwrap(), b"f");
+        assert_eq!(base64_decode("Zg").unwrap(), b"f");
+        assert!(base64_decode("bad!char").is_none());
+        assert!(base64_decode("a").is_none());
+    }
+
+    #[test]
+    fn parse_host_key_sha256_accepts_openssh_and_hex_and_rejects_invalid() {
+        let digest = sha256(b"sample-ssh-key-blob");
+        let openssh = format_openssh_sha256(&digest);
+        let raw_b64 = openssh.strip_prefix("SHA256:").unwrap();
+        let hex_plain: String = digest.iter().map(|b| format!("{b:02x}")).collect();
+        let hex_colons: String = digest
+            .iter()
+            .map(|b| format!("{b:02X}"))
+            .collect::<Vec<_>>()
+            .join(":");
+
+        assert_eq!(parse_host_key_sha256(&openssh).unwrap(), digest);
+        assert_eq!(parse_host_key_sha256(raw_b64).unwrap(), digest);
+        assert_eq!(
+            parse_host_key_sha256(&format!("{raw_b64}=")).unwrap(),
+            digest
+        );
+        assert_eq!(parse_host_key_sha256(&hex_plain).unwrap(), digest);
+        assert_eq!(parse_host_key_sha256(&hex_colons).unwrap(), digest);
+
+        assert!(parse_host_key_sha256("").is_err());
+        assert!(parse_host_key_sha256("SHA256:not-32-bytes").is_err());
+        assert!(parse_host_key_sha256("SHA256:!!!invalid!!!").is_err());
+    }
+
+    #[test]
+    fn match_pinned_host_keys_matches_exact_digest_and_rejects_mismatch() {
+        let blob_a = b"ssh-ed25519-key-blob-a";
+        let blob_b = b"ssh-rsa-key-blob-b";
+        let b64_a = base64_encode_nopad(blob_a);
+        let b64_b = base64_encode_nopad(blob_b);
+        let digest_a = sha256(blob_a);
+        let digest_wrong = sha256(b"other-key");
+
+        let scan_output = format!(
+            "# comment line\n\
+             [192.168.15.1]:20001 ssh-rsa {b64_b}\n\
+             [192.168.15.1]:20001 ssh-ed25519 {b64_a}\n"
+        );
+
+        let kh = match_pinned_host_keys("192.168.15.1", 20001, &scan_output, &digest_a).unwrap();
+        assert_eq!(kh, format!("[192.168.15.1]:20001 ssh-ed25519 {b64_a}\n"));
+
+        let err =
+            match_pinned_host_keys("192.168.15.1", 20001, &scan_output, &digest_wrong).unwrap_err();
+        assert!(matches!(err, DecoError::Tunnel(_)));
+        assert!(err.message().contains("fingerprint mismatch"));
+
+        let empty_err =
+            match_pinned_host_keys("192.168.15.1", 20001, "# no keys\n", &digest_a).unwrap_err();
+        assert!(matches!(empty_err, DecoError::Tunnel(_)));
+        assert!(empty_err.message().contains("could not fetch SSH host key"));
+    }
+
+    #[test]
+    fn ssh_host_key_args_enforces_strict_checking_when_pinned() {
+        let unpinned = ssh_host_key_args(None);
+        assert!(unpinned.iter().any(|s| s == "StrictHostKeyChecking=no"));
+        assert!(unpinned.iter().any(|s| s == "UserKnownHostsFile=/dev/null"));
+
+        let pinned = ssh_host_key_args(Some(Path::new("/tmp/deco-kh")));
+        assert!(pinned.iter().any(|s| s == "StrictHostKeyChecking=yes"));
+        assert!(pinned
+            .iter()
+            .any(|s| s == "UserKnownHostsFile=/tmp/deco-kh"));
+        assert!(pinned.iter().any(|s| s == "GlobalKnownHostsFile=/dev/null"));
+        assert!(pinned.iter().any(|s| s == "CheckHostIP=no"));
+    }
+
+    #[test]
+    fn connect_with_options_validates_timeout_host_and_pin() {
+        let zero = ConnectOptions::default().with_timeout(Duration::ZERO);
+        let err = DecoTransport::connect_with_options("127.0.0.1", "a@b.c", "pw", &zero)
+            .err()
+            .expect("zero timeout must fail");
+        assert!(matches!(err, DecoError::Tunnel(_)));
+
+        let err = DecoTransport::connect_with_options(
+            "-oProxyCommand=evil",
+            "a@b.c",
+            "pw",
+            &ConnectOptions::default(),
+        )
+        .err()
+        .expect("leading dash host must fail");
+        assert!(matches!(err, DecoError::Tunnel(_)));
+
+        let bad_pin = ConnectOptions::default().with_host_key_sha256("SHA256:short");
+        let err = DecoTransport::connect_with_options("127.0.0.1", "a@b.c", "pw", &bad_pin)
+            .err()
+            .expect("bad pin must fail");
+        assert!(matches!(err, DecoError::Tunnel(_)));
+    }
+
+    #[test]
+    fn connect_stream_respects_custom_io_timeout() {
+        let listener = TcpListener::bind("127.0.0.1:0").expect("bind loopback");
+        let addr = listener.local_addr().expect("local addr");
+        let _server = std::thread::spawn(move || {
+            let (_srv, _) = listener.accept().expect("accept");
+            // Intentionally stall without answering ALLOC so read timeout fires.
+            std::thread::sleep(Duration::from_secs(2));
+        });
+
+        let stream = TcpStream::connect(addr).expect("connect loopback");
+        let start = Instant::now();
+        let err = DecoTransport::connect_stream_with_timeout_for_test(
+            "127.0.0.1",
+            stream,
+            Duration::from_millis(150),
+        )
+        .err()
+        .expect("stalled ALLOC must time out");
+        assert!(matches!(err, DecoError::Closed(_)));
+        assert!(
+            start.elapsed() < Duration::from_secs(1),
+            "custom timeout took too long: {:?}",
+            start.elapsed()
+        );
     }
 }
