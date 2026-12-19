@@ -5,10 +5,10 @@ Project-level engineering guide for the Deco desktop monitor (`crates/pydeco/` +
 ## Repository Layout
 
 - `crates/pydeco/` — Standalone Rust port of `pydeco` v0.2.0 (`github.com/mthsg/pydeco`, edition 2021, MIT) centralizing all live router interactions:
-  - `crates/pydeco/src/lib.rs` — Public module exports and top-level re-exports (`DecoClient`, `WriteGuard`, `discover_decos`, `FoundDeco`, `CallRecord`, `DecoError`, `DecoTransport`, `SSH_PORT`, `TMP_DAEMON`).
+  - `crates/pydeco/src/lib.rs` — Public module exports and top-level re-exports (`DecoClient`, `WriteGuard`, `discover_decos`, `FoundDeco`, `CallRecord`, `ConnectOptions`, `DecoError`, `DecoTransport`, `DEFAULT_TIMEOUT`, `SSH_PORT`, `TMP_DAEMON`).
   - `crates/pydeco/src/opcodes.rs` — Complete v0.2.0 business-v2 opcode registry (`73` `READ`, `66` `LIVE_CONFIRMED_READ`, `1` `PUSH` `client_notify` `0x4015`, `45` `WRITE` — `19` confirmed, `26` inferred), `op::*` constants, and lookup helpers.
-  - `crates/pydeco/src/transport.rs` — OpenSSH `-L` tunnel (`<host>:20001` → `127.0.0.1:20002`, single-attempt auth, RAII `AskpassGuard` `0o700` cleanup), TMP type-5 / business-v2 framing, CRC-32, keep-alive echo, fragmentation reassembly, `ALLOC` token validation, and `CallRecord` audit log.
-  - `crates/pydeco/src/client.rs` — `DecoClient` (`connect`, `get`, `get_op`, `raw`, `snapshot`, convenience shortcuts, and guarded `set` requiring `WriteGuard { confirm, allow_unconfirmed }`).
+  - `crates/pydeco/src/transport.rs` — OpenSSH `-L` tunnel (`<host>:20001` → `127.0.0.1:20002`, single-attempt auth, RAII `AskpassGuard` `0o700` cleanup, configurable `ConnectOptions` `timeout` and optional `host_key_sha256` pinning via `ssh-keyscan` + `0o600` temp `known_hosts`), TMP type-5 / business-v2 framing, CRC-32, keep-alive echo, fragmentation reassembly, `ALLOC` token validation, and `CallRecord` audit log.
+  - `crates/pydeco/src/client.rs` — `DecoClient` (`connect`, `connect_with_options`, `get`, `get_op`, `raw`, `snapshot`, convenience shortcuts, and guarded `set` requiring `WriteGuard { confirm, allow_unconfirmed }`).
   - `crates/pydeco/src/discover.rs` — Passive `/24` LAN port-`20001` discovery (`discover_decos`, `FoundDeco`, numeric IPv4 sort).
   - `crates/pydeco/README.md` — Crate overview, module reference, usage snippet, and MIT attribution.
 - `app/` — Rust library crate `deco-desktop` (edition 2021, depends on `pydeco` at `../crates/pydeco`) + headless CLI binary (`--deco-find`):
@@ -36,7 +36,7 @@ Run all verification commands from the repository root (or the indicated subdire
 
 | Purpose | Command |
 |---|---|
-| `pydeco` crate tests (30 tests) | `cargo test --offline --manifest-path crates/pydeco/Cargo.toml` |
+| `pydeco` crate tests (37 tests) | `cargo test --offline --manifest-path crates/pydeco/Cargo.toml` |
 | Core Rust tests (36 tests) | `cd app && cargo test --offline` |
 | Tauri backend tests (10 tests) | `cargo test --offline --manifest-path desktop/src-tauri/Cargo.toml` |
 | Frontend unit tests (22 tests) | `cd desktop && npm test` |
@@ -45,7 +45,7 @@ Run all verification commands from the repository root (or the indicated subdire
 | Build release desktop bundle | `cd desktop && npm run tauri build` |
 | Headless LAN discovery scan | `cd app && cargo run -- --deco-find` |
 
-Always run all five verification commands (`crates/pydeco` tests, `app/` tests, `desktop/src-tauri` tests, `npm test`, and `npm run build` — 98 automated tests total) before declaring a change complete.
+Always run all five verification commands (`crates/pydeco` tests, `app/` tests, `desktop/src-tauri` tests, `npm test`, and `npm run build` — 105 automated tests total) before declaring a change complete.
 
 ## Non-Negotiable Project Invariants
 

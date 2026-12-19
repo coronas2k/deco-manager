@@ -9,4 +9,6 @@ pub mod transport;
 
 pub use client::{DecoClient, WriteGuard};
 pub use discover::{discover_decos, FoundDeco};
-pub use transport::{CallRecord, DecoError, DecoTransport, SSH_PORT, TMP_DAEMON};
+pub use transport::{
+    CallRecord, ConnectOptions, DecoError, DecoTransport, DEFAULT_TIMEOUT, SSH_PORT, TMP_DAEMON,
+};
