@@ -317,6 +317,348 @@ pub struct ParentalProfile {
     pub name: String,
 }
 
+/// One blocked client from `blocked_list` (opcode 0x4018).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct BlockedClient {
+    pub name: String,
+    pub mac: String,
+    pub kind: String,
+}
+
+/// One active DHCP lease from `dhcp_leases` (opcode 0x423D).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct DhcpLease {
+    pub name: String,
+    pub ip: String,
+    pub mac: String,
+    pub lease_time: String,
+}
+
+/// One static DHCP reservation from `reservations` (opcode 0x40C0).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct DhcpReservation {
+    pub name: String,
+    pub ip: String,
+    pub mac: String,
+}
+
+/// One port-forwarding rule from `port_forwarding` (opcode 0x40B0).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct PortForwardRule {
+    pub name: String,
+    pub protocol: String,
+    pub external_port: String,
+    pub internal_ip: String,
+    pub internal_port: String,
+    pub enabled: Option<bool>,
+}
+
+/// One firmware catalog entry from `firmware` (opcode 0x4301).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct FirmwareEntry {
+    pub model: String,
+    pub hardware_ver: String,
+    pub current_version: String,
+    pub new_version: String,
+    pub need_upgrade: bool,
+}
+
+/// Detail-tier read-only domains pulled on connect and on a slower cadence.
+/// Carried forward across intermediate live-tier ticks so the UI never flickers.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct DetailData {
+    pub blocked: Vec<BlockedClient>,
+    pub blocked_seen: bool,
+    pub dhcp_leases: Vec<DhcpLease>,
+    pub dhcp_leases_seen: bool,
+    pub reservations: Vec<DhcpReservation>,
+    pub reservations_seen: bool,
+    pub port_forwarding: Vec<PortForwardRule>,
+    pub port_forwarding_seen: bool,
+    pub ipv6: String,
+    pub ipv6_seen: bool,
+    pub doh: String,
+    pub doh_seen: bool,
+    pub upnp: Option<bool>,
+    pub homeshield: String,
+    pub homeshield_seen: bool,
+    pub led_schedule: String,
+    pub led_schedule_seen: bool,
+    pub wireless_link: String,
+    pub wireless_link_seen: bool,
+    pub firmware: Vec<FirmwareEntry>,
+    pub firmware_seen: bool,
+}
+
+impl DetailData {
+    /// 0x4018 result: `client_list` of blocked devices.
+    pub fn apply_blocked_list(&mut self, v: &Value) {
+        self.blocked_seen = true;
+        let list = v
+            .get("client_list")
+            .and_then(|a| a.as_array())
+            .cloned()
+            .unwrap_or_default();
+        self.blocked = list
+            .iter()
+            .map(|c| BlockedClient {
+                name: text_field(c, "name")
+                    .or_else(|| text_field(c, "client_name"))
+                    .unwrap_or_default(),
+                mac: str_any(c, &["mac", "client_mac"]),
+                kind: str_any(c, &["client_type", "type"]),
+            })
+            .filter(|c| !c.mac.is_empty() || !c.name.is_empty())
+            .collect();
+    }
+
+    /// 0x423D result: `client_lease` (or `lease_list`) active DHCP leases.
+    pub fn apply_dhcp_leases(&mut self, v: &Value) {
+        self.dhcp_leases_seen = true;
+        let list = v
+            .get("client_lease")
+            .or_else(|| v.get("lease_list"))
+            .and_then(|a| a.as_array())
+            .cloned()
+            .unwrap_or_default();
+        self.dhcp_leases = list
+            .iter()
+            .map(|item| DhcpLease {
+                name: text_field(item, "name")
+                    .or_else(|| text_field(item, "hostname"))
+                    .or_else(|| text_field(item, "client_name"))
+                    .unwrap_or_default(),
+                ip: str_any(item, &["ip", "ip_addr", "ipaddr"]),
+                mac: str_any(item, &["mac", "mac_addr", "macaddr"]),
+                lease_time: lease_time_label(item),
+            })
+            .filter(|l| !l.ip.is_empty() || !l.mac.is_empty())
+            .collect();
+    }
+
+    /// 0x40C0 result: `reservation_list` static DHCP reservations.
+    pub fn apply_reservations(&mut self, v: &Value) {
+        self.reservations_seen = true;
+        let list = v
+            .get("reservation_list")
+            .and_then(|a| a.as_array())
+            .cloned()
+            .unwrap_or_default();
+        self.reservations = list
+            .iter()
+            .map(|item| DhcpReservation {
+                name: text_field(item, "name")
+                    .or_else(|| text_field(item, "note"))
+                    .or_else(|| text_field(item, "client_name"))
+                    .unwrap_or_default(),
+                ip: str_any(item, &["ip", "ip_addr"]),
+                mac: str_any(item, &["mac", "mac_addr"]),
+            })
+            .filter(|r| !r.ip.is_empty() || !r.mac.is_empty())
+            .collect();
+    }
+
+    /// 0x40B0 result: `port_forwarding_list`.
+    pub fn apply_port_forwarding(&mut self, v: &Value) {
+        self.port_forwarding_seen = true;
+        let list = v
+            .get("port_forwarding_list")
+            .and_then(|a| a.as_array())
+            .cloned()
+            .unwrap_or_default();
+        self.port_forwarding = list
+            .iter()
+            .map(|item| PortForwardRule {
+                name: text_field(item, "name")
+                    .or_else(|| text_field(item, "service_name"))
+                    .unwrap_or_default(),
+                protocol: str_any(item, &["protocol", "proto"]).to_ascii_uppercase(),
+                external_port: port_field(item, &["external_port", "ext_port"]),
+                internal_ip: str_any(item, &["internal_ip", "ip"]),
+                internal_port: port_field(item, &["internal_port", "int_port"]),
+                enabled: bool_any(item, &["enable", "enabled"]),
+            })
+            .filter(|r| !r.external_port.is_empty() || !r.internal_ip.is_empty())
+            .collect();
+    }
+
+    /// 0x4006 result: `enable_ipv6` (+ optional `wan` address/mode).
+    pub fn apply_ipv6(&mut self, v: &Value) {
+        let Some(enabled) = bool_any(v, &["enable_ipv6", "enable"]) else {
+            return;
+        };
+        self.ipv6_seen = true;
+        if !enabled {
+            self.ipv6 = "Off".into();
+            return;
+        }
+        let mut parts = vec!["On".to_string()];
+        if let Some(wan) = v.get("wan") {
+            let dial = str_any(wan, &["dial_type", "connection_type", "type"]);
+            if !dial.is_empty() {
+                parts.push(dial);
+            }
+            let addr = str_any(wan, &["ip", "ip6_addr", "ipv6_addr"]);
+            if !addr.is_empty() {
+                parts.push(addr);
+            }
+        }
+        self.ipv6 = parts.join(" · ");
+    }
+
+    /// 0x43D0 result: `enable` + optional `config` (server/provider name; never secrets).
+    pub fn apply_doh(&mut self, v: &Value) {
+        let Some(enabled) = bool_any(v, &["enable", "enabled"]) else {
+            return;
+        };
+        self.doh_seen = true;
+        if !enabled {
+            self.doh = "Off".into();
+            return;
+        }
+        let mut parts = vec!["On".to_string()];
+        if let Some(cfg) = v.get("config") {
+            let provider = str_any(cfg, &["provider", "name", "server", "mode"]);
+            if !provider.is_empty() {
+                parts.push(provider);
+            }
+        }
+        self.doh = parts.join(" · ");
+    }
+
+    /// 0x424A result: `enable`.
+    pub fn apply_upnp(&mut self, v: &Value) {
+        if let Some(enabled) = bool_any(v, &["enable", "enabled"]) {
+            self.upnp = Some(enabled);
+        }
+    }
+
+    /// 0x4267 result: `iot_protection`, `intrusion_prevention`, `web_protection`.
+    pub fn apply_homeshield(&mut self, v: &Value) {
+        let items = [
+            ("Web", flag_or_nested_enable(v, "web_protection")),
+            (
+                "Intrusion",
+                flag_or_nested_enable(v, "intrusion_prevention"),
+            ),
+            ("IoT", flag_or_nested_enable(v, "iot_protection")),
+        ];
+        if items.iter().all(|(_, state)| state.is_none()) {
+            return;
+        }
+        self.homeshield_seen = true;
+        let active: Vec<&str> = items
+            .iter()
+            .filter_map(|(label, state)| (*state == Some(true)).then_some(*label))
+            .collect();
+        self.homeshield = if active.is_empty() {
+            "All off".into()
+        } else {
+            active.join(" · ")
+        };
+    }
+
+    /// 0x401A result: `enable`, `enable_night_mode`, `schedule` (`time_begin`/`time_end`).
+    pub fn apply_led_schedule(&mut self, v: &Value) {
+        let enabled = bool_any(v, &["enable"]);
+        let night = bool_any(v, &["enable_night_mode"]);
+        if enabled.is_none() && night.is_none() {
+            return;
+        }
+        self.led_schedule_seen = true;
+        let mut parts = Vec::new();
+        if let Some(on) = enabled {
+            parts.push(if on {
+                "On".to_string()
+            } else {
+                "Off".to_string()
+            });
+        }
+        if night == Some(true) {
+            let range = v.get("schedule").or(Some(v)).and_then(format_minute_range);
+            if let Some(r) = range {
+                parts.push(format!("Night mode {r}"));
+            } else {
+                parts.push("Night mode on".into());
+            }
+        }
+        self.led_schedule = parts.join(" · ");
+    }
+
+    /// 0x4318 result: wireless backhaul bands (`band2_4`, `band5`, `band5_1`, `band5_2`, `band6`, `mlo`).
+    pub fn apply_wireless_link(&mut self, v: &Value) {
+        let bands = [
+            ("band2_4", "2.4 GHz"),
+            ("band5", "5 GHz"),
+            ("band5_1", "5 GHz"),
+            ("band5_2", "5 GHz-2"),
+            ("band6", "6 GHz"),
+            ("band6_2", "6 GHz-2"),
+            ("mlo", "MLO"),
+        ];
+        let mut seen_any = false;
+        let mut active: Vec<String> = Vec::new();
+        for (key, label) in bands {
+            let Some(obj) = v.get(key) else {
+                continue;
+            };
+            seen_any = true;
+            let on = obj
+                .as_bool()
+                .or_else(|| bool_any(obj, &["enable", "enabled", "backhaul_enable"]))
+                .unwrap_or(true);
+            if on {
+                let channel = int_or_str(obj, "channel");
+                let text = if channel.is_empty() {
+                    label.to_string()
+                } else {
+                    format!("{label} ch {channel}")
+                };
+                if !active.contains(&text) {
+                    active.push(text);
+                }
+            }
+        }
+        if !seen_any {
+            return;
+        }
+        self.wireless_link_seen = true;
+        self.wireless_link = if active.is_empty() {
+            "Off".into()
+        } else {
+            active.join(" · ")
+        };
+    }
+
+    /// 0x4301 result: `fw_list`.
+    pub fn apply_firmware(&mut self, v: &Value) {
+        self.firmware_seen = true;
+        let list = v
+            .get("fw_list")
+            .and_then(|a| a.as_array())
+            .cloned()
+            .unwrap_or_default();
+        self.firmware = list
+            .iter()
+            .map(|item| {
+                let new_version = str_any(item, &["new_version", "new_ver", "version"]);
+                let need_upgrade = bool_any(item, &["need_to_upgrade", "need_upgrade"])
+                    .unwrap_or(!new_version.is_empty());
+                FirmwareEntry {
+                    model: str_any(item, &["device_model", "model"]),
+                    hardware_ver: str_any(item, &["hardware_ver", "hw_ver"]),
+                    current_version: str_any(item, &["software_ver", "cur_ver", "current_version"]),
+                    new_version,
+                    need_upgrade,
+                }
+            })
+            .filter(|f| {
+                !f.model.is_empty() || !f.current_version.is_empty() || !f.new_version.is_empty()
+            })
+            .collect();
+    }
+}
+
 /// Everything served only through the Deco app's own TMP channel.
 #[derive(Clone, Debug, Default)]
 pub struct TmpData {
@@ -330,6 +672,8 @@ pub struct TmpData {
     pub parental: Vec<ParentalProfile>,
     /// True after a parental-control read is applied, even when the list is empty.
     pub parental_seen: bool,
+    /// Detail-tier domains (`dhcp_leases`, `reservations`, `blocked_list`, etc.).
+    pub detail: DetailData,
 }
 
 impl TmpData {
@@ -445,6 +789,85 @@ fn bool_any(v: &Value, keys: &[&str]) -> Option<bool> {
         }
     }
     None
+}
+
+fn flag_or_nested_enable(v: &Value, key: &str) -> Option<bool> {
+    let field = v.get(key)?;
+    if let Some(b) = field.as_bool() {
+        return Some(b);
+    }
+    if let Some(n) = field.as_i64() {
+        return Some(n != 0);
+    }
+    bool_any(field, &["enable", "enabled", "state"])
+}
+
+fn int_or_str(v: &Value, key: &str) -> String {
+    match v.get(key) {
+        Some(Value::String(s)) => s.trim().to_string(),
+        Some(Value::Number(n)) => n.to_string(),
+        _ => String::new(),
+    }
+}
+
+fn port_field(v: &Value, keys: &[&str]) -> String {
+    for k in keys {
+        let s = int_or_str(v, k);
+        if !s.is_empty() {
+            return s;
+        }
+    }
+    String::new()
+}
+
+fn lease_time_label(v: &Value) -> String {
+    for k in ["lease_time", "remain_time", "time"] {
+        match v.get(k) {
+            Some(Value::String(s)) if !s.trim().is_empty() => return s.trim().to_string(),
+            Some(Value::Number(n)) => {
+                if let Some(secs) = n.as_i64() {
+                    if secs <= 0 {
+                        continue;
+                    }
+                    let h = secs / 3600;
+                    let m = (secs % 3600) / 60;
+                    return if h > 0 && m > 0 {
+                        format!("{h}h {m}m")
+                    } else if h > 0 {
+                        format!("{h}h")
+                    } else if m > 0 {
+                        format!("{m}m")
+                    } else {
+                        format!("{secs}s")
+                    };
+                }
+            }
+            _ => {}
+        }
+    }
+    String::new()
+}
+
+fn format_minute_range(v: &Value) -> Option<String> {
+    let start = v.get("time_begin").and_then(Value::as_i64)?;
+    let end = v.get("time_end").and_then(Value::as_i64)?;
+    if !(0..=1440).contains(&start) || !(0..=1440).contains(&end) {
+        return None;
+    }
+    Some(format!(
+        "{:02}:{:02}–{:02}:{:02}",
+        start / 60,
+        start % 60,
+        end / 60,
+        end % 60
+    ))
+}
+
+fn normalize_mac(mac: &str) -> String {
+    mac.chars()
+        .filter(|c| c.is_ascii_hexdigit())
+        .map(|c| c.to_ascii_lowercase())
+        .collect()
 }
 
 /// Everything a full pull fills, straight from the unit.
@@ -615,6 +1038,45 @@ impl NetData {
                     .unwrap_or_default(),
             })
             .collect();
+    }
+
+    /// 0x4014 result: `client_list_speed` live per-client throughput.
+    /// Merges fresher down/up rates onto matching entries in `self.clients` by MAC.
+    pub fn apply_client_list_speed(&mut self, v: &Value) {
+        let Some(list) = v.get("client_list_speed").and_then(|a| a.as_array()) else {
+            return;
+        };
+        for entry in list {
+            let raw_mac = str_any(entry, &["mac", "client_mac"]);
+            let key = normalize_mac(&raw_mac);
+            if key.is_empty() {
+                continue;
+            }
+            let down = entry
+                .get("down_speed")
+                .or_else(|| entry.get("download_speed"))
+                .and_then(Value::as_f64);
+            let up = entry
+                .get("up_speed")
+                .or_else(|| entry.get("upload_speed"))
+                .and_then(Value::as_f64);
+            if let Some(client) = self
+                .clients
+                .iter_mut()
+                .find(|c| normalize_mac(&c.mac) == key)
+            {
+                if let Some(d) = down {
+                    if d >= 0.0 {
+                        client.down_kbps = d;
+                    }
+                }
+                if let Some(u) = up {
+                    if u >= 0.0 {
+                        client.up_kbps = u;
+                    }
+                }
+            }
+        }
     }
 
     pub fn apply_internet(&mut self, v: &Value) {
@@ -1268,6 +1730,7 @@ pub fn local_time_label() -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
 
     #[test]
     fn rate_label_follows_the_decompiled_cascade() {
@@ -1670,5 +2133,134 @@ mod tests {
         let ordered_self = order_units_tree(vec![self_parent]);
         assert_eq!(ordered_self.len(), 1);
         assert_eq!(ordered_self[0].depth(&ordered_self), 0);
+    }
+
+    #[test]
+    fn apply_client_list_speed_merges_by_normalized_mac() {
+        let mut net = NetData::default();
+        net.apply_client_list(&json!({
+            "client_list": [
+                {
+                    "name": "Laptop",
+                    "mac": "AA-BB-CC-DD-EE-01",
+                    "ip": "192.168.15.20",
+                    "down_speed": 0,
+                    "up_speed": 0
+                }
+            ]
+        }));
+        net.apply_client_list_speed(&json!({
+            "client_list_speed": [
+                {
+                    "mac": "aa:bb:cc:dd:ee:01",
+                    "down_speed": 42_500,
+                    "up_speed": 8_100
+                },
+                {
+                    "mac": "11:22:33:44:55:66",
+                    "down_speed": 999
+                }
+            ]
+        }));
+        assert_eq!(net.clients[0].down_kbps, 42_500.0);
+        assert_eq!(net.clients[0].up_kbps, 8_100.0);
+    }
+
+    #[test]
+    fn detail_parsers_map_all_read_domains_defensively() {
+        let mut d = DetailData::default();
+
+        d.apply_blocked_list(&json!({
+            "client_list": [
+                { "name": "Rogue", "mac": "AA:BB:CC:00:00:01", "client_type": "phone" }
+            ]
+        }));
+        assert!(d.blocked_seen);
+        assert_eq!(d.blocked.len(), 1);
+        assert_eq!(d.blocked[0].name, "Rogue");
+
+        d.apply_dhcp_leases(&json!({
+            "client_lease": [
+                { "hostname": "nas", "ip": "192.168.15.10", "mac": "AA:BB:CC:00:00:02", "lease_time": 7260 }
+            ]
+        }));
+        assert!(d.dhcp_leases_seen);
+        assert_eq!(d.dhcp_leases[0].lease_time, "2h 1m");
+
+        d.apply_reservations(&json!({
+            "reservation_list": [
+                { "name": "Server", "ip": "192.168.15.10", "mac": "AA:BB:CC:00:00:02" }
+            ]
+        }));
+        assert!(d.reservations_seen);
+        assert_eq!(d.reservations[0].ip, "192.168.15.10");
+
+        d.apply_port_forwarding(&json!({
+            "port_forwarding_list": [
+                {
+                    "name": "HTTPS",
+                    "protocol": "tcp",
+                    "external_port": 443,
+                    "internal_ip": "192.168.15.10",
+                    "internal_port": 8443,
+                    "enable": true
+                }
+            ]
+        }));
+        assert!(d.port_forwarding_seen);
+        assert_eq!(d.port_forwarding[0].protocol, "TCP");
+        assert_eq!(d.port_forwarding[0].external_port, "443");
+        assert_eq!(d.port_forwarding[0].enabled, Some(true));
+
+        d.apply_ipv6(&json!({
+            "enable_ipv6": true,
+            "wan": { "dial_type": "dynamic", "ip": "2001:db8::1" }
+        }));
+        assert_eq!(d.ipv6, "On · dynamic · 2001:db8::1");
+
+        d.apply_doh(&json!({
+            "enable": true,
+            "config": { "provider": "Cloudflare" }
+        }));
+        assert_eq!(d.doh, "On · Cloudflare");
+
+        d.apply_upnp(&json!({ "enable": false }));
+        assert_eq!(d.upnp, Some(false));
+
+        d.apply_homeshield(&json!({
+            "web_protection": { "enable": true },
+            "intrusion_prevention": true,
+            "iot_protection": false
+        }));
+        assert_eq!(d.homeshield, "Web · Intrusion");
+
+        d.apply_led_schedule(&json!({
+            "enable": true,
+            "enable_night_mode": true,
+            "schedule": { "time_begin": 1320, "time_end": 420 }
+        }));
+        assert_eq!(d.led_schedule, "On · Night mode 22:00–07:00");
+
+        d.apply_wireless_link(&json!({
+            "band2_4": { "enable": true, "channel": 6 },
+            "band5_1": { "enable": true, "channel": 36 },
+            "band6": { "enable": false }
+        }));
+        assert_eq!(d.wireless_link, "2.4 GHz ch 6 · 5 GHz ch 36");
+
+        d.apply_firmware(&json!({
+            "fw_list": [
+                {
+                    "model": "BE85",
+                    "hardware_ver": "1.0",
+                    "cur_ver": "1.0.5",
+                    "new_ver": "1.1.0",
+                    "need_to_upgrade": true
+                }
+            ]
+        }));
+        assert!(d.firmware_seen);
+        assert_eq!(d.firmware[0].model, "BE85");
+        assert!(d.firmware[0].need_upgrade);
     }
 }

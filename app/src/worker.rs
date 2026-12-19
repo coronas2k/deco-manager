@@ -10,8 +10,38 @@ use serde_json::Value;
 use pydeco::opcodes::op;
 use pydeco::{discover_decos, CallRecord, FoundDeco};
 
-use crate::state::{ConnState, NetData, TmpState};
+use crate::state::{ConnState, DetailData, NetData, TmpState};
 use crate::tmp::{TmpClient, TmpErr};
+
+/// Pull cadence for the slower detail/config tier (on connect, and every Nth pull thereafter).
+pub const DETAIL_TIER_CADENCE: u64 = 4;
+
+/// Which read tiers to execute on a pull cycle.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PullTier {
+    /// Fast live-only tier (15 s auto-refresh); carries forward cached detail-tier data.
+    LiveOnly,
+    /// Full live + detail/config tier (connect and periodic detail refresh).
+    LiveAndDetail,
+}
+
+/// Returns true when the detail/config tier should be pulled for this cycle.
+pub fn should_pull_detail(pull_count: u64, detail_loaded: bool) -> bool {
+    !detail_loaded || pull_count % DETAIL_TIER_CADENCE == 0
+}
+
+/// Process an optional-opcode result without counting model-unsupported `App`
+/// errors as sync failures; dead transport errors still abort the session.
+fn accept_optional_read(res: Result<Value, TmpErr>, dead: &std::cell::Cell<bool>) -> Option<Value> {
+    match res {
+        Ok(v) => Some(v),
+        Err(e) if e.is_dead() => {
+            dead.set(true);
+            None
+        }
+        Err(_) => None,
+    }
+}
 
 /// Commands the UI or Tauri shell sends to the worker thread.
 pub enum Cmd {
@@ -74,6 +104,9 @@ fn handle_discover(id: u64, tx: &Sender<Ev>, scan: impl FnOnce() -> Vec<FoundDec
 pub fn worker(rx: Receiver<Cmd>, tx: Sender<Ev>) {
     let mut client_filter = String::from("default");
     let mut tmp: Option<TmpClient> = None;
+    let mut cached_detail = DetailData::default();
+    let mut detail_loaded = false;
+    let mut pull_count: u64 = 0;
 
     while let Ok(cmd) = rx.recv() {
         match cmd {
@@ -83,6 +116,9 @@ pub fn worker(rx: Receiver<Cmd>, tx: Sender<Ev>) {
                 account_password,
             } => {
                 client_filter = String::from("default");
+                cached_detail = DetailData::default();
+                detail_loaded = false;
+                pull_count = 0;
                 if let Some(mut t) = tmp.take() {
                     t.close();
                 }
@@ -98,7 +134,13 @@ pub fn worker(rx: Receiver<Cmd>, tx: Sender<Ev>) {
                         .ok();
                         tx.send(Ev::TmpStatus(TmpState::Connected)).ok();
                         if let Some(session) = tmp.as_mut() {
-                            let (data, log, dead) = full_pull(session, "default");
+                            let (data, log, dead) =
+                                tiered_pull(session, "default", PullTier::LiveAndDetail, None);
+                            if !dead {
+                                cached_detail = data.tmp.detail.clone();
+                                detail_loaded = true;
+                                pull_count = 1;
+                            }
                             emit_pull_result(
                                 &mut tmp,
                                 &tx,
@@ -118,6 +160,9 @@ pub fn worker(rx: Receiver<Cmd>, tx: Sender<Ev>) {
             }
             Cmd::Disconnect => {
                 client_filter = String::from("default");
+                cached_detail = DetailData::default();
+                detail_loaded = false;
+                pull_count = 0;
                 if let Some(mut t) = tmp.take() {
                     t.close();
                 }
@@ -132,7 +177,20 @@ pub fn worker(rx: Receiver<Cmd>, tx: Sender<Ev>) {
                     .ok();
                     continue;
                 };
-                let (data, log, dead) = full_pull(session, &client_filter);
+                let tier = if should_pull_detail(pull_count, detail_loaded) {
+                    PullTier::LiveAndDetail
+                } else {
+                    PullTier::LiveOnly
+                };
+                let (data, log, dead) =
+                    tiered_pull(session, &client_filter, tier, Some(&cached_detail));
+                if !dead {
+                    if tier == PullTier::LiveAndDetail {
+                        cached_detail = data.tmp.detail.clone();
+                        detail_loaded = true;
+                    }
+                    pull_count = pull_count.wrapping_add(1);
+                }
                 emit_pull_result(&mut tmp, &tx, data, log, dead, SESSION_CLOSED_MSG);
             }
             Cmd::Discover { id } => {
@@ -141,7 +199,12 @@ pub fn worker(rx: Receiver<Cmd>, tx: Sender<Ev>) {
             Cmd::SetClientFilter { mac } => {
                 client_filter = mac;
                 if let Some(session) = tmp.as_mut() {
-                    let (data, log, dead) = full_pull(session, &client_filter);
+                    let (data, log, dead) = tiered_pull(
+                        session,
+                        &client_filter,
+                        PullTier::LiveOnly,
+                        Some(&cached_detail),
+                    );
                     emit_pull_result(&mut tmp, &tx, data, log, dead, SESSION_CLOSED_MSG);
                 }
             }
@@ -149,11 +212,26 @@ pub fn worker(rx: Receiver<Cmd>, tx: Sender<Ev>) {
     }
 }
 
-/// Read the mesh, clients, WAN, Wi-Fi and the extra app-channel records.
+/// Read both live and detail/config tiers from the unit.
 /// The bool is true when the TMP session itself died.
 pub fn full_pull(tmp: &mut TmpClient, client_filter: &str) -> (NetData, Vec<CallRecord>, bool) {
+    tiered_pull(tmp, client_filter, PullTier::LiveAndDetail, None)
+}
+
+/// Read the live tier (and optionally the detail/config tier) from the unit.
+/// Optional opcodes degrade silently on model-unsupported `App` errors while
+/// still propagating dead-session transport failures.
+pub fn tiered_pull(
+    tmp: &mut TmpClient,
+    client_filter: &str,
+    tier: PullTier,
+    cached_detail: Option<&DetailData>,
+) -> (NetData, Vec<CallRecord>, bool) {
     let mut data = NetData::default();
     data.client_filter = client_filter.to_string();
+    if let Some(prev) = cached_detail {
+        data.tmp.detail = prev.clone();
+    }
     let mut fail = 0u8;
     let mut tried = 0u8;
     let mut first_fail: Option<String> = None;
@@ -208,73 +286,147 @@ pub fn full_pull(tmp: &mut TmpClient, client_filter: &str) -> (NetData, Vec<Call
                 }
             }
         }
-        if let Some(v) = step(
-            "wan_lan_status 0x4004",
-            tmp.get_op(op::WAN_LAN, "wan_lan_status 0x4004", None),
-        ) {
-            data.apply_tmp_wan_lan(&v);
-        }
-        if let Some(v) = step(
-            "operation_mode 0x40A0",
-            tmp.get_op(op::OPERATION_MODE, "operation_mode 0x40A0", None),
-        ) {
-            data.apply_tmp_mode(&v);
-        }
-        if let Some(v) = step(
-            "wifi_bands_info 0x4009",
-            tmp.get_op(op::WIFI_BANDS_INFO, "wifi_bands_info 0x4009", None),
-        ) {
-            data.apply_tmp_wifi(&v);
-        }
-        if let Some(v) = step(
-            "wifi_bands 0x42F0",
-            tmp.get_op(op::WIFI_BANDS, "wifi_bands 0x42F0", None),
-        ) {
-            data.apply_tmp_wifi(&v);
-        }
-        if let Some(id) = data
-            .units
-            .iter()
-            .find(|u| u.is_main())
-            .or_else(|| data.units.first())
-            .map(|u| u.device_id.clone())
-            .filter(|id| !id.is_empty())
-        {
-            let params = serde_json::json!({ "device_list": [{ "device_id": id }] });
-            if let Some(v) = step(
-                "device_resource_info 0x4317",
-                tmp.get_op(
-                    op::DEVICE_RESOURCE,
-                    "device_resource_info 0x4317",
-                    Some(params),
-                ),
-            ) {
-                data.apply_tmp_resource(&v);
+        if !dead.get() && !data.clients.is_empty() {
+            if let Some(v) =
+                accept_optional_read(tmp.get_op(0x4014, "client_list_speed 0x4014", None), &dead)
+            {
+                data.apply_client_list_speed(&v);
             }
         }
-        if let Some(v) = step(
-            "speedtest 0x4010",
-            tmp.get_op(op::SPEEDTEST, "speedtest 0x4010", None),
-        ) {
-            data.tmp.apply_speedtest(&v);
+        if !dead.get() {
+            if let Some(v) = step(
+                "wan_lan_status 0x4004",
+                tmp.get_op(op::WAN_LAN, "wan_lan_status 0x4004", None),
+            ) {
+                data.apply_tmp_wan_lan(&v);
+            }
         }
-        if let Some(v) = step(
-            "messages 0x4028",
-            tmp.get_op(op::MESSAGES, "messages 0x4028", None),
-        ) {
-            data.tmp.apply_messages(&v);
+        if !dead.get() {
+            if let Some(v) = step(
+                "operation_mode 0x40A0",
+                tmp.get_op(op::OPERATION_MODE, "operation_mode 0x40A0", None),
+            ) {
+                data.apply_tmp_mode(&v);
+            }
         }
-        if let Some(v) = step(
-            "qos_bandwidth 0x4219",
-            tmp.get_op(op::QOS_BANDWIDTH, "qos_bandwidth 0x4219", None),
-        ) {
-            data.tmp.apply_qos(&v);
+        if !dead.get() {
+            if let Some(v) = step(
+                "wifi_bands_info 0x4009",
+                tmp.get_op(op::WIFI_BANDS_INFO, "wifi_bands_info 0x4009", None),
+            ) {
+                data.apply_tmp_wifi(&v);
+            }
         }
-        if let Some(v) = step(
-            "parental_controls 0x4270",
-            tmp.get_op(op::PARENTAL, "parental_controls 0x4270", None),
-        ) {
-            data.tmp.apply_parental(&v);
+        if !dead.get() {
+            if let Some(v) = step(
+                "wifi_bands 0x42F0",
+                tmp.get_op(op::WIFI_BANDS, "wifi_bands 0x42F0", None),
+            ) {
+                data.apply_tmp_wifi(&v);
+            }
+        }
+        if !dead.get() {
+            if let Some(id) = data
+                .units
+                .iter()
+                .find(|u| u.is_main())
+                .or_else(|| data.units.first())
+                .map(|u| u.device_id.clone())
+                .filter(|id| !id.is_empty())
+            {
+                let params = serde_json::json!({ "device_list": [{ "device_id": id }] });
+                if let Some(v) = step(
+                    "device_resource_info 0x4317",
+                    tmp.get_op(
+                        op::DEVICE_RESOURCE,
+                        "device_resource_info 0x4317",
+                        Some(params),
+                    ),
+                ) {
+                    data.apply_tmp_resource(&v);
+                }
+            }
+        }
+        if !dead.get() {
+            if let Some(v) = step(
+                "speedtest 0x4010",
+                tmp.get_op(op::SPEEDTEST, "speedtest 0x4010", None),
+            ) {
+                data.tmp.apply_speedtest(&v);
+            }
+        }
+        if !dead.get() {
+            if let Some(v) = step(
+                "messages 0x4028",
+                tmp.get_op(op::MESSAGES, "messages 0x4028", None),
+            ) {
+                data.tmp.apply_messages(&v);
+            }
+        }
+        if !dead.get() {
+            if let Some(v) = step(
+                "qos_bandwidth 0x4219",
+                tmp.get_op(op::QOS_BANDWIDTH, "qos_bandwidth 0x4219", None),
+            ) {
+                data.tmp.apply_qos(&v);
+            }
+        }
+        if !dead.get() {
+            if let Some(v) = step(
+                "parental_controls 0x4270",
+                tmp.get_op(op::PARENTAL, "parental_controls 0x4270", None),
+            ) {
+                data.tmp.apply_parental(&v);
+            }
+        }
+
+        if tier == PullTier::LiveAndDetail && !dead.get() {
+            type DetailParser = fn(&mut DetailData, &Value);
+            let mut detail = DetailData::default();
+            let detail_reads: &[(u16, &'static str, DetailParser)] = &[
+                (
+                    0x4018,
+                    "blocked_list 0x4018",
+                    DetailData::apply_blocked_list,
+                ),
+                (0x423D, "dhcp_leases 0x423D", DetailData::apply_dhcp_leases),
+                (
+                    0x40C0,
+                    "reservations 0x40C0",
+                    DetailData::apply_reservations,
+                ),
+                (
+                    0x40B0,
+                    "port_forwarding 0x40B0",
+                    DetailData::apply_port_forwarding,
+                ),
+                (0x4006, "ipv6 0x4006", DetailData::apply_ipv6),
+                (0x43D0, "doh 0x43D0", DetailData::apply_doh),
+                (0x424A, "upnp 0x424A", DetailData::apply_upnp),
+                (0x4267, "homeshield 0x4267", DetailData::apply_homeshield),
+                (
+                    0x401A,
+                    "led_schedule 0x401A",
+                    DetailData::apply_led_schedule,
+                ),
+                (
+                    0x4318,
+                    "wireless_link 0x4318",
+                    DetailData::apply_wireless_link,
+                ),
+                (0x4301, "firmware 0x4301", DetailData::apply_firmware),
+            ];
+            for &(code, label, apply) in detail_reads {
+                if dead.get() {
+                    break;
+                }
+                if let Some(v) = accept_optional_read(tmp.get_op(code, label, None), &dead) {
+                    apply(&mut detail, &v);
+                }
+            }
+            if !dead.get() {
+                data.tmp.detail = detail;
+            }
         }
     }
 
@@ -471,5 +623,39 @@ mod tests {
                 Some("session dropped".into())
             )
         );
+    }
+
+    #[test]
+    fn should_pull_detail_runs_on_first_load_and_every_cadence_tick() {
+        assert!(should_pull_detail(1, false));
+        assert!(should_pull_detail(0, true));
+        assert!(!should_pull_detail(1, true));
+        assert!(!should_pull_detail(2, true));
+        assert!(!should_pull_detail(3, true));
+        assert!(should_pull_detail(4, true));
+        assert!(!should_pull_detail(5, true));
+        assert!(should_pull_detail(8, true));
+    }
+
+    #[test]
+    fn optional_read_ignores_app_error_but_marks_dead_transport() {
+        let dead = std::cell::Cell::new(false);
+        let app_err = accept_optional_read(
+            Err(TmpErr::App {
+                code: -1,
+                message: "unsupported".into(),
+            }),
+            &dead,
+        );
+        assert!(app_err.is_none());
+        assert!(!dead.get());
+
+        let ok = accept_optional_read(Ok(serde_json::json!({"enable": true})), &dead);
+        assert!(ok.is_some());
+        assert!(!dead.get());
+
+        let closed = accept_optional_read(Err(TmpErr::Closed("eof".into())), &dead);
+        assert!(closed.is_none());
+        assert!(dead.get());
     }
 }

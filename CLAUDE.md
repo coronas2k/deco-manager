@@ -25,10 +25,10 @@ Project-level engineering guide for the Deco desktop monitor (`crates/pydeco/` +
   - `desktop/src-tauri/src/credentials.rs` — macOS Keychain storage (`keyring` with `apple-native-keyring-store`, service `"Deco"`, account `"login"`).
   - `desktop/src-tauri/capabilities/default.json` — Tauri ACL granting strictly `core:default`, `opener:default`, and the 8 app commands.
   - `desktop/src-tauri/tauri.conf.json` — Window geometry, build hooks, and strict CSP.
-  - `desktop/src/App.tsx` — Navigation shell (7 screens), appearance menu, visibility-aware 15 s auto-refresh, and `snapshot` event listener.
+  - `desktop/src/App.tsx` — Navigation shell (8 screens), appearance menu, visibility-aware 15 s auto-refresh, and `snapshot` event listener.
   - `desktop/src/components/chrome.tsx` — Shared `Page`, `SyncStatus` (`Updated HH:MM:SS` + manual refresh), `Group`, and `GroupRow` primitives.
   - `desktop/src/lib/` — IPC wrapper (`mesh.ts`), TypeScript DTO types (`types.ts`), empty snapshot, formatting helpers, and Vitest unit tests.
-  - `desktop/src/pages/` — `Dashboard`, `Units`, `Clients`, `Wifi`, `Messages`, `Services`, and `About`.
+  - `desktop/src/pages/` — `Dashboard`, `Units`, `Clients`, `Wifi`, `Network`, `Messages`, `Services`, and `About`.
 
 ## Build, Run, and Verify Commands
 
@@ -37,7 +37,7 @@ Run all verification commands from the repository root (or the indicated subdire
 | Purpose | Command |
 |---|---|
 | `pydeco` crate tests (30 tests) | `cargo test --offline --manifest-path crates/pydeco/Cargo.toml` |
-| Core Rust tests (36 tests) | `cd app && cargo test --offline` |
+| Core Rust tests (41 tests) | `cd app && cargo test --offline` |
 | Tauri backend tests (10 tests) | `cargo test --offline --manifest-path desktop/src-tauri/Cargo.toml` |
 | Frontend unit tests (22 tests) | `cd desktop && npm test` |
 | Frontend type-check & build | `cd desktop && npm run build` |
@@ -45,12 +45,12 @@ Run all verification commands from the repository root (or the indicated subdire
 | Build release desktop bundle | `cd desktop && npm run tauri build` |
 | Headless LAN discovery scan | `cd app && cargo run -- --deco-find` |
 
-Always run all five verification commands (`crates/pydeco` tests, `app/` tests, `desktop/src-tauri` tests, `npm test`, and `npm run build` — 98 automated tests total) before declaring a change complete.
+Always run all five verification commands (`crates/pydeco` tests, `app/` tests, `desktop/src-tauri` tests, `npm test`, and `npm run build` — 103 automated tests total) before declaring a change complete.
 
 ## Non-Negotiable Project Invariants
 
 1. **Centralize all live router interactions in `crates/pydeco`, and keep the desktop app strictly read-only.**
-   - Every live router call goes through `crates/pydeco` (`<host>:20001` → `127.0.0.1:20002`, `ALLOC` `0x0001` + TMP business v2). While `pydeco` offers guarded writes behind `WriteGuard { confirm, allow_unconfirmed }` for library callers, `app/src/worker.rs` and the desktop app must never call `DecoClient::set` and must read exclusively via the 12 read opcodes.
+   - Every live router call goes through `crates/pydeco` (`<host>:20001` → `127.0.0.1:20002`, `ALLOC` `0x0001` + TMP business v2). While `pydeco` offers guarded writes behind `WriteGuard { confirm, allow_unconfirmed }` for library callers, `app/src/worker.rs` and the desktop app must never call `DecoClient::set` and must read exclusively via read-only opcodes (live tier + periodic detail tier with graceful optional-opcode degradation).
    - Do not expose write operations, Wi-Fi edits, or unit reboots in the desktop app, and do not re-enable live calls to the unit's HTTP LuCI web API.
 2. **Never leak secrets into DTOs, events, logs, or error strings.**
    - Passwords must never enter `UiSnapshot`, emitted `"snapshot"` events, `CallRecord` entries, `Debug` representations (`SavedLogin::fmt` redacts `password`), or returned error messages (`credentials::keychain_message` maps `keyring::Error` to fixed strings).

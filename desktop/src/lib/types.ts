@@ -52,6 +52,42 @@ export interface UiClient {
   unit_mac: string
 }
 
+export interface UiBlockedClient {
+  name: string
+  mac: string
+  kind: string
+}
+
+export interface UiDhcpLease {
+  name: string
+  ip: string
+  mac: string
+  lease_time: string
+}
+
+export interface UiReservation {
+  name: string
+  ip: string
+  mac: string
+}
+
+export interface UiPortForward {
+  name: string
+  protocol: string
+  external_port: string
+  internal_ip: string
+  internal_port: string
+  enabled: boolean | null
+}
+
+export interface UiFirmwareInfo {
+  model: string
+  hardware: string
+  current_version: string
+  new_version: string
+  need_upgrade: boolean
+}
+
 export interface UiSnapshot {
   status: string
   host: string
@@ -87,6 +123,22 @@ export interface UiSnapshot {
   messages_reported: boolean
   messages: UiMessage[]
   parental: string
+  blocked_clients: UiBlockedClient[]
+  blocked_clients_reported: boolean
+  dhcp_leases: UiDhcpLease[]
+  dhcp_leases_reported: boolean
+  reservations: UiReservation[]
+  reservations_reported: boolean
+  port_forwarding: UiPortForward[]
+  port_forwarding_reported: boolean
+  ipv6: string
+  doh: string
+  upnp: string
+  homeshield: string
+  led_schedule: string
+  wireless_link: string
+  firmware_list: UiFirmwareInfo[]
+  firmware_reported: boolean
   pulled_at_unix: number | null
   sync_summary: string
   log: UiLogLine[]

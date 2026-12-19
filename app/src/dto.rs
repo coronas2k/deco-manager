@@ -65,6 +65,47 @@ pub struct UiMessage {
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+pub struct UiBlockedClient {
+    pub name: String,
+    pub mac: String,
+    pub kind: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+pub struct UiDhcpLease {
+    pub name: String,
+    pub ip: String,
+    pub mac: String,
+    pub lease_time: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+pub struct UiReservation {
+    pub name: String,
+    pub ip: String,
+    pub mac: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+pub struct UiPortForward {
+    pub name: String,
+    pub protocol: String,
+    pub external_port: String,
+    pub internal_ip: String,
+    pub internal_port: String,
+    pub enabled: Option<bool>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+pub struct UiFirmwareInfo {
+    pub model: String,
+    pub hardware: String,
+    pub current_version: String,
+    pub new_version: String,
+    pub need_upgrade: bool,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub struct UiSnapshot {
     pub status: String,
     pub host: String,
@@ -100,6 +141,22 @@ pub struct UiSnapshot {
     pub messages_reported: bool,
     pub messages: Vec<UiMessage>,
     pub parental: String,
+    pub blocked_clients: Vec<UiBlockedClient>,
+    pub blocked_clients_reported: bool,
+    pub dhcp_leases: Vec<UiDhcpLease>,
+    pub dhcp_leases_reported: bool,
+    pub reservations: Vec<UiReservation>,
+    pub reservations_reported: bool,
+    pub port_forwarding: Vec<UiPortForward>,
+    pub port_forwarding_reported: bool,
+    pub ipv6: String,
+    pub doh: String,
+    pub upnp: String,
+    pub homeshield: String,
+    pub led_schedule: String,
+    pub wireless_link: String,
+    pub firmware_list: Vec<UiFirmwareInfo>,
+    pub firmware_reported: bool,
     pub pulled_at_unix: Option<i64>,
     pub sync_summary: String,
     pub log: Vec<UiLogLine>,
@@ -209,6 +266,64 @@ impl UiSnapshot {
             })
             .collect();
 
+        let detail = &net.tmp.detail;
+        let blocked_clients = detail
+            .blocked
+            .iter()
+            .map(|b| UiBlockedClient {
+                name: b.name.clone(),
+                mac: b.mac.clone(),
+                kind: b.kind.clone(),
+            })
+            .collect();
+        let dhcp_leases = detail
+            .dhcp_leases
+            .iter()
+            .map(|l| UiDhcpLease {
+                name: l.name.clone(),
+                ip: l.ip.clone(),
+                mac: l.mac.clone(),
+                lease_time: l.lease_time.clone(),
+            })
+            .collect();
+        let reservations = detail
+            .reservations
+            .iter()
+            .map(|r| UiReservation {
+                name: r.name.clone(),
+                ip: r.ip.clone(),
+                mac: r.mac.clone(),
+            })
+            .collect();
+        let port_forwarding = detail
+            .port_forwarding
+            .iter()
+            .map(|p| UiPortForward {
+                name: p.name.clone(),
+                protocol: p.protocol.clone(),
+                external_port: p.external_port.clone(),
+                internal_ip: p.internal_ip.clone(),
+                internal_port: p.internal_port.clone(),
+                enabled: p.enabled,
+            })
+            .collect();
+        let firmware_list = detail
+            .firmware
+            .iter()
+            .map(|f| UiFirmwareInfo {
+                model: f.model.clone(),
+                hardware: f.hardware_ver.clone(),
+                current_version: f.current_version.clone(),
+                new_version: f.new_version.clone(),
+                need_upgrade: f.need_upgrade,
+            })
+            .collect();
+        let upnp = match detail.upnp {
+            Some(true) => "On".into(),
+            Some(false) => "Off".into(),
+            None => String::new(),
+        };
+
         Self {
             status: status.to_string(),
             host: host.to_string(),
@@ -267,6 +382,42 @@ impl UiSnapshot {
             messages_reported: net.tmp.messages_seen,
             messages,
             parental: parental_line(&net.tmp),
+            blocked_clients,
+            blocked_clients_reported: detail.blocked_seen,
+            dhcp_leases,
+            dhcp_leases_reported: detail.dhcp_leases_seen,
+            reservations,
+            reservations_reported: detail.reservations_seen,
+            port_forwarding,
+            port_forwarding_reported: detail.port_forwarding_seen,
+            ipv6: if detail.ipv6_seen {
+                detail.ipv6.clone()
+            } else {
+                String::new()
+            },
+            doh: if detail.doh_seen {
+                detail.doh.clone()
+            } else {
+                String::new()
+            },
+            upnp,
+            homeshield: if detail.homeshield_seen {
+                detail.homeshield.clone()
+            } else {
+                String::new()
+            },
+            led_schedule: if detail.led_schedule_seen {
+                detail.led_schedule.clone()
+            } else {
+                String::new()
+            },
+            wireless_link: if detail.wireless_link_seen {
+                detail.wireless_link.clone()
+            } else {
+                String::new()
+            },
+            firmware_list,
+            firmware_reported: detail.firmware_seen,
             pulled_at_unix: net.pulled_at_unix,
             sync_summary: net.web_sync_summary.clone().unwrap_or_default(),
             log,
@@ -537,5 +688,76 @@ mod tests {
         let pos_ts = UiSnapshot::from_net(&net, "connected", "192.168.68.1", None);
         assert_eq!(pos_ts.speed_score, Some(60));
         assert_eq!(pos_ts.speed_when_unix, Some(1_735_111_222));
+    }
+
+    #[test]
+    fn snapshot_maps_detail_domains_and_safe_defaults() {
+        let mut net = NetData::default();
+        let empty = UiSnapshot::from_net(&net, "disconnected", "", None);
+        assert!(!empty.blocked_clients_reported);
+        assert!(!empty.dhcp_leases_reported);
+        assert!(!empty.reservations_reported);
+        assert!(!empty.port_forwarding_reported);
+        assert!(!empty.firmware_reported);
+        assert_eq!(empty.ipv6, "");
+        assert_eq!(empty.doh, "");
+        assert_eq!(empty.upnp, "");
+        assert_eq!(empty.homeshield, "");
+        assert_eq!(empty.led_schedule, "");
+        assert_eq!(empty.wireless_link, "");
+
+        net.tmp
+            .detail
+            .apply_upnp(&serde_json::json!({ "enable": true }));
+        net.tmp
+            .detail
+            .apply_ipv6(&serde_json::json!({ "enable_ipv6": false }));
+        net.tmp
+            .detail
+            .apply_doh(&serde_json::json!({ "enable": true, "config": { "provider": "Quad9" } }));
+        net.tmp.detail.apply_dhcp_leases(&serde_json::json!({
+            "client_lease": [{ "name": "printer", "ip": "192.168.15.40", "mac": "AA:BB:CC:11:22:33", "lease_time": 3600 }]
+        }));
+        net.tmp.detail.apply_reservations(&serde_json::json!({
+            "reservation_list": [{ "name": "nas", "ip": "192.168.15.10", "mac": "AA:BB:CC:11:22:44" }]
+        }));
+        net.tmp.detail.apply_blocked_list(&serde_json::json!({
+            "client_list": [{ "name": "Guest Phone", "mac": "AA:BB:CC:11:22:55", "client_type": "phone" }]
+        }));
+        net.tmp.detail.apply_port_forwarding(&serde_json::json!({
+            "port_forwarding_list": [{
+                "name": "SSH",
+                "protocol": "tcp",
+                "external_port": 2222,
+                "internal_ip": "192.168.15.10",
+                "internal_port": 22,
+                "enable": true
+            }]
+        }));
+        net.tmp.detail.apply_firmware(&serde_json::json!({
+            "fw_list": [{
+                "model": "BE85",
+                "hardware_ver": "1.0",
+                "cur_ver": "1.0.0",
+                "new_ver": "1.1.0",
+                "need_upgrade": true
+            }]
+        }));
+
+        let snap = UiSnapshot::from_net(&net, "connected", "192.168.15.1", None);
+        assert_eq!(snap.upnp, "On");
+        assert_eq!(snap.ipv6, "Off");
+        assert_eq!(snap.doh, "On · Quad9");
+        assert!(snap.dhcp_leases_reported);
+        assert_eq!(snap.dhcp_leases.len(), 1);
+        assert_eq!(snap.dhcp_leases[0].lease_time, "1h");
+        assert!(snap.reservations_reported);
+        assert_eq!(snap.reservations[0].ip, "192.168.15.10");
+        assert!(snap.blocked_clients_reported);
+        assert_eq!(snap.blocked_clients[0].name, "Guest Phone");
+        assert!(snap.port_forwarding_reported);
+        assert_eq!(snap.port_forwarding[0].external_port, "2222");
+        assert!(snap.firmware_reported);
+        assert_eq!(snap.firmware_list[0].model, "BE85");
     }
 }
