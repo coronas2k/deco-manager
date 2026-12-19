@@ -6,11 +6,9 @@
 //! The graphical UI lives in the Tauri shell (`desktop/`). `cargo run` in
 //! `app/` does not open a window unless `--deco-find` is passed.
 
-use deco_desktop::api;
-
 fn main() {
     if std::env::args().any(|a| a == "--deco-find") {
-        let found = api::discover_decos();
+        let found = pydeco::discover_decos();
         if found.is_empty() {
             println!("no Deco units found on this network");
         }

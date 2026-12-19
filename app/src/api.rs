@@ -38,14 +38,8 @@ use rsa::traits::PublicKeyParts;
 use rsa::BigUint;
 use serde_json::{json, Value};
 
-/// One logged API call for the Services page.
-#[derive(Clone, Debug)]
-pub struct CallRecord {
-    pub when: String,
-    pub endpoint: &'static str,
-    pub note: String,
-    pub ok: bool,
-}
+/// One logged API call for the Services page (centralized in `pydeco`).
+pub use pydeco::CallRecord;
 
 /// Login/session failures surfaced to the UI, mirroring the unit's
 /// error codes (`localLogin/controllers.js` loginFailDealer).
@@ -545,77 +539,8 @@ impl DecoClient {
     }
 }
 
-/// One Deco unit found on the local network.
-///
-/// A unit whose app-channel SSH port answered. `ssid` stays empty:
-/// the name is only available after the TMP session is open.
-#[derive(Clone, Debug)]
-pub struct FoundDeco {
-    pub ip: String,
-    pub ssid: String,
-}
-
-/// Scan the local /24 for Deco units by connecting to the app-channel
-/// SSH port (20001). No login is attempted and no HTTP request is sent.
-pub fn discover_decos() -> Vec<FoundDeco> {
-    let sock = match std::net::UdpSocket::bind("0.0.0.0:0") {
-        Ok(s) => s,
-        Err(_) => return Vec::new(),
-    };
-    if sock.connect("8.8.8.8:80").is_err() {
-        return Vec::new();
-    }
-    let octets = match sock.local_addr().map(|a| a.ip()) {
-        Ok(std::net::IpAddr::V4(v4)) => v4.octets(),
-        _ => return Vec::new(),
-    };
-    let [a, b, c, _] = octets;
-
-    let results: std::sync::Mutex<Vec<FoundDeco>> = std::sync::Mutex::new(Vec::new());
-    std::thread::scope(|scope| {
-        for d in 1u8..=254 {
-            let host = format!("{}.{}.{}.{}", a, b, c, d);
-            let results = &results;
-            scope.spawn(move || {
-                let addr = match format!("{host}:{}", crate::tmp::SSH_PORT).parse() {
-                    Ok(a) => a,
-                    Err(_) => return,
-                };
-                if std::net::TcpStream::connect_timeout(
-                    &addr,
-                    std::time::Duration::from_millis(250),
-                )
-                .is_err()
-                {
-                    return;
-                }
-                results.lock().expect("discovery results").push(FoundDeco {
-                    ip: host,
-                    ssid: String::new(),
-                });
-            });
-        }
-    });
-    let mut found = results.into_inner().unwrap_or_default();
-    sort_found_decos(&mut found);
-    found
-}
-
-fn sort_found_decos(found: &mut [FoundDeco]) {
-    found.sort_by(|x, y| compare_ip_str(&x.ip, &y.ip));
-}
-
-fn compare_ip_str(a: &str, b: &str) -> std::cmp::Ordering {
-    match (
-        a.parse::<std::net::Ipv4Addr>(),
-        b.parse::<std::net::Ipv4Addr>(),
-    ) {
-        (Ok(ip_a), Ok(ip_b)) => ip_a.cmp(&ip_b),
-        (Ok(_), Err(_)) => std::cmp::Ordering::Less,
-        (Err(_), Ok(_)) => std::cmp::Ordering::Greater,
-        (Err(_), Err(_)) => a.cmp(b),
-    }
-}
+/// LAN `/24` port-20001 Deco discovery (centralized in `pydeco`).
+pub use pydeco::discover::{discover_decos, sort_found_decos, FoundDeco};
 
 impl Session {
     /// Advance the sign counter by the base64 ciphertext length (tpEncrypt.js).

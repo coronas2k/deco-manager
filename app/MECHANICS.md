@@ -465,10 +465,12 @@ is the desktop app's sole live connection (next section).
 
 ## The Deco app channel (TMP over SSH) — the desktop app's sole live connection
 
-The official app's own control channel, spoken locally. Protocol values from
-the open reverse engineering **pydeco-tmp** (github.com/mthsg/pydeco-tmp,
-MIT — reverse-engineered from the Deco app `com.tplink.tpm5`, verified
-against a captured live session); implemented read-only in `src/tmp.rs`.
+The official app's own control channel, spoken locally. Protocol values and the
+full opcode registry are ported from **pydeco** v0.2.0 (`github.com/mthsg/pydeco`,
+MIT — reverse-engineered from the Deco app `com.tplink.tpm5`, verified against
+a captured live session) into the standalone Rust crate `crates/pydeco`, which
+`app/src/tmp.rs` re-exports as a thin facade. The desktop app (`app/src/worker.rs`)
+uses this channel strictly read-only.
 
 | Value | Rule |
 |---|---|
@@ -479,9 +481,9 @@ against a captured live session); implemented read-only in `src/tmp.rs`.
 | Framing | TMP type-5: `[1][1][5][0][len u16][0][0][seq u32][crc u32]`, CRC-32 computed with placeholder `0x5A6B7C8D` then written back at offset 12; `seq` starts at 1. Business v2 inside: `[1][2][opcode u16][ptype][err][txid u16][crc u32][total u32][offset u32]`, ptype 2 request / 5 response / 4 pull-fragment |
 | Read body | `{"config_version": <ms>}` → `{"error_code": 0, "result": …}`; keep-alive (type 4) answered with `[1,1,4,0]` |
 
-**Reads the desktop app uses** (`app/src/tmp.rs`, 12 opcodes after `ALLOC` `0x0001`;
-in pydeco's live-confirmed set except speed test `0x4010`, which is mapped and
-answered on the live unit):
+**Reads the desktop app uses** (`crates/pydeco/src/opcodes.rs`, re-exported via
+`app/src/tmp.rs`; 12 opcodes after `ALLOC` `0x0001`, in pydeco's live-confirmed
+set except speed test `0x4010`, which is mapped and answered on the live unit):
 
 | Opcode | Read | Result keys used |
 |---|---|---|
@@ -502,13 +504,16 @@ answered on the live unit):
   visibility-aware auto-refresh in the Tauri UI (`desktop/src/App.tsx`); each
   failure is logged in the collapsible call log on the Services page and never
   faked. A dead channel (EOF) is reported and closed.
-- Writes over TMP are **not** exposed: pydeco keeps them behind an explicit
-  confirm, most payload shapes are capture-unconfirmed, and an immediate reboot
-  opcode is not in the live-confirmed set. Because the desktop app does not call
-  the HTTP web API either, no writes or reboot actions are exposed.
-- The SSH layer uses the system `ssh` (OpenSSH) with `-L` forwarding,
-  `NumberOfPasswordPrompts=1`, `PubkeyAuthentication=no`; the account
-  password travels via a 0700 ask-pass helper that is deleted the moment
+- Writes over TMP are **not** exposed in the desktop app: `crates/pydeco` keeps
+  them behind an explicit `WriteGuard` (`confirm` / `allow_unconfirmed`), most
+  payload shapes are capture-unconfirmed, and an immediate reboot opcode is not
+  in the live-confirmed set. `app/src/worker.rs` never calls `DecoClient::set`,
+  and because the desktop app does not call the HTTP web API either, no writes
+  or reboot actions are exposed.
+- The SSH layer (`crates/pydeco/src/transport.rs`) uses the system `ssh`
+  (OpenSSH) with `-L` forwarding, `NumberOfPasswordPrompts=1`,
+  `PubkeyAuthentication=no`; the account password travels via a `0o700`
+  ask-pass helper owned by an RAII `AskpassGuard` that removes it the moment
   the tunnel is up or refused. After a successful sign-in, the Tauri backend
   stores the login in the macOS Keychain (`desktop/src-tauri/src/credentials.rs`)
   for auto-connect on launch; passwords never enter snapshots, events, or logs.

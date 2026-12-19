@@ -7,9 +7,11 @@ use std::time::Instant;
 
 use serde_json::Value;
 
-use crate::api::{self, CallRecord};
+use pydeco::opcodes::op;
+use pydeco::{discover_decos, CallRecord, FoundDeco};
+
 use crate::state::{ConnState, NetData, TmpState};
-use crate::tmp::{self, TmpClient};
+use crate::tmp::{TmpClient, TmpErr};
 
 /// Commands the UI or Tauri shell sends to the worker thread.
 pub enum Cmd {
@@ -35,7 +37,7 @@ pub enum Ev {
     Status(ConnState),
     TmpStatus(TmpState),
     Snapshot(Box<NetData>, Vec<CallRecord>),
-    Found { id: u64, units: Vec<api::FoundDeco> },
+    Found { id: u64, units: Vec<FoundDeco> },
 }
 
 const SESSION_CLOSED_MSG: &str = "the app channel closed — sign in again on the Services page";
@@ -63,7 +65,7 @@ fn emit_pull_result(
     tx.send(Ev::Snapshot(Box::new(data), log)).ok();
 }
 
-fn handle_discover(id: u64, tx: &Sender<Ev>, scan: impl FnOnce() -> Vec<api::FoundDeco>) {
+fn handle_discover(id: u64, tx: &Sender<Ev>, scan: impl FnOnce() -> Vec<FoundDeco>) {
     let found = scan();
     tx.send(Ev::Found { id, units: found }).ok();
 }
@@ -134,7 +136,7 @@ pub fn worker(rx: Receiver<Cmd>, tx: Sender<Ev>) {
                 emit_pull_result(&mut tmp, &tx, data, log, dead, SESSION_CLOSED_MSG);
             }
             Cmd::Discover { id } => {
-                handle_discover(id, &tx, api::discover_decos);
+                handle_discover(id, &tx, discover_decos);
             }
             Cmd::SetClientFilter { mac } => {
                 client_filter = mac;
@@ -157,11 +159,11 @@ pub fn full_pull(tmp: &mut TmpClient, client_filter: &str) -> (NetData, Vec<Call
     let mut first_fail: Option<String> = None;
     let dead = std::cell::Cell::new(false);
 
-    let mut step = |name: &'static str, res: Result<Value, tmp::TmpErr>| -> Option<Value> {
+    let mut step = |name: &'static str, res: Result<Value, TmpErr>| -> Option<Value> {
         tried += 1;
         match res {
             Ok(v) => Some(v),
-            Err(e) if e.fatal() => {
+            Err(e) if e.is_dead() => {
                 dead.set(true);
                 fail += 1;
                 if first_fail.is_none() {
@@ -181,20 +183,20 @@ pub fn full_pull(tmp: &mut TmpClient, client_filter: &str) -> (NetData, Vec<Call
 
     if let Some(v) = step(
         "system_info 0x4001",
-        tmp.get("system_info 0x4001", tmp::op::SYSTEM_INFO),
+        tmp.get_op(op::SYSTEM_INFO, "system_info 0x4001", None),
     ) {
         data.apply_tmp_system_info(&v);
     }
     if !dead.get() {
         if let Some(v) = step(
             "device_list 0x400F",
-            tmp.get("device_list 0x400F", tmp::op::DEVICE_LIST),
+            tmp.get_op(op::DEVICE_LIST, "device_list 0x400F", None),
         ) {
             data.apply_device_list(&v);
         }
         if let Some(v) = step(
             "client_list 0x4012",
-            tmp.get("client_list 0x4012", tmp::op::CLIENT_LIST),
+            tmp.get_op(op::CLIENT_LIST, "client_list 0x4012", None),
         ) {
             data.apply_client_list(&v);
             if !client_filter.is_empty() && client_filter != "default" {
@@ -208,25 +210,25 @@ pub fn full_pull(tmp: &mut TmpClient, client_filter: &str) -> (NetData, Vec<Call
         }
         if let Some(v) = step(
             "wan_lan_status 0x4004",
-            tmp.get("wan_lan_status 0x4004", tmp::op::WAN_LAN),
+            tmp.get_op(op::WAN_LAN, "wan_lan_status 0x4004", None),
         ) {
             data.apply_tmp_wan_lan(&v);
         }
         if let Some(v) = step(
             "operation_mode 0x40A0",
-            tmp.get("operation_mode 0x40A0", tmp::op::OPERATION_MODE),
+            tmp.get_op(op::OPERATION_MODE, "operation_mode 0x40A0", None),
         ) {
             data.apply_tmp_mode(&v);
         }
         if let Some(v) = step(
             "wifi_bands_info 0x4009",
-            tmp.get("wifi_bands_info 0x4009", tmp::op::WIFI_BANDS_INFO),
+            tmp.get_op(op::WIFI_BANDS_INFO, "wifi_bands_info 0x4009", None),
         ) {
             data.apply_tmp_wifi(&v);
         }
         if let Some(v) = step(
             "wifi_bands 0x42F0",
-            tmp.get("wifi_bands 0x42F0", tmp::op::WIFI_BANDS),
+            tmp.get_op(op::WIFI_BANDS, "wifi_bands 0x42F0", None),
         ) {
             data.apply_tmp_wifi(&v);
         }
@@ -241,9 +243,9 @@ pub fn full_pull(tmp: &mut TmpClient, client_filter: &str) -> (NetData, Vec<Call
             let params = serde_json::json!({ "device_list": [{ "device_id": id }] });
             if let Some(v) = step(
                 "device_resource_info 0x4317",
-                tmp.get_params(
+                tmp.get_op(
+                    op::DEVICE_RESOURCE,
                     "device_resource_info 0x4317",
-                    tmp::op::DEVICE_RESOURCE,
                     Some(params),
                 ),
             ) {
@@ -252,25 +254,25 @@ pub fn full_pull(tmp: &mut TmpClient, client_filter: &str) -> (NetData, Vec<Call
         }
         if let Some(v) = step(
             "speedtest 0x4010",
-            tmp.get("speedtest 0x4010", tmp::op::SPEEDTEST),
+            tmp.get_op(op::SPEEDTEST, "speedtest 0x4010", None),
         ) {
             data.tmp.apply_speedtest(&v);
         }
         if let Some(v) = step(
             "messages 0x4028",
-            tmp.get("messages 0x4028", tmp::op::MESSAGES),
+            tmp.get_op(op::MESSAGES, "messages 0x4028", None),
         ) {
             data.tmp.apply_messages(&v);
         }
         if let Some(v) = step(
             "qos_bandwidth 0x4219",
-            tmp.get("qos_bandwidth 0x4219", tmp::op::QOS_BANDWIDTH),
+            tmp.get_op(op::QOS_BANDWIDTH, "qos_bandwidth 0x4219", None),
         ) {
             data.tmp.apply_qos(&v);
         }
         if let Some(v) = step(
             "parental_controls 0x4270",
-            tmp.get("parental_controls 0x4270", tmp::op::PARENTAL),
+            tmp.get_op(op::PARENTAL, "parental_controls 0x4270", None),
         ) {
             data.tmp.apply_parental(&v);
         }
@@ -301,7 +303,7 @@ fn finish(
         .duration_since(std::time::UNIX_EPOCH)
         .ok()
         .map(|d| d.as_secs() as i64);
-    (data, tmp.log.clone(), dead)
+    (data, tmp.log().to_vec(), dead)
 }
 
 /// Map connection state to Tauri snapshot status, host, and optional error text.
@@ -385,7 +387,7 @@ mod tests {
     fn discover_tags_found_event_with_request_id() {
         let (cmd_tx, cmd_rx) = mpsc::channel();
         let (ev_tx, ev_rx) = mpsc::channel();
-        let sample = vec![api::FoundDeco {
+        let sample = vec![FoundDeco {
             ip: "192.168.15.20".into(),
             ssid: String::new(),
         }];
