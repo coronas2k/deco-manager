@@ -85,13 +85,13 @@ cargo run -- --deco-find
 
 ## Testing and Verification
 
-Run all five checks (115 automated tests total plus the frontend production build) before shipping changes:
+Run all six checks (121 automated tests total plus 11 visual screenshot baselines and the frontend production build) before shipping changes:
 
 ```bash
 # pydeco router protocol crate tests (37 tests)
 cargo test --offline --manifest-path crates/pydeco/Cargo.toml
 
-# Core Rust library tests (45 tests)
+# Core Rust library tests & raw TMP-to-UiSnapshot parity contract (46 tests)
 cd app && cargo test --offline
 
 # Tauri backend and Keychain codec tests (10 tests)
@@ -102,7 +102,12 @@ cd desktop && npm test
 
 # Frontend TypeScript check and production build
 cd desktop && npm run build
+
+# Playwright E2E, raw TMP-to-UI parity & screenshot verification (5 tests, 11 baselines)
+cd desktop && npm run test:e2e
 ```
+
+To intentionally refresh visual baselines after a UI change, run `cd desktop && npm run test:e2e:update` and inspect the updated PNGs in `desktop/e2e/__screenshots__/`. All six checks also run automatically on `macos-latest` in `.github/workflows/ci.yml`, uploading the Playwright HTML report and any screenshot diffs as artifacts.
 
 ## Security and Read-Only Design
 

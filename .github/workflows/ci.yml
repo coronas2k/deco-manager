@@ -1,0 +1,94 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Rust, Frontend, and E2E Screenshot Verification
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo registries and targets
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            crates/pydeco/target/
+            app/target/
+            desktop/src-tauri/target/
+          key: cargo-${{ runner.os }}-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: |
+            cargo-${{ runner.os }}-
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22.14.0"
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+
+      - name: Run pydeco crate tests
+        run: cargo test --manifest-path crates/pydeco/Cargo.toml
+
+      - name: Run core Rust tests (app/)
+        working-directory: app
+        run: cargo test
+
+      - name: Run Tauri backend tests
+        run: cargo test --manifest-path desktop/src-tauri/Cargo.toml
+
+      - name: Install frontend dependencies
+        working-directory: desktop
+        run: npm ci
+
+      - name: Run frontend unit tests
+        working-directory: desktop
+        run: npm test
+
+      - name: Type-check and build frontend
+        working-directory: desktop
+        run: npm run build
+
+      - name: Cache Playwright Chromium browser
+        id: playwright-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/Library/Caches/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('desktop/package-lock.json') }}
+
+      - name: Install Playwright Chromium
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        working-directory: desktop
+        run: npx playwright install chromium
+
+      - name: Run Playwright E2E and screenshot verification
+        working-directory: desktop
+        run: npm run test:e2e
+
+      - name: Upload Playwright report and screenshot diffs
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-e2e-report
+          path: |
+            desktop/playwright-report/
+            desktop/test-results/
+          retention-days: 14
+          if-no-files-found: ignore
