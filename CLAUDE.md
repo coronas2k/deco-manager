@@ -29,6 +29,7 @@ Project-level engineering guide for the Deco desktop monitor (`crates/pydeco/` +
   - `desktop/src/components/chrome.tsx` — Shared `Page`, `SyncStatus` (`Updated HH:MM:SS` + manual refresh), `Group`, and `GroupRow` primitives.
   - `desktop/src/lib/` — IPC wrapper (`mesh.ts`), TypeScript DTO types (`types.ts`), empty snapshot, formatting helpers, and Vitest unit tests.
   - `desktop/src/pages/` — `Dashboard`, `Units`, `Clients`, `Wifi`, `Network`, `Security`, `Messages`, `Services`, and `About`.
+  - `desktop/e2e/` — Playwright E2E & screenshot verification suite (`app.spec.ts`, `tauri-mock.ts`, `fixtures/snapshot.ts`, and committed baselines in `__screenshots__/`), configured in `desktop/playwright.config.ts` and run in CI via `.github/workflows/ci.yml`.
 
 ## Build, Run, and Verify Commands
 
@@ -41,11 +42,13 @@ Run all verification commands from the repository root (or the indicated subdire
 | Tauri backend tests (10 tests) | `cargo test --offline --manifest-path desktop/src-tauri/Cargo.toml` |
 | Frontend unit tests (23 tests) | `cd desktop && npm test` |
 | Frontend type-check & build | `cd desktop && npm run build` |
+| E2E & screenshot verification (4 tests, 11 baselines) | `cd desktop && npm run test:e2e` |
+| Update visual screenshot baselines | `cd desktop && npm run test:e2e:update` |
 | Run Tauri desktop in dev mode | `cd desktop && npm run tauri dev` |
 | Build release desktop bundle | `cd desktop && npm run tauri build` |
 | Headless LAN discovery scan | `cd app && cargo run -- --deco-find` |
 
-Always run all five verification commands (`crates/pydeco` tests, `app/` tests, `desktop/src-tauri` tests, `npm test`, and `npm run build` — 115 automated tests total) before declaring a change complete.
+Always run all six verification commands (`crates/pydeco` tests, `app/` tests, `desktop/src-tauri` tests, `npm test`, `npm run build`, and `npm run test:e2e` — 119 automated tests total plus 11 visual screenshot baselines) before declaring a change complete.
 
 ## Non-Negotiable Project Invariants
 
