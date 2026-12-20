@@ -1,0 +1,307 @@
+{
+  "status": "connected",
+  "host": "192.168.68.1",
+  "error": "",
+  "network_name": "",
+  "mode": "AP",
+  "internet": "online",
+  "wan": "Dynamic IP · 203.0.113.42",
+  "gateway": "203.0.113.1",
+  "dns": "1.1.1.1 · 9.9.9.9",
+  "lan": "192.168.68.1",
+  "units": [
+    {
+      "mac": "AA-11-22-33-44-01",
+      "nickname": "Main Hall",
+      "model": "BE63",
+      "ip": "192.168.68.1",
+      "hardware": "2.0",
+      "signal": "2.4 GHz 0 · 5 GHz 0 · 6 GHz 0",
+      "online": true,
+      "main": true,
+      "depth": 0,
+      "firmware": "1.3.5 Build 26071712 Rel. 18941",
+      "parent_mac": "",
+      "need_upgrade": false,
+      "new_version": "",
+      "cpu": 14.0,
+      "mem": 0.5,
+      "down_kbps": 28150.0,
+      "up_kbps": 4200.0
+    },
+    {
+      "mac": "AA-11-22-33-44-02",
+      "nickname": "Study",
+      "model": "X55Pro",
+      "ip": "192.168.68.2",
+      "hardware": "1.0",
+      "signal": "2.4 GHz 3 · 5 GHz 3",
+      "online": true,
+      "main": false,
+      "depth": 1,
+      "firmware": "1.7.5 Build 26081412 Rel. 18821",
+      "parent_mac": "AA-11-22-33-44-01",
+      "need_upgrade": false,
+      "new_version": "",
+      "cpu": null,
+      "mem": null,
+      "down_kbps": 12400.0,
+      "up_kbps": 850.0
+    },
+    {
+      "mac": "AA-11-22-33-44-03",
+      "nickname": "Loft",
+      "model": "BE63",
+      "ip": "192.168.68.3",
+      "hardware": "2.0",
+      "signal": "2.4 GHz 2 · 5 GHz 3 · 6 GHz 2",
+      "online": true,
+      "main": false,
+      "depth": 2,
+      "firmware": "1.3.5 Build 26071712 Rel. 18941",
+      "parent_mac": "AA-11-22-33-44-02",
+      "need_upgrade": false,
+      "new_version": "",
+      "cpu": null,
+      "mem": null,
+      "down_kbps": 0.0,
+      "up_kbps": 0.0
+    }
+  ],
+  "units_reported": true,
+  "clients": [
+    {
+      "name": "Studio Tablet",
+      "kind": "tablet",
+      "mac": "7E-A9-E3-BF-A7-16",
+      "ip": "192.168.68.68",
+      "down_kbps": 18500.0,
+      "up_kbps": 2100.0,
+      "interface": "band5",
+      "online": true,
+      "internet_paused": false,
+      "enable_priority": true,
+      "unit_mac": "AA-11-22-33-44-02"
+    },
+    {
+      "name": "Workstation ETH",
+      "kind": "pc",
+      "mac": "20-43-A8-C7-62-2B",
+      "ip": "192.168.68.81",
+      "down_kbps": 6400.0,
+      "up_kbps": 950.0,
+      "interface": "wired",
+      "online": true,
+      "internet_paused": false,
+      "enable_priority": false,
+      "unit_mac": "AA-11-22-33-44-01"
+    },
+    {
+      "name": "Smart Plug",
+      "kind": "iot_device",
+      "mac": "C4-E7-AE-00-87-F2",
+      "ip": "192.168.68.56",
+      "down_kbps": 0.0,
+      "up_kbps": 0.0,
+      "interface": "band2_4",
+      "online": false,
+      "internet_paused": true,
+      "enable_priority": false,
+      "unit_mac": "AA-11-22-33-44-03"
+    }
+  ],
+  "clients_reported": true,
+  "client_filter": "",
+  "cpu": 14.0,
+  "mem": 0.5,
+  "ssid": "Home Mesh",
+  "guest": "Off · Home Mesh_Guest",
+  "iot": "Off · Home Mesh_IoT",
+  "mlo": "Off · Home Mesh_MLO · 5 GHz, 6 GHz",
+  "wifi_bands": [
+    {
+      "label": "2.4 GHz",
+      "ssid": "Home Mesh",
+      "channel": "2",
+      "width": "40MHz",
+      "enabled": true,
+      "guest_ssid": "Home Mesh_Guest",
+      "guest_on": false
+    },
+    {
+      "label": "5 GHz",
+      "ssid": "Home Mesh",
+      "channel": "48",
+      "width": "160MHz",
+      "enabled": true,
+      "guest_ssid": "Home Mesh_Guest",
+      "guest_on": false
+    },
+    {
+      "label": "6 GHz",
+      "ssid": "Home Mesh 6Ghz",
+      "channel": "69",
+      "width": "320MHz",
+      "enabled": true,
+      "guest_ssid": "Home Mesh_Guest",
+      "guest_on": false
+    }
+  ],
+  "qos_down": 2560000.0,
+  "qos_up": 1280000.0,
+  "speedtest_label": "≥ 50 Mbps",
+  "speed_down": 942180.0,
+  "speed_up": 418520.0,
+  "speed_ping": 12.0,
+  "speed_score": 60,
+  "speed_when_unix": 1776470000,
+  "message_count": 2,
+  "messages_reported": true,
+  "messages": [
+    {
+      "title": "new_client",
+      "detail": "Studio Tablet joined the network",
+      "time_unix": 1776470500,
+      "read": false
+    },
+    {
+      "title": "firmware_upgrade",
+      "detail": "BE63 firmware update 1.3.6 is ready",
+      "time_unix": 1776468000,
+      "read": true
+    }
+  ],
+  "parental": "Kids",
+  "parental_profiles": [
+    {
+      "name": "Kids",
+      "internet_blocked": false,
+      "client_count": 2,
+      "filter_level": "teen",
+      "time_limits_enabled": true,
+      "bed_time_enabled": true,
+      "off_time_enabled": false
+    }
+  ],
+  "parental_reported": true,
+  "blocked_clients": [
+    {
+      "name": "Unknown Phone",
+      "mac": "DE-AD-BE-EF-00-11",
+      "kind": "phone"
+    }
+  ],
+  "blocked_clients_reported": true,
+  "dhcp_leases": [
+    {
+      "name": "Workstation ETH",
+      "ip": "192.168.68.81",
+      "mac": "20-43-A8-C7-62-2B",
+      "lease_time": "12h"
+    }
+  ],
+  "dhcp_leases_reported": true,
+  "reservations": [
+    {
+      "name": "Workstation ETH",
+      "ip": "192.168.68.81",
+      "mac": "20-43-A8-C7-62-2B"
+    }
+  ],
+  "reservations_reported": true,
+  "port_forwarding": [
+    {
+      "name": "WireGuard",
+      "protocol": "UDP",
+      "external_port": "51820",
+      "internal_ip": "192.168.68.81",
+      "internal_port": "51820",
+      "enabled": true
+    }
+  ],
+  "port_forwarding_reported": true,
+  "ipv6": "On · dynamic_ip · 2001:db8::42",
+  "doh": "On · Cloudflare",
+  "upnp": "On",
+  "homeshield": "Web · IoT",
+  "led_schedule": "On · Night mode 22:00–07:00",
+  "wireless_link": "Off",
+  "firmware_list": [
+    {
+      "model": "X55Pro",
+      "hardware": "",
+      "current_version": "",
+      "new_version": "1.7.5 Build 26081412 Rel. 18821",
+      "need_upgrade": false
+    },
+    {
+      "model": "BE63",
+      "hardware": "",
+      "current_version": "",
+      "new_version": "1.3.6 Build 26111812 Rel. 22591",
+      "need_upgrade": true
+    }
+  ],
+  "firmware_reported": true,
+  "fast_roaming": "On",
+  "beamforming": "On",
+  "client_isolation": "Off",
+  "reboot_schedule": "On · Weekly (Sun) · 05:00",
+  "auto_update": "Off",
+  "timezone": "Asia/Bahrain · UTC+03:00",
+  "lan_config": "192.168.68.1 · 255.255.252.0",
+  "dhcp_pool": "192.168.68.50 – 192.168.71.250 · GW 192.168.68.1",
+  "ddns": "Off",
+  "iptv_vlan": "Off",
+  "sip_alg": "On",
+  "mac_clone": "Off",
+  "fixed_wan_port": "Auto · Linked port 0 · 4 ports",
+  "vpn_client": "Off",
+  "internet_backup": "Off",
+  "dpi_qos": "Off",
+  "static_routes": [
+    {
+      "name": "Lab Subnet",
+      "network": "10.20.0.0",
+      "mask": "255.255.255.0",
+      "gateway": "192.168.68.254",
+      "interface": "LAN",
+      "enabled": true
+    }
+  ],
+  "static_routes_reported": true,
+  "access_control": "Block list · Guest isolated",
+  "access_control_list": [
+    {
+      "name": "Workstation ETH",
+      "mac": "20-43-A8-C7-62-2B",
+      "kind": "pc"
+    }
+  ],
+  "access_control_list_reported": true,
+  "network_quality": "Channels optimal · 3 alerts (upnp, wps, firmware ver)",
+  "family_time": "Off",
+  "family_care": "No profiles",
+  "pulled_at_unix": 1776471000,
+  "sync_summary": "",
+  "log": [
+    {
+      "when": "10:30:00",
+      "endpoint": "device_list 0x400F",
+      "note": "3 units",
+      "ok": true
+    },
+    {
+      "when": "10:30:00",
+      "endpoint": "client_list 0x4012",
+      "note": "3 clients",
+      "ok": true
+    },
+    {
+      "when": "10:30:01",
+      "endpoint": "network_quality 0x4265",
+      "note": "ok",
+      "ok": true
+    }
+  ]
+}

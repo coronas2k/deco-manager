@@ -665,10 +665,15 @@ impl DetailData {
                 continue;
             };
             seen_any = true;
+            let mode = str_any(obj, &["mode", "status", "state"]).to_ascii_lowercase();
+            let mode_down = matches!(mode.as_str(), "off" | "down" | "disabled" | "none")
+                || mode.ends_with("_down")
+                || mode.ends_with("_off")
+                || mode.ends_with("_disabled");
             let on = obj
                 .as_bool()
                 .or_else(|| bool_any(obj, &["enable", "enabled", "backhaul_enable"]))
-                .unwrap_or(true);
+                .unwrap_or(!mode_down);
             if on {
                 let channel = int_or_str(obj, "channel");
                 let text = if channel.is_empty() {
@@ -1647,44 +1652,68 @@ impl NetData {
             .and_then(|d| d.as_array())
             .cloned()
             .unwrap_or_default();
+        let mac_by_id: Vec<(String, String)> = list
+            .iter()
+            .filter_map(|d| {
+                let id = str_field(d, "device_id");
+                let mac = str_field(d, "mac");
+                (!id.is_empty() && !mac.is_empty()).then_some((id, mac))
+            })
+            .collect();
         let units = list
             .iter()
-            .map(|d| DecoUnit {
-                mac: str_field(d, "mac"),
-                device_id: str_field(d, "device_id"),
-                model: str_field(d, "device_model"),
-                nickname: text_field(d, "custom_nickname")
-                    .or_else(|| text_field(d, "nickname"))
-                    .unwrap_or_default(),
-                role: str_field(d, "role"),
-                parent_mac: str_field(d, "previous"),
-                ip: text_field(d, "device_ip")
-                    .or_else(|| text_field(d, "ip"))
-                    .or_else(|| text_field(d, "lan_ip"))
-                    .unwrap_or_default(),
-                online: d
-                    .get("online")
-                    .and_then(|o| o.as_bool())
-                    .unwrap_or_else(|| {
-                        // some firmwares report group_status instead
-                        !str_field(d, "group_status").eq_ignore_ascii_case("disconnected")
-                    }),
-                group_status: str_field(d, "group_status"),
-                software_ver: str_field(d, "software_ver"),
-                hardware_ver: str_field(d, "hardware_ver"),
-                new_version: str_field(d, "new_version"),
-                need_upgrade: d
-                    .get("need_to_upgrade")
-                    .and_then(|n| n.as_bool())
-                    .unwrap_or(false)
-                    || d.get("needToUpgrade")
+            .map(|d| {
+                let device_id = str_field(d, "device_id");
+                let role = str_field(d, "role");
+                let mut parent_mac = str_field(d, "previous");
+                if parent_mac.is_empty() && !role.eq_ignore_ascii_case("master") {
+                    let parent_id = str_field(d, "parent_device_id");
+                    if !parent_id.is_empty() && !parent_id.eq_ignore_ascii_case(&device_id) {
+                        if let Some((_, mac)) = mac_by_id
+                            .iter()
+                            .find(|(id, _)| id.eq_ignore_ascii_case(&parent_id))
+                        {
+                            parent_mac = mac.clone();
+                        }
+                    }
+                }
+                DecoUnit {
+                    mac: str_field(d, "mac"),
+                    device_id,
+                    model: str_field(d, "device_model"),
+                    nickname: text_field(d, "custom_nickname")
+                        .or_else(|| text_field(d, "nickname"))
+                        .unwrap_or_default(),
+                    role,
+                    parent_mac,
+                    ip: text_field(d, "device_ip")
+                        .or_else(|| text_field(d, "ip"))
+                        .or_else(|| text_field(d, "lan_ip"))
+                        .unwrap_or_default(),
+                    online: d
+                        .get("online")
+                        .and_then(|o| o.as_bool())
+                        .unwrap_or_else(|| {
+                            // some firmwares report group_status instead
+                            !str_field(d, "group_status").eq_ignore_ascii_case("disconnected")
+                        }),
+                    group_status: str_field(d, "group_status"),
+                    software_ver: str_field(d, "software_ver"),
+                    hardware_ver: str_field(d, "hardware_ver"),
+                    new_version: str_field(d, "new_version"),
+                    need_upgrade: d
+                        .get("need_to_upgrade")
                         .and_then(|n| n.as_bool())
-                        .unwrap_or(false),
-                signal: signal_line(d),
-                cpu: None,
-                mem: None,
-                down_kbps: None,
-                up_kbps: None,
+                        .unwrap_or(false)
+                        || d.get("needToUpgrade")
+                            .and_then(|n| n.as_bool())
+                            .unwrap_or(false),
+                    signal: signal_line(d),
+                    cpu: None,
+                    mem: None,
+                    down_kbps: None,
+                    up_kbps: None,
+                }
             })
             .collect();
         if self.internet.raw.is_empty() {
@@ -1707,43 +1736,84 @@ impl NetData {
             .and_then(|d| d.as_array())
             .cloned()
             .unwrap_or_default();
+        let unit_mac_by_id: Vec<(String, String)> = self
+            .units
+            .iter()
+            .filter(|u| !u.device_id.is_empty() && !u.mac.is_empty())
+            .map(|u| (u.device_id.clone(), u.mac.clone()))
+            .collect();
         self.clients = list
             .iter()
-            .map(|c| Client {
-                name: text_field(c, "name").unwrap_or_default(),
-                kind: str_field(c, "client_type"),
-                mac: str_field(c, "mac"),
-                ip: str_field(c, "ip"),
-                down_kbps: c.get("down_speed").and_then(|x| x.as_f64()).unwrap_or(0.0),
-                up_kbps: c.get("up_speed").and_then(|x| x.as_f64()).unwrap_or(0.0),
-                interface: {
-                    let i = str_field(c, "interface");
-                    if i.is_empty() {
-                        str_field(c, "connection_type")
-                    } else {
-                        i
-                    }
-                },
-                online: c.get("online").and_then(|o| o.as_bool()).unwrap_or(true),
-                internet_paused: c
-                    .get("enable_internet")
-                    .map(|e| e.as_bool() == Some(false))
-                    .unwrap_or(false),
-                enable_priority: c
-                    .get("enable_priority")
-                    .and_then(|e| e.as_bool())
-                    .unwrap_or(false),
-                unit_mac: ["device_mac", "deco_mac", "parent_mac", "owner_mac"]
+            .map(|c| {
+                let linked = c.get("linked_device_info").filter(|x| x.is_object());
+                let linked_conn = linked
+                    .and_then(|l| l.get("connection_type"))
+                    .and_then(|ct| {
+                        ct.as_str().map(str::to_string).or_else(|| {
+                            ct.as_array().and_then(|arr| {
+                                arr.iter()
+                                    .filter_map(Value::as_str)
+                                    .find(|s| !s.is_empty())
+                                    .map(str::to_string)
+                            })
+                        })
+                    })
+                    .unwrap_or_default();
+                let wire_type = str_field(c, "wire_type");
+                let top_iface = str_field(c, "interface");
+                let interface = if !linked_conn.is_empty() {
+                    linked_conn
+                } else if wire_type.eq_ignore_ascii_case("wired") {
+                    "wired".to_string()
+                } else if !top_iface.is_empty() {
+                    top_iface
+                } else {
+                    str_field(c, "connection_type")
+                };
+
+                let unit_mac = ["device_mac", "deco_mac", "parent_mac", "owner_mac"]
                     .iter()
                     .find_map(|k| {
                         let s = str_field(c, k);
-                        if s.is_empty() {
-                            None
-                        } else {
-                            Some(s)
-                        }
+                        (!s.is_empty()).then_some(s)
                     })
-                    .unwrap_or_default(),
+                    .or_else(|| {
+                        linked.and_then(|l| {
+                            let m = str_any(l, &["mac", "device_mac"]);
+                            if !m.is_empty() {
+                                return Some(m);
+                            }
+                            let did = str_field(l, "device_id");
+                            if did.is_empty() {
+                                return None;
+                            }
+                            unit_mac_by_id
+                                .iter()
+                                .find(|(id, _)| id.eq_ignore_ascii_case(&did))
+                                .map(|(_, mac)| mac.clone())
+                        })
+                    })
+                    .unwrap_or_default();
+
+                Client {
+                    name: text_field(c, "name").unwrap_or_default(),
+                    kind: str_field(c, "client_type"),
+                    mac: str_field(c, "mac"),
+                    ip: str_field(c, "ip"),
+                    down_kbps: c.get("down_speed").and_then(|x| x.as_f64()).unwrap_or(0.0),
+                    up_kbps: c.get("up_speed").and_then(|x| x.as_f64()).unwrap_or(0.0),
+                    interface,
+                    online: c.get("online").and_then(|o| o.as_bool()).unwrap_or(true),
+                    internet_paused: c
+                        .get("enable_internet")
+                        .map(|e| e.as_bool() == Some(false))
+                        .unwrap_or(false),
+                    enable_priority: c
+                        .get("enable_priority")
+                        .and_then(|e| e.as_bool())
+                        .unwrap_or(false),
+                    unit_mac,
+                }
             })
             .collect();
     }
@@ -2237,7 +2307,10 @@ fn parse_wifi_bands(v: &Value) -> Vec<WifiBand> {
 }
 
 fn merge_wifi_band(bands: &mut Vec<WifiBand>, band: WifiBand) {
-    if let Some(existing) = bands.iter_mut().find(|b| b.id == band.id) {
+    if let Some(existing) = bands
+        .iter_mut()
+        .find(|b| b.id == band.id || (!band.label.is_empty() && b.label == band.label))
+    {
         if !band.ssid.is_empty() {
             existing.ssid = band.ssid;
         }
@@ -2270,6 +2343,25 @@ fn absorb_iot_mlo(wifi: &mut WifiInfo, v: &Value) {
         }
         if let Some(on) = flag(host, "enable").or_else(|| flag(iot, "enable")) {
             wifi.iot_on = on;
+        }
+    } else {
+        for key in ["band2_4", "band5", "band5_1", "band5_2", "band6"] {
+            if let Some(iot) = v
+                .get(key)
+                .and_then(|b| b.get("iot"))
+                .filter(|n| n.is_object())
+            {
+                wifi.iot_seen = true;
+                let host = iot.get("host").filter(|n| n.is_object()).unwrap_or(iot);
+                if wifi.iot_ssid.is_empty() {
+                    if let Some(ssid) = text_field(host, "ssid") {
+                        wifi.iot_ssid = ssid;
+                    }
+                }
+                if flag(host, "enable").or_else(|| flag(iot, "enable")) == Some(true) {
+                    wifi.iot_on = true;
+                }
+            }
         }
     }
     if let Some(on) = flag(v, "iot_enable") {

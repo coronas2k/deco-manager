@@ -31,7 +31,7 @@ npm test
 # TypeScript type-check and production frontend build (tsc && vite build)
 npm run build
 
-# Playwright E2E and visual screenshot verification (4 tests, 11 baselines)
+# Playwright E2E, raw TMP-to-UI parity & screenshot verification (5 tests, 11 baselines)
 npx playwright install chromium   # first run only
 npm run test:e2e
 

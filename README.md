@@ -85,13 +85,13 @@ cargo run -- --deco-find
 
 ## Testing and Verification
 
-Run all six checks (119 automated tests total plus 11 visual screenshot baselines and the frontend production build) before shipping changes:
+Run all six checks (121 automated tests total plus 11 visual screenshot baselines and the frontend production build) before shipping changes:
 
 ```bash
 # pydeco router protocol crate tests (37 tests)
 cargo test --offline --manifest-path crates/pydeco/Cargo.toml
 
-# Core Rust library tests (45 tests)
+# Core Rust library tests & raw TMP-to-UiSnapshot parity contract (46 tests)
 cd app && cargo test --offline
 
 # Tauri backend and Keychain codec tests (10 tests)
@@ -103,7 +103,7 @@ cd desktop && npm test
 # Frontend TypeScript check and production build
 cd desktop && npm run build
 
-# Playwright E2E and visual screenshot verification (4 tests, 11 baselines)
+# Playwright E2E, raw TMP-to-UI parity & screenshot verification (5 tests, 11 baselines)
 cd desktop && npm run test:e2e
 ```
 
