@@ -101,7 +101,7 @@ function DataScreen(props: { children: JSX.Element }) {
   const toConnection = () => deco.push({ screen: "connection" })
   return (
     <Switch fallback={props.children}>
-      <Match when={!deco.started() || (state() === "connecting" && !deco.view().hasData)}>
+      <Match when={!deco.view().hasData && (!deco.started() || state() === "connecting")}>
         <LoadingRows />
       </Match>
       <Match when={state() === "signed-out"}>

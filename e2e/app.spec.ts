@@ -166,6 +166,11 @@ test.describe("connection states", () => {
     await expect(page.getByText("Internet is online")).toBeVisible()
   })
 
+  test("shows data while the login store waits to be unlocked", async ({ page }) => {
+    await open(page, { snapshot: recordedSnapshot(), login: "locked" })
+    await expect(page.getByText("Internet is online")).toBeVisible()
+  })
+
   test("keeps the data after a failure", async ({ page }) => {
     await connected(page, { status: "failed", error: "The Deco did not answer." })
     const alert = page.getByRole("alert")

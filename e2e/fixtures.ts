@@ -30,7 +30,7 @@ export function client(changes: Partial<UiClient>): UiClient {
 }
 
 type Call = { cmd: string; args?: unknown }
-type Start = { snapshot: UiSnapshot; login?: SavedLoginView | null; nextPull?: UiSnapshot | null; appearance?: string }
+type Start = { snapshot: UiSnapshot; login?: SavedLoginView | null | "locked"; nextPull?: UiSnapshot | null; appearance?: string }
 
 declare global {
   interface Window {
@@ -65,7 +65,8 @@ export async function open(page: Page, start: Start): Promise<void> {
           case "current_snapshot":
             return current
           case "saved_login":
-            return login ?? null
+            // A locked login store answers only after the user has unlocked it.
+            return login === "locked" ? new Promise(() => {}) : (login ?? null)
           case "pull":
             if (nextPull) setTimeout(() => window.__EMIT__(nextPull), 10)
             return null
