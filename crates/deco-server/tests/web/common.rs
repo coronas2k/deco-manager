@@ -64,7 +64,13 @@ impl Folder {
     pub fn content(&self) -> String {
         let mut all = String::new();
         for entry in std::fs::read_dir(self.0.join("data")).unwrap() {
-            let bytes = std::fs::read(entry.unwrap().path()).unwrap();
+            let entry = entry.unwrap();
+            // Windows lets nobody read a locked file. This one is always empty.
+            if cfg!(windows) && entry.file_name() == "in-use" {
+                assert_eq!(entry.metadata().unwrap().len(), 0);
+                continue;
+            }
+            let bytes = std::fs::read(entry.path()).unwrap();
             all.push_str(&String::from_utf8_lossy(&bytes));
         }
         all

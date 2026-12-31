@@ -169,6 +169,8 @@ fn the_program() {
         command
             .args(arguments)
             .env_clear()
+            // Without it Windows has no network.
+            .envs(std::env::var_os("SystemRoot").map(|it| ("SystemRoot", it)))
             .env("DECO_DATA", &data)
             .env("DECO_LISTEN", listen)
             .stdin(Stdio::null())
