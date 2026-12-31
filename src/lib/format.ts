@@ -13,7 +13,7 @@ function withUnit(value: number, unit: string): string {
 }
 
 /** A speed test stores zero when it has no result for that direction. */
-function speedLabel(kbps: number | null): string {
+export function speedLabel(kbps: number | null): string {
   return kbps ? rateLabel(kbps) : "--"
 }
 

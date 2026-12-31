@@ -6,9 +6,7 @@ import { Button } from "~/components/ui/button"
 import { Skeleton } from "~/components/ui/skeleton"
 import type { Tone } from "~/lib/connection"
 import { rateLabel } from "~/lib/format"
-import { placeLabel } from "~/lib/nav"
 import { cn } from "~/lib/utils"
-import { useDeco } from "~/state"
 
 const TONES: Record<Tone, string> = {
   ok: "bg-ok",
@@ -35,9 +33,9 @@ export function SectionHeading(props: { title: string; count?: number; action?: 
   return (
     <div class="mb-1 flex items-center justify-between gap-6">
       <h2 class="text-[0.8125rem]/5 font-semibold">
-        {props.title}
+        {props.title}{" "}
         <Show when={props.count !== undefined}>
-          <span class="ml-2 font-normal text-muted-foreground">{props.count}</span>
+          <span class="ml-1 font-normal text-muted-foreground">{props.count}</span>
         </Show>
       </h2>
       {props.action}
@@ -212,11 +210,6 @@ export function EmptyState(props: { title: string; text: string; action?: string
       </Show>
     </div>
   )
-}
-
-export function NotBuiltYet() {
-  const deco = useDeco()
-  return <EmptyState title={placeLabel(deco.place())} text="This screen is not built yet." />
 }
 
 /** Stands in for a screen without data. A short wait shows nothing at all. */

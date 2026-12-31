@@ -22,6 +22,8 @@ type Shot = {
   /** The last button to press. */
   press?: string
   touch?: boolean
+  /** The table to scroll to its right end. */
+  table?: string
 }
 
 const failed = { status: "failed", error: "The Deco did not answer." }
@@ -60,6 +62,9 @@ const found = [
   { ip: "192.168.68.1", ssid: "Home" },
   { ip: "192.168.68.57", ssid: "" },
 ]
+
+/** Connected, but the router reported nothing. */
+const noAnswer: Partial<UiSnapshot> = { ...signedOut(), status: "connected", pulled_at_unix: PULLED_AT }
 
 const SHOTS: Shot[] = [
   { name: "overview-dark", appearance: "dark" },
@@ -121,6 +126,20 @@ const SHOTS: Shot[] = [
     screen: "Connection",
     press: "Forget saved login",
   },
+  { name: "wifi-dark", appearance: "dark", screen: "Wi-Fi" },
+  { name: "internet-dark", size: [960, 1000], appearance: "dark", screen: "Internet" },
+  { name: "not-reported-dark", size: [960, 1000], appearance: "dark", screen: "Internet", changes: noAnswer },
+  { name: "local-network-dark", size: [960, 900], appearance: "dark", screen: "Local network" },
+  {
+    name: "phone-local-network-dark",
+    size: [390, 844],
+    appearance: "dark",
+    screen: "Local network",
+    table: "Port forwarding",
+  },
+  { name: "security-dark", size: [960, 900], appearance: "dark", screen: "Security" },
+  { name: "messages-dark", appearance: "dark", screen: "Messages" },
+  { name: "about-dark", appearance: "dark", screen: "About" },
 ]
 
 for (const { name, size = [960, 640], appearance = "light", touch = false, ...shot } of SHOTS) {
@@ -128,12 +147,13 @@ for (const { name, size = [960, 640], appearance = "light", touch = false, ...sh
     test.use({ viewport: { width: size[0], height: size[1] }, hasTouch: touch })
 
     test(name, async ({ page }) => {
-      const { snapshot = recordedSnapshot(shot.changes), login = LOGIN, found, tab, screen, search, row, press } = shot
+      const { snapshot = recordedSnapshot(shot.changes), login = LOGIN, found, tab, screen, search, row, table, press } = shot
       await open(page, { snapshot, login, found, appearance })
       if (tab) await page.getByRole("navigation").getByRole("button", { name: new RegExp(`^${tab}`) }).click()
       if (screen) await show(page, screen)
       if (search) await main(page).getByRole("searchbox").fill(search)
       if (row) await main(page).getByRole(size[0] < 600 ? "button" : "option", { name: row }).click()
+      if (table) await main(page).getByRole("region", { name: table }).evaluate((it) => it.scrollBy(it.scrollWidth, 0))
       if (press) await main(page).getByRole("button", { name: press }).click()
       // No row may look hovered.
       await page.mouse.move(0, 0)
