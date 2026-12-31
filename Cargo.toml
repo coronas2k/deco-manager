@@ -37,18 +37,36 @@ keyring-core = "=1.1.1"
 windows-native-keyring-store = "=1.1.0"
 zbus-secret-service-keyring-store = { version = "=2.0.0", features = ["crypto-rust"] }
 
-# Approved for the connection to the router, not used yet.
-backon = "=1.7.1"
+# Connection to the router.
 crc32fast = "=1.5.6"
+flate2 = "=1.2.0"
 hex = "=0.4.3"
 if-addrs = "=0.16.0"
+log = "=0.4.35"
+# `ring` instead of the default `aws-lc-rs`: it needs no CMake or NASM. The rest is
+# what the algorithm list of the protocol specification needs (TRN-004), no more.
+russh = { version = "=0.67.1", default-features = false, features = [
+    "cipher-3des",
+    "cipher-aes-cbc",
+    "cipher-aes-ctr",
+    "cipher-aes-gcm",
+    "hash-sha1",
+    "kex-dh",
+    "kex-ecdh",
+    "key-ecdsa",
+    "key-rsa",
+    "ring",
+] }
+secrecy = "=0.10.3"
+sha1 = "=0.11.0"
+tokio = { version = "=1.55.1", default-features = false }
+tracing = "=0.1.45"
+
+# Approved for the connection to the router, not used yet.
+backon = "=1.7.1"
 insta = "=1.49.0"
 jiff = "=1.1.1"
-russh = "=0.67.1"
-secrecy = "=0.10.3"
 serde_with = "=3.25.0"
-sha1 = "=0.11.0"
-tracing = "=0.1.45"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
