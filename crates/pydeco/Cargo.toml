@@ -10,6 +10,8 @@ publish.workspace = true
 [features]
 # The simulated router, for tests in other crates. Never in a release build.
 simulator = []
+# The changes of rule 1 in CLAUDE.md, for the desktop app. Never in a normal build.
+safe-writes = []
 
 [dependencies]
 crc32fast.workspace = true

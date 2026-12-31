@@ -46,6 +46,8 @@ npm run tauri build -- --debug
 
 The packages are written to `target/debug/bundle/`. For Android, run `npm run tauri android build -- --debug --apk --target aarch64` (this also needs JDK 17, the Android SDK and the NDK); the APK is written to `src-tauri/gen/android/app/build/outputs/apk/universal/debug/app-universal-debug.apk`.
 
+There is also a trial build of the desktop app, for our own Decos only: `npm run tauri build -- --debug --config src-tauri/tauri.trial.conf.json`. It can switch night mode of the status light, after a switch and a question. This was tried with a simulated router only.
+
 To look at the app without a router, start it with recorded replies:
 
 ```bash

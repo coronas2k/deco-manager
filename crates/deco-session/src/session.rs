@@ -20,6 +20,9 @@ use tokio::sync::{mpsc, oneshot};
 
 use crate::login::SavedLogin;
 
+#[cfg(feature = "safe-writes")]
+pub mod changes;
+
 /// While slow reads arrive, the screens get news about this often.
 const NEWS_EVERY: Duration = Duration::from_secs(2);
 /// Lines of the call record that are kept.
@@ -95,9 +98,21 @@ pub enum Command {
     Resumed,
     Resume,
     Trust(String),
-    /// The Deco's last answer about its status light. Sends nothing.
+    /// What is known about the status light and its change. Sends nothing.
     #[cfg(feature = "safe-writes")]
-    LightReply(oneshot::Sender<Option<serde_json::Value>>),
+    Light(oneshot::Sender<changes::LightState>),
+    /// The switch for changes.
+    #[cfg(feature = "safe-writes")]
+    AllowChanges(bool),
+    /// One press of the button. `seen` is the answer on the user's screen.
+    #[cfg(feature = "safe-writes")]
+    NightMode {
+        on: bool,
+        seen: serde_json::Value,
+    },
+    /// The user has looked at an unclear change: the one with this time.
+    #[cfg(feature = "safe-writes")]
+    ForgiveChange(u64),
     LoginSaved(bool),
     Stop,
 }
@@ -157,6 +172,8 @@ pub fn session<C: Connector, S: RecordStore, U: Shell>(
         shown_at: now(),
         error: None,
         log: VecDeque::new(),
+        #[cfg(feature = "safe-writes")]
+        changes: changes::Changes::default(),
     };
     (handle, task)
 }
@@ -194,6 +211,8 @@ pub struct Task<C: Connector, S, U> {
     shown_at: Instant,
     error: Option<&'static str>,
     log: VecDeque<UiLogLine>,
+    #[cfg(feature = "safe-writes")]
+    changes: changes::Changes,
 }
 
 impl<C: Connector, S: RecordStore + Send + 'static, U: Shell> Task<C, S, U> {
@@ -283,11 +302,22 @@ impl<C: Connector, S: RecordStore + Send + 'static, U: Shell> Task<C, S, U> {
                 Err(TrustError::Storage) => Err(text::NOT_STORED),
             },
             #[cfg(feature = "safe-writes")]
-            Command::LightReply(reply) => {
-                let last = self.cache.reply(Read::LedSchedule.name());
-                let _ = reply.send(last.cloned());
+            Command::Light(answer) => {
+                let _ = answer.send(self.light());
                 Ok(())
             }
+            #[cfg(feature = "safe-writes")]
+            Command::AllowChanges(allowed) => {
+                self.changes.allow(allowed);
+                Ok(())
+            }
+            #[cfg(feature = "safe-writes")]
+            Command::NightMode { on, seen } => self.set_night_mode(on, &seen).await,
+            #[cfg(feature = "safe-writes")]
+            Command::ForgiveChange(since_ms) => self
+                .rules
+                .forgive_change(since_ms)
+                .map_err(|_| text::NOT_STORED),
             Command::LoginSaved(saved) => {
                 self.login_not_saved = !saved;
                 self.show();
@@ -363,6 +393,7 @@ impl<C: Connector, S: RecordStore + Send + 'static, U: Shell> Task<C, S, U> {
         } else if !due.is_empty()
             && self.login.is_some()
             && !self.away
+            && !self.watches_port()
             && self.rules.may_sign_in(now(), Asked::Refresh).is_ok()
         {
             self.wanted = Some(Asked::Refresh);
@@ -432,6 +463,12 @@ impl<C: Connector, S: RecordStore + Send + 'static, U: Shell> Task<C, S, U> {
         if self.link.is_none() {
             return false;
         }
+        #[cfg(feature = "safe-writes")]
+        if self.result_due() {
+            self.read_result().await;
+            self.show();
+            return true;
+        }
         match self.queue.pop_front() {
             Some(read) => self.read(read).await,
             None => return false,
@@ -450,13 +487,30 @@ impl<C: Connector, S: RecordStore + Send + 'static, U: Shell> Task<C, S, U> {
         if let State::SessionTaken { until } = self.rules.state(now()) {
             self.retry_at = Some(until);
         }
-        [self.retry_at, self.rules.idle_until()]
+        [self.retry_at, self.rules.idle_until(), self.next_look()]
             .into_iter()
             .flatten()
             .min()
     }
 
+    #[cfg(feature = "safe-writes")]
+    fn next_look(&self) -> Option<Instant> {
+        self.changes.next_look()
+    }
+
+    #[cfg(not(feature = "safe-writes"))]
+    fn next_look(&self) -> Option<Instant> {
+        None
+    }
+
+    /// After a change the port is watched, and no refresh signs in.
+    fn watches_port(&self) -> bool {
+        self.next_look().is_some()
+    }
+
     async fn on_time(&mut self) {
+        #[cfg(feature = "safe-writes")]
+        self.look_at_port().await;
         let now = now();
         if self.retry_at.is_some_and(|at| at <= now) {
             self.retry_at = None;
@@ -485,6 +539,8 @@ impl<C: Connector, S: RecordStore + Send + 'static, U: Shell> Task<C, S, U> {
 
     async fn sign_in(&mut self, asked: Asked) {
         self.wanted = None;
+        #[cfg(feature = "safe-writes")]
+        self.changes.stop_watching();
         let Some(login) = self.login.clone() else {
             return;
         };
@@ -606,9 +662,12 @@ impl<C: Connector, S: RecordStore + Send + 'static, U: Shell> Task<C, S, U> {
         }
     }
 
-    async fn read(&mut self, read: Read) {
-        let Some(link) = &mut self.link else { return };
-        let had_data = self.cache.net().clients_reported;
+    /// Asks for one value and keeps the answer. False without a new value; then the
+    /// link may be gone.
+    async fn fetch(&mut self, read: Read) -> bool {
+        let Some(link) = &mut self.link else {
+            return false;
+        };
         let result = link.read(read).await;
         let record = link.take_record();
         self.rules.request_ended(now(), result.is_ok());
@@ -618,12 +677,18 @@ impl<C: Connector, S: RecordStore + Send + 'static, U: Shell> Task<C, S, U> {
         let ok = result.is_ok();
         match result {
             Ok(reply) => self.cache.store(read.name(), reply, now(), unix_seconds()),
-            Err(ReadError::Lost(lost)) => {
-                self.drop_link(lost);
-                self.show();
-                return;
-            }
+            Err(ReadError::Lost(lost)) => self.drop_link(lost),
             Err(error) => self.cache.fail(read.name(), failure(&error), now()),
+        }
+        ok
+    }
+
+    async fn read(&mut self, read: Read) {
+        let had_data = self.cache.net().clients_reported;
+        let ok = self.fetch(read).await;
+        if self.link.is_none() {
+            self.show();
+            return;
         }
         if self.settling && read == Read::DeviceList {
             if !ok {
@@ -667,6 +732,8 @@ impl<C: Connector, S: RecordStore + Send + 'static, U: Shell> Task<C, S, U> {
     /// Ends the session in an orderly way, so that another app can have it.
     async fn close_link(&mut self) {
         self.wanted = None;
+        #[cfg(feature = "safe-writes")]
+        self.changes.stop_watching();
         self.queue.clear();
         self.settling = false;
         if let Some(link) = self.link.take() {

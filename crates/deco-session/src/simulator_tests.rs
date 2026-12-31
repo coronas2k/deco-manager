@@ -270,44 +270,81 @@ async fn a_closed_port_is_no_failed_login() {
     assert_eq!(router.counts().logins, 1);
 }
 
+/// The real sockets, SSH and file under one change, its undo and a lost answer.
 #[cfg(feature = "safe-writes")]
 #[tokio::test]
-async fn the_answer_about_the_light_is_shown_without_asking_the_deco() {
-    async fn reply(app: &App) -> Option<serde_json::Value> {
-        let (sender, reply) = tokio::sync::oneshot::channel();
-        let sent = app.session.send(Command::LightReply(sender)).await;
+async fn night_mode_goes_off_and_on_again() {
+    use crate::{LightStage, LightState};
+    use pydeco::simulator::ChangeAnswer;
+
+    const CHANGE: u16 = 0x401B;
+
+    async fn light(app: &App) -> LightState {
+        let (sender, light) = tokio::sync::oneshot::channel();
+        let sent = app.session.send(Command::Light(sender)).await;
         assert_eq!(sent, Ok(()));
-        reply.await.expect("an answer")
+        light.await.expect("an answer")
     }
+    async fn press(app: &App, on: bool) -> Result<(), &'static str> {
+        let seen = light(app).await.reply.expect("a reply");
+        let seen = crate::arguments::light_reply(&seen).expect("JSON");
+        app.session.send(Command::NightMode { on, seen }).await
+    }
+    let changes = |router: &Simulator| {
+        let requests = router.counts().requests;
+        requests.iter().filter(|it| it.opcode == CHANGE).count()
+    };
 
     let router = simulator().await;
-    let folder = TestFolder::new("light-reply");
-    let mut app = App::start(&router, &folder);
-    assert_eq!(reply(&app).await, None, "nothing was read yet");
-
-    // A form that the specification does not describe has to arrive unchanged.
+    let folder = TestFolder::new("night-mode");
+    // The answer of a real BE63, and a mesh of such units.
     let answer = serde_json::json!({
         "enable": true,
-        "enable_night_mode": 1,
-        "times": [{ "time_begin": "1320" }],
+        "enable_night_mode": true,
+        "led_individual_control": false,
+        "schedule": [],
+        "time_begin": 1320,
+        "time_end": 420,
     });
     router.set_reply(Read::LedSchedule, answer.clone());
+    let mut units = router.reply(Read::DeviceList);
+    for unit in units["device_list"].as_array_mut().expect("units") {
+        unit["device_model"] = "BE63".into();
+    }
+    router.set_reply(Read::DeviceList, units);
+    router.set_firmware(None, "1.3.5 Build 26071712 Rel. 18941");
+
+    let mut app = App::start(&router, &folder);
     app.connect(login(&router)).await.expect("accepted");
-    app.until_connected().await;
+    let shown = app.until(|s| !s.led_schedule.is_empty()).await;
+    assert_eq!(shown.led_schedule, "On · Night mode 22:00–07:00");
+    assert_eq!(light(&app).await.night_mode, Some(true));
+    assert!(press(&app, false).await.is_err(), "the switch is off");
+    app.session
+        .send(Command::AllowChanges(true))
+        .await
+        .expect("on");
+
+    assert_eq!(press(&app, false).await, Ok(()));
+    let after = light(&app).await;
+    assert_eq!(after.night_mode, Some(false));
+    assert_eq!(after.change.expect("a change").stage, LightStage::Done);
+    assert_eq!(press(&app, true).await, Ok(()));
+    assert_eq!(router.reply(Read::LedSchedule), answer, "all as before");
+    assert_eq!(changes(&router), 2);
+
+    router.change(|now| now.change = ChangeAnswer::CutAfterApplying);
+    assert_eq!(press(&app, false).await, Ok(()));
+    let stage = light(&app).await.change.expect("a change").stage;
+    assert_eq!(stage, LightStage::Checking);
+    let file = std::fs::read_to_string(folder.0.join("session.json")).expect("a file");
+    assert!(file.contains("\"wanted\""), "the note is on the disk");
     timeout(Duration::from_secs(60), async {
-        while reply(&app).await.is_none() {
-            tokio::time::sleep(Duration::from_millis(20)).await;
+        while light(&app).await.change.expect("a change").stage != LightStage::Done {
+            tokio::time::sleep(Duration::from_millis(100)).await;
         }
     })
     .await
-    .expect("the light is read");
-    assert_eq!(reply(&app).await, Some(answer));
-
-    let light = Read::LedSchedule.code();
-    let requests = router.counts().requests;
-    let asked = requests.iter().filter(|request| request.opcode == light);
-    assert_eq!(asked.count(), 1, "showing it sends nothing");
-
-    app.session.send(Command::Disconnect).await.expect("ended");
-    assert_eq!(reply(&app).await, None, "it belongs to the old session");
+    .expect("the result is read");
+    assert_eq!((changes(&router), router.counts().logins), (3, 2));
 }

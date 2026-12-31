@@ -251,6 +251,11 @@ impl Link for RouterLink {
         reply
     }
 
+    #[cfg(feature = "safe-writes")]
+    async fn change(&mut self, change: &crate::Change) -> Result<(), ReadError> {
+        self.requests.change(change).await.map(drop)
+    }
+
     fn take_record(&mut self) -> Option<CallRecord> {
         self.record.take()
     }

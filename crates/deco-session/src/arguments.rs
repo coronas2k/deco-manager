@@ -4,6 +4,10 @@
 pub const BAD_ADDRESS: &str = "Enter the IP address or name of the Deco.";
 pub const BAD_EMAIL: &str = "Enter the email address of the TP-Link account.";
 pub const BAD_PASSWORD: &str = "Enter the password of the TP-Link account.";
+#[cfg(feature = "safe-writes")]
+const BAD_REPLY: &str = "This is not an answer of the Deco.";
+#[cfg(feature = "safe-writes")]
+const LONGEST_REPLY: usize = 4096;
 pub const BAD_FINGERPRINT: &str = "This is not a fingerprint.";
 
 /// Longest name in the DNS.
@@ -62,6 +66,16 @@ pub fn fingerprint(text: String) -> Result<String, &'static str> {
     }
 }
 
+/// The answer about the light that the page showed. It is only compared with a
+/// fresh one, never sent.
+#[cfg(feature = "safe-writes")]
+pub fn light_reply(text: &str) -> Result<serde_json::Value, &'static str> {
+    if text.len() > LONGEST_REPLY {
+        return Err(BAD_REPLY);
+    }
+    serde_json::from_str(text).map_err(|_| BAD_REPLY)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -111,6 +125,15 @@ mod tests {
         assert_eq!(password(" synthetic ".into()), Ok(" synthetic ".into()));
         assert_eq!(password(String::new()), Err(BAD_PASSWORD));
         assert_eq!(password("x".repeat(1025)), Err(BAD_PASSWORD));
+    }
+
+    #[cfg(feature = "safe-writes")]
+    #[test]
+    fn light_replies() {
+        let reply = light_reply(r#"{ "enable": true }"#);
+        assert_eq!(reply, Ok(serde_json::json!({ "enable": true })));
+        assert_eq!(light_reply("{"), Err(BAD_REPLY));
+        assert_eq!(light_reply(&"1".repeat(5000)), Err(BAD_REPLY));
     }
 
     #[test]

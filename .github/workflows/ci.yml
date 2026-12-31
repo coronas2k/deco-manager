@@ -124,7 +124,7 @@ jobs:
       - run: cargo clippy --locked --workspace --all-targets --features deco/safe-writes -- -D warnings
       - run: cargo test --locked --workspace
       - run: cargo test --locked -p deco --features recorded-replies
-      - run: cargo test --locked -p deco -p deco-session --features deco/safe-writes
+      - run: cargo test --locked -p deco -p deco-session -p pydeco --features deco/safe-writes
       - name: Check that the generated types are committed
         if: runner.os == 'Linux'
         run: test -z "$(git status --porcelain src/bindings)"

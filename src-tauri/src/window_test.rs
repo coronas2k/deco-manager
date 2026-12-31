@@ -37,6 +37,8 @@ fn the_window_with_a_simulated_router() {
     assert!(!tauri::is_dev(), "add --features tauri/custom-protocol");
 
     let router = Arc::new(block_on(Simulator::start()).expect("a simulated router"));
+    #[cfg(feature = "safe-writes")]
+    be_a_known_mesh(&router);
     let login = SavedLogin {
         host: router.address().into(),
         email: router.email().into(),
@@ -65,6 +67,22 @@ fn the_window_with_a_simulated_router() {
         assert!(closed.elapsed() < Duration::from_secs(1), "session is free");
         std::thread::sleep(Duration::from_millis(10));
     }
+}
+
+/// Units and a light that the trial build may change.
+#[cfg(feature = "safe-writes")]
+fn be_a_known_mesh(router: &Simulator) {
+    use pydeco::Read;
+    let mut units = router.reply(Read::DeviceList);
+    for unit in units["device_list"].as_array_mut().expect("units") {
+        unit["device_model"] = "BE63".into();
+    }
+    router.set_reply(Read::DeviceList, units);
+    router.set_firmware(None, "1.3.5 Build 26071712 Rel. 18941");
+    let mut light = router.reply(Read::LedSchedule);
+    light["led_individual_control"] = false.into();
+    light["schedule"] = Vec::<bool>::new().into();
+    router.set_reply(Read::LedSchedule, light);
 }
 
 fn write_changes(router: &Simulator, mut log: std::fs::File) {

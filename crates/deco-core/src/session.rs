@@ -14,6 +14,7 @@ use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
 /// Time between the start or end of one attempt and the next one.
 pub const SPACING: Duration = Duration::from_secs(5);
@@ -35,6 +36,39 @@ pub struct Record {
     pub login_started_ms: Option<u64>,
     /// The trusted host key of each router address.
     pub trusted_keys: BTreeMap<String, String>,
+    /// A change of the router whose result is not known or not clear. Only a build
+    /// with `safe-writes` makes one, but every build keeps it: an app without that
+    /// feature uses the same file.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub change: Option<ChangeNote>,
+}
+
+/// Written before a change goes out (WSF-041). While it exists, no other change
+/// is sent. Holds no secret.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ChangeNote {
+    pub since_ms: u64,
+    /// The router that got it.
+    pub host_key: String,
+    pub before: Value,
+    pub wanted: Value,
+    /// Why the user has to look at it. `None`: a read has to show the result.
+    pub unclear: Option<Unclear>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Unclear {
+    /// The router still had the old values.
+    NotApplied,
+    /// Neither the old values nor the wanted ones.
+    Different,
+    /// The router did not tell its values.
+    NotRead,
+    /// Another router answered.
+    OtherRouter,
+    /// The record could not be read, so it might have held a note.
+    RecordUnreadable,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -173,6 +207,13 @@ impl<S: RecordStore> Session<S> {
                 lock: Some(Lock {
                     reason: LockReason::RecordUnreadable,
                     since_ms: now_ms,
+                }),
+                change: Some(ChangeNote {
+                    since_ms: now_ms,
+                    host_key: String::new(),
+                    before: Value::Null,
+                    wanted: Value::Null,
+                    unclear: Some(Unclear::RecordUnreadable),
                 }),
                 ..Record::default()
             },
@@ -363,6 +404,55 @@ impl<S: RecordStore> Session<S> {
         self.store.save(&record).map_err(|_| TrustError::Storage)?;
         self.record = record;
         self.seen_key = None;
+        Ok(())
+    }
+
+    pub fn change(&self) -> Option<&ChangeNote> {
+        self.record.change.as_ref()
+    }
+
+    /// Call it directly before a change goes out. After an error it must not.
+    pub fn change_goes_out(&mut self, note: ChangeNote) -> Result<(), StorageError> {
+        if self.record.change.is_some() {
+            return Err(StorageError);
+        }
+        self.save_change(Some(note))
+    }
+
+    /// The result is known: the router refused the change, or a read showed it.
+    /// If this cannot be saved, the next start reads the result once more.
+    pub fn change_ended(&mut self) -> Result<(), StorageError> {
+        let saved = self.save_change(None);
+        self.record.change = None;
+        saved
+    }
+
+    /// Only the user can end this. If it cannot be saved, the next start reads the
+    /// result once more.
+    pub fn change_unclear(&mut self, why: Unclear) -> Result<(), StorageError> {
+        if let Some(note) = &mut self.record.change {
+            note.unclear = Some(why);
+        }
+        self.store.save(&self.record)
+    }
+
+    /// `since_ms` is that of the change the user looked at (WSF-111).
+    pub fn forgive_change(&mut self, since_ms: u64) -> Result<(), StorageError> {
+        match self.change() {
+            Some(note) if note.unclear.is_some() && note.since_ms == since_ms => {
+                self.save_change(None)
+            }
+            _ => Ok(()),
+        }
+    }
+
+    fn save_change(&mut self, change: Option<ChangeNote>) -> Result<(), StorageError> {
+        let record = Record {
+            change,
+            ..self.record.clone()
+        };
+        self.store.save(&record)?;
+        self.record = record;
         Ok(())
     }
 

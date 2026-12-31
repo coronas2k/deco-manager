@@ -162,6 +162,16 @@ pub trait Link: Send + 'static {
     /// runs to its end, and the next one waits for it.
     fn read(&mut self, read: Read) -> impl Future<Output = Result<Value, ReadError>> + Send;
 
+    /// Sends one change and waits for the answer, like a read. `Ok` means that the
+    /// router accepted it, not that it did it: only a read shows that. After any
+    /// error but `ErrorCode` nobody knows whether it was applied. Never send it a
+    /// second time.
+    #[cfg(feature = "safe-writes")]
+    fn change(
+        &mut self,
+        change: &crate::Change,
+    ) -> impl Future<Output = Result<(), ReadError>> + Send;
+
     /// The record of the last finished [`read`](Link::read), once.
     fn take_record(&mut self) -> Option<CallRecord>;
 

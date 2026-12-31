@@ -15,7 +15,12 @@
           "description": "Commands of the build with safe-writes",
           "windows": ["main"],
           "platforms": ["linux", "macOS", "windows"],
-          "permissions": ["allow-light-reply"]
+          "permissions": [
+            "allow-light-state",
+            "allow-allow-changes",
+            "allow-set-night-mode",
+            "allow-clear-change"
+          ]
         }
       ]
     }

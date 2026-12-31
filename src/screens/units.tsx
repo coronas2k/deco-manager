@@ -14,7 +14,7 @@ import {
   ValueRow,
   Values,
 } from "~/components/parts"
-import { LightReply } from "~/components/light-reply"
+import { LightTrial } from "~/components/light-trial"
 import { SplitView } from "~/components/split-view"
 import { Badge } from "~/components/ui/badge"
 import { Button } from "~/components/ui/button"
@@ -196,7 +196,7 @@ function AllDetail() {
         <ValueRow label="Auto-update" value={snap().auto_update} />
         <ValueRow label="Scheduled reboot" value={snap().reboot_schedule} />
       </Values>
-      {trialBuild && <LightReply />}
+      {trialBuild && <LightTrial />}
       <section class="min-w-0">
         <SectionHeading title="Firmware" />
         <Show

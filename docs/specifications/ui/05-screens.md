@@ -464,7 +464,7 @@ Requirement: UI-951. One column. Works in every state.
 | 3 | Writes | "None" |
 | 4 | Refresh | "On connect, every 30 s (auto-refresh on), and on Refresh data now" or "On connect and on Refresh data now (auto-refresh off)" (local setting) |
 
-Below: "Deco shows information from your router. It cannot change router settings."
+Below: "Deco shows information from your router. It cannot change router settings." A build with `safe-writes` names its changes in row 3 and in this sentence instead.
 
 ## Needs new data
 

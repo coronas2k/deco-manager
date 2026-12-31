@@ -186,16 +186,38 @@ async fn forget_login(logins: State<'_, Logins>) -> Result<(), String> {
     }
 }
 
-/// The Deco's last answer about its status light, word for word except for secret
-/// fields, which `pydeco` removes from every reply. Asks the Deco nothing.
+/// What is known about the status light and its change. Asks the Deco nothing.
 #[cfg(feature = "safe-writes")]
 #[tauri::command]
-async fn light_reply(session: State<'_, Handle>) -> Result<Option<String>, String> {
-    let (sender, reply) = tokio::sync::oneshot::channel();
-    session.send(Command::LightReply(sender)).await?;
-    // Text, because the page would turn 1320.0 into 1320.
-    let reply = reply.await.ok().flatten();
-    Ok(reply.map(|reply| format!("{reply:#}")))
+async fn light_state(session: State<'_, Handle>) -> Result<deco_session::LightState, String> {
+    let (sender, light) = tokio::sync::oneshot::channel();
+    session.send(Command::Light(sender)).await?;
+    light
+        .await
+        .map_err(|_| deco_session::text::CLOSING.to_owned())
+}
+
+/// The switch for changes. It is off at every start.
+#[cfg(feature = "safe-writes")]
+#[tauri::command]
+async fn allow_changes(session: State<'_, Handle>, allowed: bool) -> Result<(), String> {
+    Ok(session.send(Command::AllowChanges(allowed)).await?)
+}
+
+/// Sends one change at most. An error means that nothing was sent; the result is
+/// in `light_state`. `seen` is the answer that was on the screen.
+#[cfg(feature = "safe-writes")]
+#[tauri::command]
+async fn set_night_mode(session: State<'_, Handle>, on: bool, seen: String) -> Result<(), String> {
+    let seen = arguments::light_reply(&seen)?;
+    Ok(session.send(Command::NightMode { on, seen }).await?)
+}
+
+/// The user has looked at the unclear change with this time.
+#[cfg(feature = "safe-writes")]
+#[tauri::command]
+async fn clear_change(session: State<'_, Handle>, since_ms: u64) -> Result<(), String> {
+    Ok(session.send(Command::ForgiveChange(since_ms)).await?)
 }
 
 /// Starts the session and, with a saved login, one sign-in. The login store can
@@ -317,7 +339,13 @@ fn app<R: RecordStore + Send + 'static>(
             saved_login,
             forget_login,
             #[cfg(feature = "safe-writes")]
-            light_reply
+            light_state,
+            #[cfg(feature = "safe-writes")]
+            allow_changes,
+            #[cfg(feature = "safe-writes")]
+            set_night_mode,
+            #[cfg(feature = "safe-writes")]
+            clear_change
         ])
         .build(tauri::generate_context!())
         .expect("error while starting Deco")

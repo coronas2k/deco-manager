@@ -56,6 +56,8 @@ type Start = {
 declare global {
   interface Window {
     __CALLS__: Call[]
+    /** What the other commands answer. A test may change it. */
+    __ANSWERS__: Record<string, unknown>
     __EMIT__: (snap: UiSnapshot) => void
     /** Android's Back. False when the app does not listen, and Android would close it. */
     __BACK__: () => boolean
@@ -120,9 +122,10 @@ export async function open(page: Page, start: Start): Promise<void> {
             login = null
             return null
           default:
-            return answers?.[cmd] ?? null
+            return window.__ANSWERS__[cmd] ?? null
         }
       }
+      window.__ANSWERS__ = answers ?? {}
       Object.assign(window, {
         __TAURI_INTERNALS__: {
           invoke,

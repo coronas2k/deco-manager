@@ -129,6 +129,11 @@ impl<S: AsyncRead + AsyncWrite + Unpin> Host<'_, S> {
         });
         sleep(now.delay).await;
 
+        #[cfg(feature = "safe-writes")]
+        if packet.opcode == 0x401B {
+            return self.change(packet, now);
+        }
+
         let known = read.and_then(|read| lock(&self.shared.replies).get(&read).cloned());
         let document = if packet.opcode == 1 {
             self.session()?
@@ -198,6 +203,41 @@ impl<S: AsyncRead + AsyncWrite + Unpin> Host<'_, S> {
         } else {
             self.send(&answer, RECEIVED, 0, 0, b"", now.compressed);
         }
+        self.answer = Some(answer);
+        Ok(())
+    }
+
+    /// The one change this router knows. It takes over exactly what the body says.
+    #[cfg(feature = "safe-writes")]
+    fn change(&mut self, packet: &Packet<'_>, now: &Behaviour) -> Result<(), End> {
+        use super::ChangeAnswer as Does;
+        let body: serde_json::Value = serde_json::from_slice(packet.slice).unwrap_or_default();
+        let mut params = body["params"].clone();
+        let good = body["operation"] == "set" && params.is_object();
+        let code = match now.change {
+            Does::ErrorCode(code) => code,
+            _ if good => 0,
+            _ => 1,
+        };
+        let applies = !matches!(now.change, Does::AcceptOnly | Does::CutWithoutApplying);
+        if code == 0 && applies {
+            if now.change == Does::ApplyMore {
+                params["time_end"] = 1.into();
+            }
+            lock(&self.shared.replies).insert(Read::LedSchedule, params);
+        }
+        match now.change {
+            Does::Silent => return Ok(()),
+            Does::CutAfterApplying | Does::CutWithoutApplying => return Err(End::Cut),
+            _ => {}
+        }
+        let answer = Answer {
+            opcode: packet.opcode,
+            transaction: packet.transaction,
+            document: json!({ "error_code": code }).to_string().into_bytes(),
+            fault: None,
+        };
+        self.send(&answer, RECEIVED, 0, 0, b"", now.compressed);
         self.answer = Some(answer);
         Ok(())
     }

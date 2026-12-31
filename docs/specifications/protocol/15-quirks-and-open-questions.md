@@ -127,6 +127,7 @@ The specification follows the code in each row.
 | Q-52 | Bodies for VPN, MAC clone, WAN port, VLAN and dynamic DNS come from the vendor's app or upstream. They were never sent. | W |
 | Q-53 | Batch changes and schedules: single parts were tried with a person present. Long unattended use was not. | W |
 | Q-54 | On a tri-band unit that reports a guest network on 6 GHz (seen on a BE63 with firmware 1.3.5), which band keys must the guest switch `0x4008` carry? The catalogue names only `band2_4` and `band5_1`. | W |
+| Q-55 | A BE63 with firmware 1.3.5 reports two keys more for its light than the catalogue lists: `led_individual_control` (false) and `schedule` (an empty list). WCT-123 says that the body repeats the whole read, the table lists four keys. The trial sends all six as read. Does the unit take them? | W |
 
 ### 5.4 Platforms
 

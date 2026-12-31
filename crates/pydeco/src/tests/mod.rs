@@ -1,6 +1,8 @@
 //! The client against the simulated router. The numbers (T-002 and so on) are
 //! those of `docs/specifications/protocol/14-test-and-simulator.md`.
 
+#[cfg(feature = "safe-writes")]
+mod changing;
 mod leaks;
 mod reading;
 mod sign_in;
