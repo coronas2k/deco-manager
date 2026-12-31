@@ -209,6 +209,12 @@ test.describe("Deco units", () => {
   })
 })
 
+/** Where the text of each section starts: its heading, then its rows, or the one sentence in their place. */
+const sections = (page: Page) =>
+  main(page)
+    .locator("section")
+    .evaluateAll((all) => all.map((it) => (it as HTMLElement).innerText.replace(/\s+/g, " ").trim()))
+
 test.describe("Wi-Fi", () => {
   test("shows networks, bands and radio in order", async ({ page }) => {
     await connected(page)
@@ -310,8 +316,100 @@ test.describe("Internet", () => {
   })
 })
 
+test.describe("Local network", () => {
+  const cells = (page: Page, name: string) =>
+    main(page)
+      .getByRole("table", { name })
+      .locator("tr")
+      .evaluateAll((all) => all.map((row) => [...row.children].map((it) => it.textContent)))
+
+  test("shows the router and four tables", async ({ page }) => {
+    await connected(page)
+    await show(page, "Local network")
+    expect(await rows(main(page))).toEqual([
+      "LAN IP: 192.168.68.1 · 255.255.252.0",
+      "DHCP Pool: 192.168.68.50 – 192.168.71.250 · GW 192.168.68.1",
+      "UPnP: On",
+      "SIP ALG: On",
+    ])
+    await expect(main(page).getByRole("columnheader")).toHaveCount(17)
+    expect(await cells(page, "DHCP leases")).toEqual([
+      ["Name", "IP", "MAC", "Lease"],
+      ["Workstation ETH", "192.168.68.81", "20-43-A8-C7-62-2B", expect.stringMatching(/12/)],
+    ])
+    expect(await cells(page, "DHCP reservations")).toEqual([
+      ["Name", "IP", "MAC"],
+      ["Workstation ETH", "192.168.68.81", "20-43-A8-C7-62-2B"],
+    ])
+    expect(await cells(page, "Port forwarding")).toEqual([
+      ["Service", "Protocol", "External", "Internal", "Status"],
+      ["WireGuard", "UDP", "51820", "192.168.68.81:51820", "Enabled"],
+    ])
+    expect(await cells(page, "Static routes")).toEqual([
+      ["Name", "Network", "Gateway", "Interface", "Status"],
+      ["Lab Subnet", "10.20.0.0 / 255.255.255.0", "192.168.68.254", "LAN", "Enabled"],
+    ])
+  })
+
+  test("falls back to the plain address and to a dash", async ({ page }) => {
+    const [rule] = recordedSnapshot().port_forwarding
+    await connected(page, {
+      lan_config: "",
+      lan: "10.0.0.1",
+      port_forwarding: [{ ...rule, enabled: false }, { ...rule, protocol: "", enabled: null }],
+    })
+    await show(page, "Local network")
+    expect(await rows(main(page))).toContain("LAN IP: 10.0.0.1")
+    const rules = await cells(page, "Port forwarding")
+    expect(rules[1].at(-1)).toBe("Disabled")
+    expect([rules[2][1], rules[2].at(-1)]).toEqual(["—", "—"])
+  })
+
+  test("tells an empty table from one that was not reported", async ({ page }) => {
+    await nothing(page)
+    await show(page, "Local network")
+    expect((await sections(page)).slice(1)).toEqual([
+      "DHCP leases Not reported",
+      "DHCP reservations Not reported",
+      "Port forwarding Not reported",
+      "Static routes Not reported",
+    ])
+    await emit(
+      page,
+      recordedSnapshot({ dhcp_leases: [], reservations: [], port_forwarding: [], static_routes: [] }),
+    )
+    await expect(main(page)).toContainText("No static routes")
+    await expect(main(page).getByRole("table")).toHaveCount(0)
+    expect((await sections(page)).slice(1)).toEqual([
+      "DHCP leases 0 No active DHCP leases",
+      "DHCP reservations 0 No address reservations",
+      "Port forwarding 0 No port forwarding rules",
+      "Static routes 0 No static routes",
+    ])
+  })
+
+  test("scrolls a wide table by keyboard, and only the table", async ({ page }) => {
+    const [route] = recordedSnapshot().static_routes
+    for (const [width, height] of [
+      [860, 600],
+      [390, 844],
+    ]) {
+      await page.setViewportSize({ width, height })
+      await connected(page, { static_routes: [{ ...route, name: "Lab", interface: "a-very-long-interface-name-for-a-bridge-0123456789" }] })
+      await show(page, "Local network")
+      const region = main(page).getByRole("region", { name: "Static routes" })
+      await expect(region).toHaveAttribute("tabindex", "0")
+      await region.focus()
+      await page.keyboard.press("ArrowRight")
+      await page.clock.runFor(500)
+      await expect.poll(() => region.evaluate((it) => it.scrollLeft)).toBeGreaterThan(0)
+      expect(await main(page).evaluate((it) => it.scrollWidth <= it.clientWidth)).toBe(true)
+    }
+  })
+})
+
 // What every one of these screens has to do. A new screen is added to this list.
-const SCREENS = ["Deco units", "Wi-Fi", "Internet"]
+const SCREENS = ["Deco units", "Wi-Fi", "Internet", "Local network"]
 
 const long = "Very-long-name-without-a-space-0123456789-0123456789-0123456789-01"
 const arabic = "الطابق الثالث"
