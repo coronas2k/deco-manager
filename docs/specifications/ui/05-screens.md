@@ -219,7 +219,7 @@ Same split as Clients. The list has one listbox: "All Decos" first (selected at 
 | 5 | Maintenance | Scheduled reboot | `snap.reboot_schedule` | text |
 | 6 | Firmware | one row per entry | `snap.firmware_list[].model`, `snap.firmware_list[].hardware` as label; `snap.firmware_list[].current_version`, `snap.firmware_list[].need_upgrade`, `snap.firmware_list[].new_version` as value | "BE63 · 1.0": "1.3.4 …", then "Update …", "Update available" or "Up to date"; version missing "—"; model missing "Deco" |
 
-**Empty**: `snap.units_reported` false: "Not reported" in the list, "All Decos" still works. Reported and none: "No Deco units are connected to this network." `snap.firmware_reported` false or an empty list: "Not reported".
+**Empty**: `snap.units_reported` false: "Not reported" in the list, "All Decos" still works. Reported and none: "No Deco units are connected to this network." `snap.firmware_reported` false or an empty list: "Not reported". The app never sends the read for this list (WCT-170), so with a real Deco it is always "Not reported".
 
 ## Wi-Fi
 
@@ -391,7 +391,7 @@ Title: `new_client` becomes "New device joined", `firmware_upgrade` becomes "Fir
 
 Order as received. Rows are an `<ul>`, not clickable; reading here does not mark anything as read on the Deco.
 
-**Empty**: `snap.messages_reported` false: "Not reported". List empty and `snap.message_count` above 0: "3 messages" with caption "The Deco reported a count but no text." List empty and count 0: "No messages".
+**Empty**: `snap.messages_reported` false: "Not reported". This is what a real Deco shows for now: the app does not send the read, because it may mark the messages as read (WCT-162). Text: "Deco does not ask for messages, because reading them might mark them as read." List empty and `snap.message_count` above 0: "3 messages" with caption "The Deco reported a count but no text." List empty and count 0: "No messages".
 
 ## Connection
 
