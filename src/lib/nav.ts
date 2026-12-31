@@ -77,3 +77,12 @@ export function backTrail(trail: Trail, phone: boolean): Trail | null {
   if (visiblePlace(trail, phone).screen === "overview") return null
   return phone && trail.length > 1 ? trail.slice(0, -1) : trailTo("overview")
 }
+
+/**
+ * The way after an item was chosen in a list that shows its details beside it.
+ * The list stays on the way, so that Back finds it if the window becomes a phone layout.
+ */
+export function withItem(trail: Trail, item: string): Trail {
+  const last = trail[trail.length - 1]
+  return [...(last.item === undefined ? trail : trail.slice(0, -1)), { ...last, item }]
+}

@@ -8,7 +8,7 @@ import type { UiSnapshot } from "~/bindings/UiSnapshot"
 import * as backend from "~/lib/backend"
 import { connectionView } from "~/lib/connection"
 import { emptySnapshot } from "~/lib/empty-snapshot"
-import { type Place, type ScreenId, type Tab, type Trail, backTrail, currentTab, trailTo, visiblePlace } from "~/lib/nav"
+import { type Place, type ScreenId, type Tab, type Trail, backTrail, currentTab, trailTo, visiblePlace, withItem } from "~/lib/nav"
 
 const REFRESH_EVERY_MS = 15_000
 const REFRESH_LIMIT_MS = 30_000
@@ -144,6 +144,12 @@ export function createDeco() {
     }
     go([...trail(), next], true)
   }
+  /** An item of a list with details. On a phone the details are a screen of their own. */
+  const choose = (item: string) => {
+    if (phone()) return push({ ...place(), item })
+    left.splice(trail().length - 1)
+    setTrail(withItem(trail(), item))
+  }
   const back = () => {
     const next = backTrail(trail(), phone())
     if (!next) return
@@ -216,6 +222,7 @@ export function createDeco() {
     canGoBack,
     open,
     push,
+    choose,
     back,
     chooseTab,
   }
