@@ -299,6 +299,11 @@ fn on_event(app: &AppHandle, event: RunEvent) {
             event: tauri::WindowEvent::Suspended,
             ..
         } => drop(app.state::<Handle>().post(Command::Suspended)),
+        #[cfg(target_os = "android")]
+        RunEvent::WindowEvent {
+            event: tauri::WindowEvent::Resumed,
+            ..
+        } => drop(app.state::<Handle>().post(Command::Resumed)),
         _ => {}
     }
 }

@@ -668,6 +668,41 @@ async fn a_phone_app_frees_the_session_and_comes_back_once() {
     }
 }
 
+/// Android can pause the app without hiding the page, and tells about a normal
+/// return twice, in either order.
+#[tokio::test(start_paused = true)]
+async fn the_system_and_the_page_count_as_one_return() {
+    let app = App::connected(&world()).await;
+    app.send(Command::Suspended).await.expect("suspended");
+    app.send(Command::Resumed).await.expect("resumed");
+    app.wait(10).await;
+    assert_eq!((app.attempts(), app.open()), (2, 1));
+
+    for page_first in [true, false] {
+        let app = App::connected(&world()).await;
+        app.send(Command::Suspended).await.expect("suspended");
+        app.send(Command::Leave).await.expect("leave");
+        app.script(before(SignInError::Discover(DiscoverError::NoAnswer)));
+        for page in [page_first, !page_first] {
+            let command = if page {
+                Command::Resume
+            } else {
+                Command::Resumed
+            };
+            app.send(command).await.expect("a return");
+            app.wait(10).await;
+        }
+        assert_eq!(app.attempts(), 2, "page first: {page_first}");
+    }
+
+    // The user's own pause outlives a return.
+    app.send(Command::Pause).await.expect("pause");
+    app.send(Command::Leave).await.expect("leave");
+    app.send(Command::Resumed).await.expect("resumed");
+    app.send(Command::Resume).await.expect("a return");
+    assert_eq!(app.state(), UiConnectionState::Paused);
+}
+
 #[tokio::test(start_paused = true)]
 async fn disconnect_clears_everything_but_the_saved_login() {
     let app = App::connected(&world()).await;

@@ -74,7 +74,7 @@ Text for the key: "Deco connects to your Deco router on this network to show its
 
 The router has one admin session. On a phone the TP-Link Deco app may be opened a second later, on the same phone, so the session must be free by then. Phones also stop our connections without notice.
 
-1. **Leaving.** When the page becomes hidden, stop refreshing and end the router session. On Android, Tauri's `WindowEvent::Suspended` ends it as well, in case that signal does not arrive.
+1. **Leaving.** When the page becomes hidden, stop refreshing and end the router session. On Android, Tauri's `WindowEvent::Suspended` ends it as well, in case that signal does not arrive, and `WindowEvent::Resumed` counts as the return. Both signals together make one attempt.
 2. **Do not react to `Suspended` alone on iOS.** It also fires for system questions, such as the local network one, so iOS ignores it. A question must not cancel a sign-in: on both systems a running sign-in goes on through `Suspended`, and a hidden page stops it only as long as no password was sent.
 3. **Returning.** Treat the old connection as dead. Show the last data with its time, then reconnect once. A lock, a changed host key, a pause by the user or the wait after another app took the session still apply.
 4. **Not at home.** A phone changes networks all day. Before a password is sent, the device must answer on the Deco port and show the host key we already trust. If it does not answer, show "Can't reach your Deco" and wait for the user. Do not count it as a failed login.
