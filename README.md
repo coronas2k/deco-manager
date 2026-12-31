@@ -1,8 +1,8 @@
 # Deco
 
-Deco shows what your TP-Link Deco mesh Wi-Fi is doing. It runs on macOS, Windows, Linux, Android and iOS, talks to the router directly on your home network, and only reads: it cannot change a router setting. It is not made by TP-Link.
+Deco shows what your TP-Link Deco mesh Wi-Fi is doing. It runs on macOS, Windows, Linux, Android and iOS, or [in a browser](#in-a-browser) from a computer at home. It talks to the router directly on your home network, and only reads: it cannot change a router setting. It is not made by TP-Link.
 
-> **Status: in development.** There is no release yet. A web version, for a browser on your home network, is planned. The screens are built and tested with recorded router replies and against a simulated router. Nothing here was ever tried on a real router. The first version, for macOS only, still works and is kept in [`archive/`](archive/README.md).
+> **Status: in development.** There is no release yet. The screens are built and tested with recorded router replies and against a simulated router, and so is the web version. Nothing here was ever tried on a real router. The first version, for macOS only, still works and is kept in [`archive/`](archive/README.md).
 
 ## What it shows
 
@@ -52,6 +52,73 @@ To look at the app without a router, start it with recorded replies:
 npm run tauri dev -- --features recorded-replies
 ```
 
+## In a browser
+
+A small server runs on one computer in your home network, such as a home server, and shows the same ten screens to every browser at home. Everybody shares its one connection to the Deco. It is made for one household: do not open it to the internet.
+
+Two passwords, two purposes: the **access password** is one you choose, at least 12 characters, and lets a browser open the server. The **TP-Link password** connects the server to the Deco. The server keeps it in memory only, so after a restart somebody types it again (or see `DECO_LOGIN_FILE`). The two must be different.
+
+### As a container
+
+You need Linux with Docker. In a copy of this repository, with the address of that computer instead of `192.0.2.10`:
+
+```bash
+echo 'DECO_LISTEN=192.0.2.10:8470' > .env
+docker compose build
+docker compose run --rm deco set-password
+docker compose up -d
+docker compose logs deco
+```
+
+Then open `https://192.0.2.10:8470`. No image is published; you build it yourself.
+
+The container uses the network of the computer itself. With a published port instead, the search for Decos finds nothing (type the address), `DECO_LISTEN` is `0.0.0.0:8470`, `DECO_HOSTS` must name the address that browsers use, and all browsers may share one count of wrong passwords.
+
+### As a plain program
+
+```bash
+npm ci
+npm run build
+cargo build --release -p deco-server
+target/release/deco-server set-password
+target/release/deco-server
+```
+
+Without settings only browsers on the same computer can open it, at `http://127.0.0.1:8470`. Set `DECO_LISTEN` for the others. It needs neither root nor a window system.
+
+### The warning about the certificate
+
+Every address but the computer's own uses HTTPS. Without a certificate of yours the server makes one, and browsers warn about it once on each device, because nobody else vouches for it. Before you go on, compare the SHA-256 fingerprint that the browser shows with the one in the log of the server. To avoid the warning, set `DECO_TLS_CERT` and `DECO_TLS_KEY`, or use a reverse proxy that has a certificate.
+
+### Behind a reverse proxy
+
+Let the server listen on loopback and name the proxy and the name that browsers use:
+
+```bash
+DECO_PROXY=127.0.0.1
+DECO_HOSTS=deco.example.com
+```
+
+The proxy must serve HTTPS, keep the `Host` header, and set `X-Forwarded-Proto` and `X-Forwarded-For`. With Caddy, `reverse_proxy 127.0.0.1:8470` does all of that. A proxy on another computer reaches the server over HTTPS, and `DECO_PROXY` is the address of that computer. The server answers only to the proxies you name.
+
+### Forgotten access password
+
+Set a new one with the same `set-password` command as at the start, then restart the server (`docker compose restart`). That signs every browser out. The old one cannot be shown: only a hash of it is kept.
+
+### Settings
+
+All are environment variables. For the container, `compose.yaml` passes the first three on.
+
+| Name | Meaning |
+|---|---|
+| `DECO_LISTEN` | Address and port. `127.0.0.1:8470` if not set |
+| `DECO_HOSTS` | Names and addresses that browsers use, separated by commas, without a port. The address in `DECO_LISTEN` is known already |
+| `DECO_PROXY` | IP addresses of your reverse proxy |
+| `DECO_DATA` | Folder for the login lock, the trusted Decos, the hash of the access password and the certificate. `/data` in the container, else `~/.local/share/deco-server` |
+| `DECO_TLS_CERT`, `DECO_TLS_KEY` | Your certificate chain and key, as PEM files |
+| `DECO_ACCESS_PASSWORD_FILE` | A file with the access password in its first line, for example a container secret. It replaces `set-password` |
+| `DECO_LOGIN_FILE` | A file with the TP-Link login: `{"host": "192.168.68.1", "email": "…", "password": "…"}`. The server reads it at start and signs in once. A refused password locks it, also after a restart |
+
 ## Sign in
 
 1. Connect the device to your home network. The app does not work from outside, and it uses no cloud.
@@ -63,11 +130,12 @@ What to know before you do:
 
 - **One place for both apps.** A Deco accepts one administrator at a time. While Deco is connected, the TP-Link Deco app may be signed out, and the other way round. Use **Pause** to let the TP-Link app in.
 - **Wrong passwords.** A router can lock an account after several of them. Deco tries a password once and then waits for you.
-- **Where the password is kept.** In the login store of the system: Keychain, Credential Manager, Secret Service or the Android Keystore. Deco never shows it and never writes it to a file of its own. If that store is missing, Deco keeps the password only until you close the app. **Forget saved login** removes it.
+- **Where the password is kept.** In the login store of the system: Keychain, Credential Manager, Secret Service or the Android Keystore. Deco never shows it and never writes it to a file of its own. If that store is missing, Deco keeps the password only until you close the app. **Forget saved login** removes it. In a browser, the server keeps it in memory and never saves it.
 
 ## Not tried yet
 
 - A real Deco router: signing in, reading, and every value on screen.
+- The web version on a real home network, with several people, a phone browser that warns about the certificate, or a real reverse proxy.
 - A real iPhone, iPad, Android phone, Mac or Windows computer.
 - A screen reader. The browser tests check names, roles, contrast, focus and target sizes, but nobody has listened to the app.
 - The system text size at 200% on a phone.
@@ -81,13 +149,15 @@ npm test                 # rules of the interface
 npm run build            # types and bundle
 npm run test:e2e         # browser tests and reference images, in the Playwright image
 cargo test --workspace   # Rust
+npm run test:server      # the web version with a simulated router; CLAUDE.md has the steps before it
+e2e/container.sh         # the container of the web version
 ```
 
 | Document | Content |
 |---|---|
 | [`docs/specifications/ui/`](docs/specifications/ui/README.md) | Screens, wording, colours, accessibility |
 | [`docs/specifications/protocol/`](docs/specifications/protocol/README.md) | How the router is read, sessions, the login lock |
-| [`docs/platforms.md`](docs/platforms.md) | What differs between the systems, and the planned web version |
+| [`docs/platforms.md`](docs/platforms.md) | What differs between the systems, and the rules of the web version |
 | [`archive/README.md`](archive/README.md) | The first version |
 
 The router code goes back to [`mthsg/pydeco`](https://github.com/mthsg/pydeco) (MIT).

@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Deco is a read-only monitor for TP-Link Deco mesh Wi-Fi, for macOS, Windows, Linux, Android and iOS, and in a browser through a small server on the home network (*planned*). It talks to the router on the local network only.
+Deco is a read-only monitor for TP-Link Deco mesh Wi-Fi, for macOS, Windows, Linux, Android and iOS, and in a browser through a small server on the home network. It talks to the router on the local network only.
 
 **Status: rewrite started.** The first version (macOS, React, Chakra UI) is frozen in `archive/` and is still the only version that was used with a real router. The rewrite uses Tauri 2, SolidJS 2, Solid UI and a Rust core. Everything marked *planned* does not exist yet. Whoever builds it removes the mark in the same commit.
 
@@ -33,6 +33,7 @@ The new connection code is written from the protocol specification, not from the
 | `src-tauri/` | Thin shell: window, commands, events, saved login (`credentials.rs`). `gen/android` is committed; `gen/apple` is *planned*, because `tauri ios init` needs a Mac |
 | `src/` | SolidJS app: `components/ui/` (Solid UI files, owned by us), `screens/`, `lib/` (rules without a screen), `state.ts` (everything the screens share), `bindings/` (generated, never edited by hand). |
 | `e2e/` | Playwright tests and screenshots. They open the built `dist/` with a stand-in for the Rust side, under the app's own content security policy. `web.ts` is the stand-in for the server; `server.e2e.ts` uses the real server and a simulated router |
+| `Dockerfile`, `compose.yaml` | The server as a container. `e2e/container.sh` checks both |
 | `archive/` | The first version. Read and port from it. Never edit it, add features to it or import from it |
 
 One Cargo workspace and one npm project, both at the root. Do not port the old LuCI HTTP code in `archive/app/src/api.rs`.
@@ -51,6 +52,7 @@ Run from the repository root.
 | Type check and build | `npm run build` |
 | Browser tests and screenshots | `npm run build && npm run test:e2e`, in the image `mcr.microsoft.com/playwright:v1.65.0-noble` |
 | Browser tests with the real server and a simulated router | `npm run build && cargo build -p deco-server --example simulated && npm run test:server`, in the same image. `DECO_TEST_SERVER` names the program if it was built elsewhere |
+| Build and check the server's container | `e2e/container.sh`. It needs Docker, uses loopback and a network that leads nowhere, and removes what it started |
 | Desktop app with the recorded replies instead of a router | `npm run tauri dev -- --features recorded-replies` |
 | The real window with the simulated router, for looking at it by hand | See `src-tauri/src/window_test.rs`. Only in a container without a network |
 | Android debug app | `npm run tauri android build -- --debug --apk --target aarch64` |
@@ -95,7 +97,7 @@ Run `npm --prefix archive/desktop ci` first. Never regenerate the archive's snap
 8. **Know the network.** Send a password only to a device whose host key is trusted. Phones change networks all day: no answer from the router is "not reachable", never a failed login.
 9. **Tests never touch the real keychain or a real router.** Use injected functions, recorded replies or a simulator.
 
-10. **Web: one server, same rules** (*planned*). A browser cannot reach the router, so a separate server program does, with the same core, the same session rules and the same screens. The desktop and phone apps never listen on the network.
+10. **Web: one server, same rules.** A browser cannot reach the router, so a separate server program does, with the same core, the same session rules and the same screens. The desktop and phone apps never listen on the network.
    - All browsers share the one router session, one lock and one snapshot. While that session is open, nothing a browser does, such as reloading or opening a second tab, causes a password attempt. After the last page has gone, the session ends, and the next visible page reconnects once for everybody, as on a phone.
    - The server listens on this computer only, unless the owner sets another address. On any other address it needs an access password and HTTPS. The router password never crosses the network unencrypted.
    - It never writes the router password to disk. Details: `docs/platforms.md`, section "Web".
@@ -103,7 +105,7 @@ Run `npm --prefix archive/desktop ci` first. Never regenerate the archive's snap
 ## Dependencies
 
 - Rust 1.95, with `resolver = "3"` and `rust-version = "1.95"` in the workspace, and a committed `Cargo.lock`. Without that resolver, Cargo picks a Tauri dependency that needs Rust 1.97.
-- Pin exact versions, in Cargo and npm.
+- Pin exact versions, in Cargo and npm, and the images in `Dockerfile` by digest.
 - Solid 2 only. Use `@lucide/solid` for icons, not `lucide-solid`. Solid UI is the only UI kit.
 - `ts-rs` generates `src/bindings/`. Set `TS_RS_LARGE_INT=number`, or 64-bit integers become `bigint`.
 - Check every new package on all five systems before adding it. Packages that only the web server needs stay out of the desktop and phone apps. Put a package that is missing on some system under a target-specific dependency.
@@ -127,7 +129,7 @@ Run `npm --prefix archive/desktop ci` first. Never regenerate the archive's snap
 
 - Run every command above that covers what you changed, on the final code.
 - Show that the recorded replies still produce the archived results. List intended differences.
-- CI builds all five systems on pull requests and on pushes to `main` and `feat/scaffold-cross-platform-app`: iOS for the simulator on a macOS runner, without signing. It creates `gen/apple` on each run until that is committed. Compare screenshots on one system only.
+- CI builds all five systems on pull requests and on pushes to `main` and `feat/scaffold-cross-platform-app`: iOS for the simulator on a macOS runner, without signing. The job `server` opens the web version in browsers and checks its container. It creates `gen/apple` on each run until that is committed. Compare screenshots on one system only.
 - Check layout changes at phone and desktop sizes.
-- State what was not tried on a real Deco or a real device. Not proven yet: the new router connection (it works against the simulated router only), whether reading messages (`0x4028`) marks them as read, and anything on Android, iOS or Windows.
+- State what was not tried on a real Deco or a real device. Not proven yet: the new router connection (it works against the simulated router only), whether reading messages (`0x4028`) marks them as read, the web version on a real home network, and anything on Android, iOS or Windows.
 - Update this file and `README.md` in the commit that makes them out of date.

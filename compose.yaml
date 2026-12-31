@@ -1,0 +1,23 @@
+# Deco in the browser, on a Linux computer at home. README.md, "In a browser", has the steps.
+services:
+  deco:
+    build: .
+    image: deco-server
+    # The search for Decos and the check of the address in the browser need the
+    # network of the computer itself.
+    network_mode: host
+    environment:
+      DECO_LISTEN: ${DECO_LISTEN:?Put DECO_LISTEN=<address of this computer>:8470 into the file .env}
+      DECO_HOSTS: ${DECO_HOSTS:-}
+      DECO_PROXY: ${DECO_PROXY:-}
+    volumes:
+      - data:/data
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    # Time to end the session with the router.
+    stop_grace_period: 10s
+
+volumes:
+  data:

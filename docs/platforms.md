@@ -1,6 +1,6 @@
 # Platforms
 
-Deco runs on macOS, Windows, Linux, Android and iOS (iPad included) from one code base. A sixth target, the [web](#web), is planned. This file holds what differs. Router behaviour is in `specifications/protocol/`, screens are in `specifications/ui/`.
+Deco runs on macOS, Windows, Linux, Android and iOS (iPad included) from one code base. A sixth target is the [web](#web). This file holds what differs. Router behaviour is in `specifications/protocol/`, screens are in `specifications/ui/`.
 
 Written on 2026-12-31 from public documentation and from test builds. Nothing here has run on a phone, on Windows or on macOS yet. See [What was checked](#what-was-checked).
 
@@ -89,7 +89,7 @@ Closing on Android and iOS is left to the system: the session has already ended 
 
 ## Web
 
-*Planned.* Deco in a browser, on any computer, tablet or phone at home, without installing an app.
+Deco in a browser, on any computer, tablet or phone at home, without installing an app.
 
 A browser cannot open the SSH connection to the router. So a small server program runs on one computer in the home network, for example a home server, holds the router session and serves the same screens. It is meant for one household. It is not a cloud service and must not be opened to the internet.
 
@@ -133,6 +133,24 @@ A browser cannot open the SSH connection to the router. So a small server progra
 | WEB-32 | No password, cookie or access token appears in logs, errors, addresses or command-line arguments |
 
 Searching for Decos uses the network of the server. In a container without the host's network it finds nothing; the address can always be typed.
+
+**How it is built**
+
+| Topic | Decision |
+|---|---|
+| Transport | Each command is `POST /api/<command>`. Snapshots come as server-sent events from `/api/snapshots`. A page holds that stream only while it is visible, so open streams are the visible pages. The server ends a stream after two minutes and the page opens a new one: a page that vanished without a word stops counting then |
+| Sign-ins | Random, kept in memory as hashes, over after 30 days or 7 days without use. A restart signs everybody out |
+| Wrong guesses | Five are free for each address, then waits that double up to five minutes |
+| Access password | At least 12 characters, kept as an Argon2id hash. It is needed on loopback too: other people may use the same computer |
+| Certificate | Made with every name in `DECO_HOSTS` and the listening address, valid for 800 days, renewed at a start in the last 90 days or when the names change. TLS 1.3 only |
+| Data folder | `session.json` (below), `access-password`, `certificate.json` and the lock file `in-use`. One server for each folder |
+| Settings | Environment variables only; `README.md` lists them. An unknown `DECO_` variable stops the start |
+
+**Limits that stay**
+
+- Cookies are shared by all ports of one host name. Another program on the same name could read the sign-in cookie, so give the server a name of its own when others run beside it.
+- Whoever controls the computer of the server controls everything it knows.
+- Behind a router or a published container port that hides addresses, all browsers share one count of wrong guesses.
 
 ## Files
 
