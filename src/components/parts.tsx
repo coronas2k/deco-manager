@@ -1,5 +1,7 @@
 import type { JSX } from "@solidjs/web"
 import { createSignal, onSettled, Show } from "solid-js"
+import { CopyButton } from "~/components/copy-button"
+import { IconDown, IconUp } from "~/components/icons"
 import { Button } from "~/components/ui/button"
 import { Skeleton } from "~/components/ui/skeleton"
 import type { Tone } from "~/lib/connection"
@@ -43,21 +45,68 @@ export function SectionHeading(props: { title: string; count?: number; action?: 
   )
 }
 
+/** The sections of a screen, below each other. */
+export function Sections(props: { children: JSX.Element }) {
+  return <div class="grid max-w-[44rem] gap-6 wide:gap-8">{props.children}</div>
+}
+
+/** A titled group of `Row` and `ValueRow`. */
+export function Values(props: { title: string; children: JSX.Element }) {
+  return (
+    <section class="min-w-0">
+      <SectionHeading title={props.title} />
+      <dl>{props.children}</dl>
+    </section>
+  )
+}
+
+type RowProps = {
+  label: string
+  caption?: string
+  /** The label is the name of a thing and may take the room that the value leaves. */
+  named?: boolean
+}
+
 /** A read-only line. Goes inside a `<dl>`. */
-export function ValueRow(props: { label: string; value: string; caption?: string }) {
+export function Row(props: RowProps & { children: JSX.Element }) {
   return (
     <div class="flex min-h-11 justify-between gap-6 border-b border-border py-3 last:border-b-0 pointer-coarse:min-h-13">
-      <dt class="max-w-[45%] shrink-0 font-medium">
-        {props.label}
+      <dt class={["font-medium", props.named ? "min-w-0" : "max-w-[45%] shrink-0"]}>
+        <bdi class="block text-left wrap-anywhere">{props.label}</bdi>
         <Show when={props.caption}>
-          <span class="block text-xs font-normal text-muted-foreground">{props.caption}</span>
+          <bdi class="block text-left text-xs font-normal wrap-anywhere text-muted-foreground">{props.caption}</bdi>
         </Show>
       </dt>
-      <dd class="min-w-0 text-right wrap-anywhere text-muted-foreground">
-        <bdi>{props.value || "Not reported"}</bdi>
+      <dd class={["flex items-start justify-end gap-2 text-right text-muted-foreground", props.named ? "shrink-0" : "min-w-0"]}>
+        {props.children}
       </dd>
     </div>
   )
+}
+
+/** A `Row` with text. `copy` is what its button copies; without it there is no button. */
+export function ValueRow(props: RowProps & { value: string; copy?: string }) {
+  let value!: HTMLElement
+  return (
+    <Row label={props.label} caption={props.caption}>
+      <bdi ref={value} class="min-w-0 wrap-anywhere">
+        {props.value || "Not reported"}
+      </bdi>
+      <Show when={props.copy}>
+        {(text) => <CopyButton text={text()} label={props.label} source={() => value} />}
+      </Show>
+    </Row>
+  )
+}
+
+/** Stands where a list or a table would be. */
+export function EmptyLine(props: { text: string }) {
+  return <p class="py-3 text-muted-foreground">{props.text}</p>
+}
+
+/** The Deco did not answer the request behind a whole screen. */
+export function NotReported() {
+  return <EmptyState title="Not reported" text="This Deco did not answer the request for this information." />
 }
 
 /** A rate that nobody reported. A screen reader would spell out the dashes. */
@@ -83,6 +132,72 @@ export function Metric(props: { label: string; kbps: number }) {
       </dd>
     </div>
   )
+}
+
+/** Up to four of `Figure`: in one row, or in two columns where that is too wide. */
+export function Figures(props: { children: JSX.Element }) {
+  return (
+    <div class="@container">
+      <dl class="grid grid-cols-2 gap-x-6 gap-y-3 @md:flex">{props.children}</dl>
+    </div>
+  )
+}
+
+/** One value of a detail, such as "12 Mbps". Null when it was not reported. */
+export function Figure(props: { label: string; value: string | null }) {
+  const parts = () => /^(\d\S*) (.+)$/.exec(props.value ?? "")
+  return (
+    <div class="min-w-18">
+      <dt class="text-xs text-muted-foreground">{props.label}</dt>
+      <dd class="text-2xl/8">
+        <Show when={props.value !== null} fallback={<NoValue />}>
+          <Show when={props.value !== "- -"} fallback={<NoRate />}>
+            <Show when={parts()} fallback={props.value}>
+              {(it) => (
+                <>
+                  {it()[1]} <span class="text-sm">{it()[2]}</span>
+                </>
+              )}
+            </Show>
+          </Show>
+        </Show>
+      </dd>
+    </div>
+  )
+}
+
+/** A missing part next to parts that are known. */
+export function NoValue() {
+  return (
+    <>
+      <span aria-hidden="true">—</span>
+      <span class="sr-only">Not reported</span>
+    </>
+  )
+}
+
+/** Both rates of a list row: down above up. */
+export function Rates(props: { down: number | null; up: number | null }) {
+  return (
+    <span class="shrink-0 text-right text-xs tabular-nums">
+      <Show when={props.down !== 0 || props.up !== 0} fallback={<span class="text-muted-foreground">Idle</span>}>
+        <span class="flex items-center justify-end gap-1">
+          <IconDown size={12} class="text-muted-foreground" />
+          <span class="sr-only">Down</span>
+          <Rate kbps={props.down} />
+        </span>
+        <span class="flex items-center justify-end gap-1">
+          <IconUp size={12} class="text-muted-foreground" />
+          <span class="sr-only">Up</span>
+          <Rate kbps={props.up} />
+        </span>
+      </Show>
+    </span>
+  )
+}
+
+function Rate(props: { kbps: number | null }) {
+  return <>{props.kbps === null ? <NoValue /> : props.kbps < 0 ? <NoRate /> : rateLabel(props.kbps)}</>
 }
 
 export function EmptyState(props: { title: string; text: string; action?: string; onAction?: () => void }) {

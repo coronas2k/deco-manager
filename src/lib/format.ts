@@ -23,17 +23,33 @@ export function speedTestLabel(down: number | null, up: number | null, whenUnix:
   return [`Down ${speedLabel(down)}`, `Up ${speedLabel(up)}`, when].filter(Boolean).join(" · ")
 }
 
-function percentText(percent: number | null): string {
-  if (percent === null || !Number.isFinite(percent) || percent < 0 || percent > 100) return "Not reported"
+function percentLabel(percent: number | null): string | null {
+  if (percent === null || !Number.isFinite(percent) || percent < 0 || percent > 100) return null
   return `${Math.round(percent)}%`
 }
 
-/** The snapshot holds the CPU as a percentage and memory as a fraction. */
-export function resourceLabel(cpu: number | null, mem: number | null): string {
-  const c = percentText(cpu)
-  const m = percentText(mem !== null && mem <= 1 ? mem * 100 : mem)
-  return c === m && c === "Not reported" ? c : `${c} / ${m}`
+/** The snapshot holds the CPU load as a percentage. Null when there is no usable value. */
+export const cpuLabel = percentLabel
+
+/** The snapshot holds the memory in use as a fraction. */
+export function memoryLabel(mem: number | null): string | null {
+  return percentLabel(mem !== null && mem <= 1 ? mem * 100 : mem)
 }
+
+export function resourceLabel(cpu: number | null, mem: number | null): string {
+  const missing = "Not reported"
+  const c = cpuLabel(cpu) ?? missing
+  const m = memoryLabel(mem) ?? missing
+  return c === m && c === missing ? c : `${c} / ${m}`
+}
+
+/** The address inside a text such as "Dynamic IP · 203.0.113.42". Empty when there is none. */
+export function addressIn(text: string): string {
+  return text.split(" · ").find((part) => IPV4.test(part) || IPV6.test(part)) ?? ""
+}
+
+const IPV4 = /^\d{1,3}(\.\d{1,3}){3}$/
+const IPV6 = /^(?=.*:.*:)[\da-f:]+(\.\d{1,3}){0,3}(\/\d{1,3})?$/i
 
 export function connLabel(iface: string): string {
   switch (iface) {
@@ -59,6 +75,48 @@ export function connLabel(iface: string): string {
     default:
       return iface
   }
+}
+
+/** The client type in words. Empty when the router gave none. */
+export function kindLabel(kind: string): string {
+  switch (kind.toLowerCase().replace(/[\s_-]/g, "")) {
+    case "phone":
+      return "Phone"
+    case "tablet":
+      return "Tablet"
+    case "laptop":
+      return "Laptop"
+    case "pc":
+    case "desktop":
+    case "computer":
+      return "PC"
+    case "printer":
+      return "Printer"
+    case "iot":
+    case "iotdevice":
+      return "IoT"
+    case "tv":
+    case "smarttv":
+    case "entertainment":
+      return "TV"
+    case "game":
+    case "gameconsole":
+    case "console":
+      return "Game console"
+    case "watch":
+    case "wearable":
+      return "Watch"
+    default:
+      return kind.replace(/_/g, " ").trim()
+  }
+}
+
+/** A made-up address that a phone or laptop uses in place of its own. */
+export function isPrivateMac(mac: string): boolean {
+  const hex = mac.replace(/[^0-9a-f]/gi, "")
+  if (hex.length !== 12) return false
+  const firstOctet = Number.parseInt(hex.slice(0, 2), 16)
+  return (firstOctet & 0x02) !== 0 && (firstOctet & 0x01) === 0
 }
 
 export function unitTitle(nickname: string, main: boolean): string {

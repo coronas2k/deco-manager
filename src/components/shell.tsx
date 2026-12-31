@@ -66,7 +66,7 @@ function Shell() {
       <div class="flex min-h-0 min-w-0 flex-col">
         <PageBar />
         <Banners />
-        <main id="content" tabindex="-1" class="scroll-area page-x min-h-0 flex-1 pt-5 pb-8 wide:pt-6 wide:pb-10">
+        <main id="content" tabindex="-1" class="scroll-area page-x min-h-0 flex-1 pt-5 pb-8 wide:pt-6 wide:pb-10 has-data-split:overflow-hidden has-data-split:p-0 has-data-split:[scrollbar-gutter:auto]">
           <Screen />
         </main>
         <Show when={deco.phone()}>

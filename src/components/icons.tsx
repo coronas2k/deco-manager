@@ -3,9 +3,11 @@ import {
   ArrowDown,
   ArrowUp,
   Bell,
+  Check,
   ChevronLeft,
   ChevronRight,
   CircleQuestionMark,
+  Copy,
   Cpu,
   Cylinder,
   Ellipsis,
@@ -69,6 +71,8 @@ export const IconDown = icon(ArrowDown)
 export const IconUp = icon(ArrowUp)
 export const IconWarning = icon(TriangleExclamationPoint)
 export const IconError = icon(OctagonExclamationPoint)
+export const IconCopy = icon(Copy)
+export const IconCheck = icon(Check)
 export const IconPhone = icon(Smartphone)
 export const IconTablet = icon(Tablet)
 export const IconLaptop = icon(Laptop)

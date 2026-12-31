@@ -72,6 +72,13 @@ export function visiblePlace(trail: Trail, phone: boolean): Place {
   return last.screen === "more" && !phone ? { screen: "overview" } : last
 }
 
+/** The way after choosing an item on the current screen, next to its list. */
+export function trailToItem(trail: Trail, item: string): Trail {
+  const last = trail[trail.length - 1]
+  const way = last.item === undefined ? trail : trail.slice(0, -1)
+  return [...way, { screen: last.screen, item }]
+}
+
 /** Where Back leads, or null when it should leave the app. */
 export function backTrail(trail: Trail, phone: boolean): Trail | null {
   if (visiblePlace(trail, phone).screen === "overview") return null
