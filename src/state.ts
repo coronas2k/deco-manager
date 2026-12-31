@@ -153,18 +153,20 @@ export function createDeco() {
 
   // The router has one admin session, and the TP-Link app may be opened next on
   // the same phone. A computer keeps its session while the window is hidden.
+  let away = false
   let leftSession = false
   const leaveScreen = () => {
-    // The user's own pause lasts across this: the session knows both.
-    if (view().state === "signed-out") return
-    leftSession = true
+    // The user's own pause lasts across this: the session knows both. It also hears
+    // of it without a session, because a saved login may be about to start one.
+    away = true
+    leftSession = view().state !== "signed-out"
     stopRefreshing()
     backend.pauseSession(true).catch(() => {})
   }
   const returnToScreen = () => {
-    if (!leftSession) return
-    leftSession = false
-    setReturning(true)
+    if (!away) return
+    away = false
+    setReturning(leftSession)
     backend.resumeSession().catch(() => setReturning(false))
   }
   createEffect(returning, (isReturning) => {

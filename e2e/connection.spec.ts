@@ -193,6 +193,16 @@ test.describe("a phone that leaves the app", () => {
     await page.getByRole("button", { name: "Resume" }).click()
     expect(await calls(page, "resume_session")).toBe(2)
   })
+
+  test("tells the session also while the login store has not answered", async ({ page }) => {
+    // The saved login can still be on its way, and must not be used unseen.
+    await open(page, { snapshot: signedOut(), login: "locked" })
+    await turn(page, "hidden")
+    expect(await sent(page, "pause_session")).toEqual([{ background: true }])
+    await turn(page, "visible")
+    expect(await calls(page, "resume_session")).toBe(1)
+    await expect(status(page)).toContainText("Signed out")
+  })
 })
 
 test("a hidden window on a computer only stops refreshing", async ({ page }) => {

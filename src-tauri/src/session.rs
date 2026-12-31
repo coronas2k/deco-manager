@@ -7,6 +7,7 @@
 
 use std::collections::VecDeque;
 use std::future::Future;
+use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
 use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -82,7 +83,7 @@ pub enum Command {
     /// A phone app left the screen.
     Leave,
     /// The system paused the app. A system question does that too, so a running
-    /// sign-in goes on.
+    /// sign-in goes on, but its password waits for `Resumed`.
     #[cfg_attr(not(target_os = "android"), allow(dead_code))]
     Suspended,
     /// The end of `Suspended`. The page may not have noticed either of them.
@@ -174,7 +175,8 @@ pub struct Task<C: Connector, S, U> {
     settling: bool,
     cache: ReadCache,
     queue: VecDeque<Read>,
-    /// A phone app that is not on the screen.
+    /// A phone app that is not on the screen. No sign-in starts then: what is
+    /// `wanted` waits for the return.
     away: bool,
     /// The page said that it left the screen, so its next `Resume` is the return.
     page_left: bool,
@@ -293,10 +295,9 @@ impl<C: Connector, S: RecordStore + Send + 'static, U: Shell> Task<C, S, U> {
             Some(_) => Asked::TypedPassword,
             None => Asked::User,
         };
-        // Pressing Connect ends the user's own pause, and nothing else.
+        // Pressing Connect ends the user's own pause, and nothing else. It can
+        // arrive after the user left, because the login store was slow.
         self.rules.resume();
-        self.away = false;
-        self.page_left = false;
         self.rules.aim_at(&login.host);
         if let Err(refusal) = self.allowed_soon(asked) {
             let current = self.login.as_ref().map_or("", |login| &login.host);
@@ -386,8 +387,11 @@ impl<C: Connector, S: RecordStore + Send + 'static, U: Shell> Task<C, S, U> {
     /// Does one thing that takes time. False when there is nothing to do.
     async fn step(&mut self) -> bool {
         if let Some(asked) = self.wanted {
+            if self.away {
+                return false;
+            }
             match self.rules.may_sign_in(now(), asked) {
-                Ok(()) => self.sign_in().await,
+                Ok(()) => self.sign_in(asked).await,
                 Err(Refusal::TooSoon { .. }) if asked != Asked::Refresh => return false,
                 Err(_) => {
                     self.wanted = None;
@@ -408,7 +412,7 @@ impl<C: Connector, S: RecordStore + Send + 'static, U: Shell> Task<C, S, U> {
 
     /// When the task has to wake up although nobody calls.
     fn wake_at(&mut self) -> Option<Instant> {
-        if let Some(asked) = self.wanted {
+        if let Some(asked) = self.wanted.filter(|_| !self.away) {
             return match self.rules.may_sign_in(now(), asked) {
                 Err(Refusal::TooSoon { until }) => Some(until),
                 _ => Some(now()),
@@ -450,7 +454,7 @@ impl<C: Connector, S: RecordStore + Send + 'static, U: Shell> Task<C, S, U> {
         }
     }
 
-    async fn sign_in(&mut self) {
+    async fn sign_in(&mut self, asked: Asked) {
         self.wanted = None;
         let Some(login) = self.login.clone() else {
             return;
@@ -471,21 +475,28 @@ impl<C: Connector, S: RecordStore + Send + 'static, U: Shell> Task<C, S, U> {
 
         // Holds the key the router showed, from the moment the password may go out.
         let password_out = OnceLock::new();
+        let suspended = AtomicBool::new(false);
+        // The password was due while the app was not on the screen.
+        let held = AtomicBool::new(false);
         let result = {
             let rules = &mut self.rules;
             let before_password = |key: Fingerprint| {
+                held.store(suspended.load(SeqCst), SeqCst);
+                if held.load(SeqCst) {
+                    return std::future::ready(Err(Stop));
+                }
                 let marked = rules.password_goes_out(unix_ms()).map_err(|_| Stop);
                 if marked.is_ok() {
                     let _ = password_out.set(key);
                 }
-                async move { marked }
+                std::future::ready(marked)
             };
             let attempt = self.router.sign_in(request, before_password);
             tokio::pin!(attempt);
             loop {
                 tokio::select! {
+                    // First whether the user left, then the next step.
                     biased;
-                    result = &mut attempt => break Some(result),
                     message = self.inbox.recv() => {
                         let Some(message) = message else { break None };
                         let interrupts = matches!(
@@ -496,7 +507,8 @@ impl<C: Connector, S: RecordStore + Send + 'static, U: Shell> Task<C, S, U> {
                             Command::Connect { .. } => {
                                 let _ = message.answer.send(Err(text::BUSY));
                             }
-                            Command::Suspended | Command::Resumed => {
+                            command @ (Command::Suspended | Command::Resumed) => {
+                                suspended.store(matches!(command, Command::Suspended), SeqCst);
                                 let _ = message.answer.send(Ok(()));
                             }
                             Command::Pull => {
@@ -511,10 +523,16 @@ impl<C: Connector, S: RecordStore + Send + 'static, U: Shell> Task<C, S, U> {
                             break None;
                         }
                     }
+                    result = &mut attempt => break Some(result),
                 }
             }
         };
 
+        let result = result.filter(|_| !held.load(SeqCst));
+        self.away = suspended.load(SeqCst);
+        if held.load(SeqCst) {
+            self.wanted = Some(asked);
+        }
         let key = password_out.get().map(Fingerprint::as_str);
         let (outcome, error) = match &result {
             Some(Ok(_)) => (Outcome::SignedIn, None),

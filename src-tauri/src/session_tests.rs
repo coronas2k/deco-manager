@@ -703,6 +703,125 @@ async fn the_system_and_the_page_count_as_one_return() {
     assert_eq!(app.state(), UiConnectionState::Paused);
 }
 
+/// The login store can answer after the user has left. What waits for it then
+/// waits for the return as well.
+#[tokio::test(start_paused = true)]
+async fn nothing_signs_in_while_a_phone_app_is_away() {
+    for leave in [Command::Leave, Command::Suspended] {
+        for start in [true, false] {
+            let app = App::start(&world());
+            let back = match leave {
+                Command::Leave => Command::Resume,
+                _ => Command::Resumed,
+            };
+            let leave = match leave {
+                Command::Leave => Command::Leave,
+                _ => Command::Suspended,
+            };
+            app.send(leave).await.expect("leave");
+            if start {
+                app.send(Command::Start(login())).await.expect("kept");
+            } else {
+                app.typed().await.expect("kept");
+            }
+            app.send(Command::Pull).await.expect("pull");
+            app.wait(1000).await;
+            assert_eq!(app.attempts(), 0, "nobody is watching");
+
+            app.send(back).await.expect("return");
+            app.wait(1000).await;
+            assert_eq!((app.attempts(), app.passwords()), (1, 1));
+            assert_eq!(app.last().status, "connected");
+        }
+    }
+}
+
+/// A password typed again ends the lock, also when the user left in between.
+#[tokio::test(start_paused = true)]
+async fn a_typed_password_keeps_its_right_until_the_return() {
+    let app = App::start(&world());
+    app.script(after(SignInError::Rejected));
+    app.typed().await.expect("accepted");
+    app.wait(10).await;
+    assert_eq!(app.state(), UiConnectionState::Locked);
+    app.send(Command::Leave).await.expect("leave");
+    app.typed().await.expect("kept");
+    app.wait(100).await;
+    assert_eq!(app.passwords(), 1);
+    app.send(Command::Resume).await.expect("return");
+    app.wait(10).await;
+    assert_eq!(app.passwords(), 2);
+    assert_eq!(app.last().status, "connected");
+}
+
+/// A question of the system pauses the app like a user who leaves. The sign-in
+/// goes on up to the password, which waits for the return.
+#[tokio::test(start_paused = true)]
+async fn the_password_waits_for_the_end_of_a_system_question() {
+    for back_before_password in [true, false] {
+        let app = App::start(&world());
+        app.script(Script {
+            waits_before_password: true,
+            ..Script::default()
+        });
+        app.typed().await.expect("accepted");
+        app.wait(1).await;
+        app.send(Command::Suspended).await.expect("suspended");
+        if back_before_password {
+            app.send(Command::Resumed).await.expect("resumed");
+        }
+        app.world.go_on.notify_one();
+        app.wait(100).await;
+        if !back_before_password {
+            assert_eq!((app.passwords(), app.lock_reason()), (0, None));
+            app.send(Command::Resumed).await.expect("resumed");
+            app.wait(100).await;
+        }
+        assert_eq!(app.passwords(), 1);
+        assert_eq!(app.attempts(), if back_before_password { 1 } else { 2 });
+        assert_eq!(app.last().status, "connected");
+        assert_eq!(lock(&app.world.saved).len(), 1);
+    }
+}
+
+/// Both are ready at the same moment.
+#[tokio::test(start_paused = true)]
+async fn leaving_comes_before_the_password() {
+    for leave in [Command::Leave, Command::Suspended] {
+        let app = App::start(&world());
+        app.script(Script {
+            waits_before_password: true,
+            ..Script::default()
+        });
+        app.typed().await.expect("accepted");
+        app.wait(1).await;
+        app.world.go_on.notify_one();
+        drop(app.session.post(leave));
+        app.wait(100).await;
+        assert_eq!((app.passwords(), app.lock_reason()), (0, None));
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_try_after_the_wait_needs_the_app_on_the_screen() {
+    let app = App::start(&world());
+    app.script(Script {
+        waits_after_password: true,
+        fails_after_password: Some(taken()),
+        ..Script::default()
+    });
+    app.typed().await.expect("accepted");
+    app.wait(1).await;
+    app.send(Command::Suspended).await.expect("suspended");
+    app.world.go_on.notify_one();
+    app.wait(1000).await;
+    assert_eq!(app.passwords(), 1, "nobody is watching");
+    app.send(Command::Resumed).await.expect("resumed");
+    app.wait(10).await;
+    assert_eq!(app.passwords(), 2);
+    assert_eq!(app.last().status, "connected");
+}
+
 #[tokio::test(start_paused = true)]
 async fn disconnect_clears_everything_but_the_saved_login() {
     let app = App::connected(&world()).await;
