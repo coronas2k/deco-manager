@@ -2,28 +2,36 @@ import type { JSX } from "@solidjs/web"
 import {
   ArrowDown,
   ArrowUp,
+  ArrowDownNarrowWide,
+  ArrowUpNarrowWide,
   Bell,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   CircleQuestionMark,
   Cpu,
   Cylinder,
   Ellipsis,
+  Eye,
+  EyeOff,
   Gamepad2,
   Globe,
   House,
   Info,
   Laptop,
+  Lock,
   type LucideIcon,
   Monitor,
   MonitorSmartphone,
   Moon,
   Network,
   OctagonExclamationPoint,
+  Pause,
   PcCase,
   Plug,
   Printer,
   RefreshCw,
+  Search,
   Shield,
   Smartphone,
   Sun,
@@ -32,6 +40,7 @@ import {
   Tv,
   Watch,
   Wifi,
+  X,
 } from "@lucide/solid"
 import { cn } from "~/lib/utils"
 
@@ -64,6 +73,16 @@ export const IconThemeDark = icon(Moon)
 export const IconRefresh = icon(RefreshCw)
 export const IconChevronRight = icon(ChevronRight)
 export const IconChevronLeft = icon(ChevronLeft)
+export const IconChevronDown = icon(ChevronDown)
+export const IconPause = icon(Pause)
+export const IconSearch = icon(Search)
+export const IconClear = icon(X)
+export const IconSortAscending = icon(ArrowUpNarrowWide)
+export const IconSortDescending = icon(ArrowDownNarrowWide)
+export const IconEye = icon(Eye)
+export const IconEyeOff = icon(EyeOff)
+export const IconInfo = icon(Info)
+export const IconLock = icon(Lock)
 export const IconMore = icon(Ellipsis)
 export const IconDown = icon(ArrowDown)
 export const IconUp = icon(ArrowUp)

@@ -87,7 +87,7 @@ Height: below 640px only the content scrolls. At 860x600 Overview shows verdict,
 
 ## Page bar status
 
-Right side, in this order: dot, state word, time, planned Pause button, Refresh button.
+Right side, in this order: dot, state word, time, Pause button (while Connected, not on phones), Refresh button.
 
 | State | Dot | Word | Time text |
 |---|---|---|---|
@@ -97,12 +97,12 @@ Right side, in this order: dot, state word, time, planned Pause button, Refresh 
 | Refreshing | ok | "Refreshing" | keeps the last time |
 | Stale | warn | "Out of date" | "Updated 18:30:00" |
 | Failed | destructive | "Connection failed" | "Updated 18:30:00" if there is data |
-| Locked, planned | destructive | "Sign-in stopped" | if there is data |
-| Paused, planned | warn | "Paused" | if there is data |
-| Waiting for the TP-Link Deco app, planned | warn | "Waiting" | if there is data |
-| Not reachable, planned | warn | "Not reachable" | if there is data |
-| Identity changed, planned | destructive | "Not trusted" | if there is data |
-| Unsupported, planned | destructive | "Not supported" | none |
+| Locked | destructive | "Sign-in stopped" | if there is data |
+| Paused | warn | "Paused" | if there is data |
+| Waiting for the TP-Link Deco app | warn | "Waiting" | if there is data |
+| Not reachable | warn | "Not reachable" | if there is data |
+| Identity changed | destructive | "Not trusted" | if there is data |
+| Unsupported | destructive | "Not supported" | none |
 
 Time is `formatClockTime(snap.pulled_at_unix)`. If it is null, leave it out. When the date is not today, show `formatTimestamp` instead, so yesterday's data is not mistaken for today's.
 
@@ -112,8 +112,8 @@ One pure function `connectionView(snap, local, now)` decides the state. Everythi
 
 | Order | State | Condition today |
 |---|---|---|
-| 1 | Planned states | `planned.connection.state` says so |
-| 2 | Connecting | `snap.status` is `connecting` |
+| 1 | Locked, paused, waiting, not reachable, identity changed, unsupported | `snap.connection.state` says so |
+| 2 | Connecting | `snap.status` is `connecting`, or a phone app came back to the screen and waits for its connection |
 | 3 | Failed | `snap.status` is `failed` |
 | 4 | Signed out | `snap.status` is `disconnected` or unknown |
 | 5 | Refreshing | `connected` and a `pull` is in flight (local flag, cleared by the next snapshot or after 30 s) |
@@ -123,26 +123,27 @@ One pure function `connectionView(snap, local, now)` decides the state. Everythi
 - Evaluate "stale" every 5 s with one timer. Auto-refresh stops while the window is hidden, so when it becomes visible again, refresh first and wait 5 s before showing "Out of date".
 - `snap.sync_summary` not empty is a separate notice (C-14) and can appear together with Connected.
 - Data is kept on Failed: only Disconnect clears it (`desktop/src-tauri/src/lib.rs`). "There is data" means `snap.pulled_at_unix` is not null.
-- Today a rejected password and a lockout also arrive as `failed`, with text in `snap.error`. Show that text as it is. Do not parse it to guess the planned states.
+- `snap.error` is shown as it is. Do not parse it to guess a state.
 
-## Planned connection contract
+## Connection contract
 
-Proposal for the connection rewrite. **None of this exists in `types.ts` today.**
+The types are `UiConnection` and `UiConnectionState` in `src/bindings/`.
 
 | Path | Type | Meaning |
 |---|---|---|
-| `planned.connection.state` | `"locked" \| "paused" \| "waiting" \| "unreachable" \| "host_key_changed" \| "unsupported" \| ""` | Empty when none applies |
-| `planned.connection.retry_at_unix` | number or null | Next automatic try, for "waiting" |
-| `planned.connection.old_fingerprint` | string | SHA-256 fingerprint trusted before |
-| `planned.connection.new_fingerprint` | string | SHA-256 fingerprint offered now |
+| `snap.connection.state` | `"locked" \| "paused" \| "waiting" \| "unreachable" \| "host_key_changed" \| "unsupported" \| ""` | Empty when none applies |
+| `snap.connection.retry_at_unix` | number or null | Next automatic try, for "waiting" |
+| `snap.connection.old_fingerprint` | string | SHA-256 fingerprint trusted before |
+| `snap.connection.new_fingerprint` | string | SHA-256 fingerprint offered now |
+| `snap.connection.login_not_saved` | boolean | Connected, but the login store refused the login |
 
-| Planned command | Used by | Note |
+| Command | Used by | Note |
 |---|---|---|
-| `pause_session` | Pause | Ends the SSH session, keeps the last data and the login |
-| `resume_session` | Resume, "Try now" | |
+| `pause_session` | Pause, and a phone app that leaves the screen (`background`) | Ends the SSH session, keeps the last data and the login |
+| `resume_session` | Resume, "Try now", and a phone app that returns | |
 | `trust_host_key` | "Trust this Deco" | Must send the fingerprint that was shown, so another key cannot be accepted by accident |
 
-These are local session decisions, not router writes. The user approved them (README, decision 4) and `CLAUDE.md` lists them. The capability file changes when they are built.
+These are local session decisions, not router writes. The user approved them (README, decision 4) and `CLAUDE.md` lists them. A command that is refused answers with a sentence, which the danger banner "The app could not do that" shows (C-14).
 
 ## Old-to-new mapping
 

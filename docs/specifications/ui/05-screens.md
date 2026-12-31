@@ -15,9 +15,9 @@ Rules for every screen:
 | Stale | Content plus warn banner |
 | Failed, with data | Content plus danger banner |
 | Failed, no data | Danger banner plus EmptyState "No data yet" |
-| Planned states | Banner from C-14, plus content if there is data. Unsupported never has data |
+| Locked, paused, waiting, not reachable, identity changed, unsupported | Banner from C-14, plus content if there is data. Unsupported never has data |
 
-While the state is Failed, Stale, or any planned state, live rates are old: Overview changes its verdict (below), and rates stay visible because the banner gives their time.
+While the state is Failed, Stale, or one of those in the last row, live rates are old: Overview changes its verdict (below), and rates stay visible because the banner gives their time.
 
 ## Overview
 
@@ -63,7 +63,7 @@ Source order is: summary block, Online clients, Details. The wide layout places 
 
 | Condition | Dot | Sentence |
 |---|---|---|
-| State is Stale, Failed or planned, and `snap.internet` is `online` | idle | "Internet was online at 18:30:00" |
+| State is Stale, Failed, or a reason to stay away from the router, and `snap.internet` is `online` | idle | "Internet was online at 18:30:00" |
 | Same, and `offline` | idle | "Internet was offline at 18:30:00" |
 | `snap.internet` is `offline` | destructive | "Internet is offline" |
 | `snap.internet` is `online` and a unit has `snap.units[].online` false | warn | "Internet is online, 1 Deco is offline" ("2 Decos are offline") |

@@ -2,6 +2,8 @@ import { expect, type Page, test as base } from "@playwright/test"
 import { readFileSync } from "node:fs"
 import type { SavedLoginView } from "../src/bindings/SavedLoginView.ts"
 import type { UiClient } from "../src/bindings/UiClient.ts"
+import type { UiConnection } from "../src/bindings/UiConnection.ts"
+import type { UiFoundDeco } from "../src/bindings/UiFoundDeco.ts"
 import type { UiSnapshot } from "../src/bindings/UiSnapshot.ts"
 import type { UiUnit } from "../src/bindings/UiUnit.ts"
 import { emptySnapshot } from "../src/lib/empty-snapshot.ts"
@@ -14,11 +16,18 @@ const recorded = JSON.parse(
 ) as UiSnapshot
 
 export function recordedSnapshot(changes: Partial<UiSnapshot> = {}): UiSnapshot {
-  return { ...structuredClone(recorded), pulled_at_unix: PULLED_AT, ...changes }
+  const { connection } = emptySnapshot()
+  return { ...structuredClone(recorded), connection, pulled_at_unix: PULLED_AT, ...changes }
 }
 
 export function signedOut(): UiSnapshot {
   return emptySnapshot()
+}
+
+/** The recorded data, and a reason to stay away from the router. */
+export function away(connection: Partial<UiConnection>, changes: Partial<UiSnapshot> = {}): UiSnapshot {
+  const status = connection.state === "paused" ? "disconnected" : "failed"
+  return recordedSnapshot({ status, ...changes, connection: { ...emptySnapshot().connection, ...connection } })
 }
 
 export function unit(changes: Partial<UiUnit>): UiUnit {
@@ -30,7 +39,16 @@ export function client(changes: Partial<UiClient>): UiClient {
 }
 
 type Call = { cmd: string; args?: unknown }
-type Start = { snapshot: UiSnapshot; login?: SavedLoginView | null | "locked"; nextPull?: UiSnapshot | null; appearance?: string }
+type Start = {
+  snapshot: UiSnapshot
+  login?: SavedLoginView | null | "locked"
+  nextPull?: UiSnapshot | null
+  appearance?: string
+  /** What a search finds, or the sentence it fails with. Without it, a search does not end. */
+  found?: UiFoundDeco[] | string
+  /** Commands that are refused, with the sentence they answer. */
+  refuse?: Record<string, string>
+}
 
 declare global {
   interface Window {
@@ -43,7 +61,7 @@ declare global {
 export async function open(page: Page, start: Start): Promise<void> {
   await page.clock.install({ time: (PULLED_AT + 5) * 1000 })
   await page.addInitScript(
-    ({ snapshot, login, nextPull, appearance }: Start) => {
+    ({ snapshot, login, nextPull, appearance, found, refuse, empty }: Start & { empty: UiSnapshot }) => {
       if (appearance) localStorage.setItem("deco-appearance", appearance)
       const callbacks = new Map<number, (payload: unknown) => void>()
       const listeners = new Map<number, number>()
@@ -56,6 +74,8 @@ export async function open(page: Page, start: Start): Promise<void> {
       }
       const invoke = async (cmd: string, args: Record<string, unknown> = {}) => {
         window.__CALLS__.push({ cmd, args })
+        const refusal = refuse?.[cmd]
+        if (refusal) throw refusal
         switch (cmd) {
           case "plugin:event|listen": {
             const id = nextId++
@@ -69,6 +89,19 @@ export async function open(page: Page, start: Start): Promise<void> {
             return login === "locked" ? new Promise(() => {}) : (login ?? null)
           case "pull":
             if (nextPull) setTimeout(() => window.__EMIT__(nextPull), 10)
+            return null
+          case "discover":
+            if (found === undefined) return new Promise(() => {})
+            if (typeof found === "string") throw found
+            return found
+          case "connect":
+            window.__EMIT__({ ...current, status: "connecting", error: "", connection: empty.connection })
+            return null
+          case "disconnect":
+            window.__EMIT__(empty)
+            return null
+          case "forget_login":
+            login = null
             return null
           default:
             return null
@@ -87,7 +120,7 @@ export async function open(page: Page, start: Start): Promise<void> {
         __TAURI_EVENT_PLUGIN_INTERNALS__: { unregisterListener: (_: string, id: number) => listeners.delete(id) },
       })
     },
-    start,
+    { ...start, empty: emptySnapshot() },
   )
   await page.goto("/")
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible()
@@ -100,6 +133,11 @@ export const connected = (page: Page, changes: Partial<UiSnapshot> = {}, start: 
 
 export async function calls(page: Page, cmd: string): Promise<number> {
   return page.evaluate((name) => window.__CALLS__.filter((call) => call.cmd === name).length, cmd)
+}
+
+/** What the app sent with each call of a command. */
+export async function sent(page: Page, cmd: string): Promise<unknown[]> {
+  return page.evaluate((name) => window.__CALLS__.filter((call) => call.cmd === name).map((call) => call.args), cmd)
 }
 
 /** Fails a test on any error, blocked style or blocked request, whatever else it checks. */
