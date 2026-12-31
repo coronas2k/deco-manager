@@ -27,6 +27,16 @@ impl SavedLogin {
     pub fn is_complete(&self) -> bool {
         !self.host.trim().is_empty() && !self.email.trim().is_empty() && !self.password.is_empty()
     }
+
+    /// The same address and email, whatever the password.
+    pub fn same_account(&self, other: &Self) -> bool {
+        self.is_for(&other.host, &other.email)
+    }
+
+    fn is_for(&self, host: &str, email: &str) -> bool {
+        let same = |a: &str, b: &str| a.trim().to_lowercase() == b.trim().to_lowercase();
+        same(&self.host, host) && same(&self.email, email)
+    }
 }
 
 /// The part of the login that the interface may see.
@@ -81,10 +91,9 @@ fn same_login(
     host: &str,
     email: &str,
 ) -> Result<SavedLogin, &'static str> {
-    let same = |a: &str, b: &str| a.trim().to_lowercase() == b.to_lowercase();
     match saved {
         None => Err(NO_SAVED_LOGIN),
-        Some(login) if same(&login.host, host) && same(&login.email, email) => Ok(login),
+        Some(login) if login.is_for(host, email) => Ok(login),
         Some(_) => Err(OTHER_LOGIN),
     }
 }

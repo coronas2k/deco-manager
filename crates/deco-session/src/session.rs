@@ -30,6 +30,7 @@ pub mod text {
     pub const NOT_CONNECTED: &str = "Not connected to a Deco.";
     pub const CLOSING: &str = "Deco is closing.";
     pub const BUSY: &str = "A sign-in is already running.";
+    pub const CONNECTED: &str = "Deco is already connected. Disconnect first to use another login.";
     pub const LOCKED: &str = "Type the password again and press Connect.";
     pub const HOST_KEY_CHANGED: &str =
         "This Deco showed another identity than before. Check it on the Connection screen.";
@@ -57,6 +58,11 @@ pub trait Shell: Send + 'static {
     fn show(&self, snapshot: UiSnapshot);
     /// Whether the user can see the app now.
     fn visible(&self) -> bool;
+    /// Whether several pages share this session. Then no Connect may replace a
+    /// session that is open or an attempt that waits: it belongs to all of them.
+    fn shared(&self) -> bool {
+        false
+    }
     /// Saves the login in the store of the system, unless the user has forgotten
     /// it since `ticket`. May take long. True when it is saved.
     fn save_login(
@@ -293,6 +299,22 @@ impl<C: Connector, S: RecordStore + Send + 'static, U: Shell> Task<C, S, U> {
             Some(_) => Asked::TypedPassword,
             None => Asked::User,
         };
+        if self.shell.shared() {
+            if self.wanted.is_some() {
+                return Err(text::BUSY);
+            }
+            match self.link.as_ref().map(Link::lost) {
+                None => {}
+                Some(Some(lost)) => self.drop_link(lost),
+                // The password is not compared: the answer would tell a page
+                // whether a guess is right.
+                Some(None) => {
+                    let current = self.login.as_ref();
+                    let same = current.is_some_and(|current| current.same_account(&login));
+                    return if same { Ok(()) } else { Err(text::CONNECTED) };
+                }
+            }
+        }
         // Pressing Connect ends the user's own pause, and nothing else. It can
         // arrive after the user left, because the login store was slow.
         self.rules.resume();

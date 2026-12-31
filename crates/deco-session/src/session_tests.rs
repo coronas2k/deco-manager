@@ -65,6 +65,7 @@ struct World {
     hidden: AtomicBool,
     saved: Mutex<Vec<(SavedLogin, u64)>>,
     login_store_locked: AtomicBool,
+    shared: AtomicBool,
 }
 
 struct FakeRouter(Arc<World>);
@@ -200,6 +201,10 @@ impl Shell for FakeShell {
     ) -> impl Future<Output = bool> + Send + 'static {
         lock(&self.0.saved).push((login, ticket));
         std::future::ready(!self.0.login_store_locked.load(SeqCst))
+    }
+
+    fn shared(&self) -> bool {
+        self.0.shared.load(SeqCst)
     }
 }
 
@@ -906,4 +911,93 @@ async fn the_end_of_the_app_frees_the_session() {
     app.send(Command::Stop).await.expect("stop");
     assert_eq!(app.open(), 0);
     assert_eq!(app.send(Command::Pull).await, Err(text::CLOSING));
+}
+
+/// The web server: several pages, one session.
+fn shared_world() -> Arc<World> {
+    let world = world();
+    world.shared.store(true, SeqCst);
+    world
+}
+
+#[tokio::test(start_paused = true)]
+async fn on_the_web_connect_leaves_an_open_session_alone() {
+    let app = App::connected(&shared_world()).await;
+    let reads = app.reads();
+    assert_eq!(app.typed().await, Ok(()), "it is there already");
+    assert_eq!(app.with_saved_login().await, Ok(()));
+    let mut guess = login();
+    guess.password = "another".into();
+    let save = Some(1);
+    let answer = app.send(Command::Connect { login: guess, save }).await;
+    assert_eq!(answer, Ok(()), "says nothing about the password");
+    let mut login = login();
+    login.host = "192.0.2.2".into();
+    let answer = app.send(Command::Connect { login, save }).await;
+    assert_eq!(answer, Err(text::CONNECTED));
+    app.wait(20).await;
+    assert_eq!((app.passwords(), app.open()), (1, 1));
+    assert_eq!(app.reads(), reads);
+    assert_eq!(app.last().status, "connected");
+    assert_eq!(app.last().host, "192.0.2.1");
+    assert!(lock(&app.world.saved).is_empty());
+}
+
+#[tokio::test(start_paused = true)]
+async fn on_the_web_two_presses_at_once_make_one_attempt() {
+    let app = App::start(&shared_world());
+    app.script(after(SignInError::Rejected));
+    // Both are in the queue before the task looks at the first.
+    let connect = || Command::Connect {
+        login: login(),
+        save: Some(0),
+    };
+    let first = app.session.post(connect());
+    let second = app.session.post(connect());
+    assert_eq!(first.await, Ok(Ok(())));
+    assert_eq!(second.await, Ok(Err(text::BUSY)));
+    app.wait(100).await;
+    assert_eq!(app.passwords(), 1);
+    assert_eq!(app.state(), UiConnectionState::Locked);
+}
+
+/// The other page pressed while the first attempt waits for its time.
+#[tokio::test(start_paused = true)]
+async fn on_the_web_a_waiting_attempt_is_not_replaced() {
+    let app = App::start(&shared_world());
+    app.script(before(SignInError::Connect(
+        ConnectFailure::NoCommonAlgorithm,
+    )));
+    app.typed().await.expect("accepted");
+    app.wait(1).await;
+    app.typed().await.expect("accepted, and waits for its time");
+    assert_eq!(app.typed().await, Err(text::BUSY));
+    app.wait(20).await;
+    assert_eq!((app.attempts(), app.passwords()), (2, 1));
+}
+
+#[tokio::test(start_paused = true)]
+async fn on_the_web_connect_replaces_a_dead_link() {
+    let app = App::connected(&shared_world()).await;
+    *lock(&app.world.lost) = Some(LinkLost::Closed);
+    app.wait(10).await;
+    assert_eq!(app.typed().await, Ok(()));
+    app.wait(10).await;
+    assert_eq!((app.passwords(), app.open()), (2, 1));
+}
+
+/// The last page went, and the next one also presses Connect.
+#[tokio::test(start_paused = true)]
+async fn on_the_web_a_return_and_a_press_make_one_attempt() {
+    let app = App::connected(&shared_world()).await;
+    app.send(Command::Leave).await.expect("leave");
+    app.wait(600).await;
+    assert_eq!((app.passwords(), app.open()), (1, 0));
+    let returned = app.session.post(Command::Resume);
+    let login = login();
+    let pressed = app.session.post(Command::Connect { login, save: None });
+    assert_eq!(returned.await, Ok(Ok(())));
+    assert_eq!(pressed.await, Ok(Err(text::BUSY)));
+    app.wait(20).await;
+    assert_eq!((app.passwords(), app.open()), (2, 1));
 }
