@@ -1,7 +1,7 @@
 //! The file that holds the login lock, the login marker and the trusted keys.
 //! It holds no secret.
 
-use std::fs::{self, File, OpenOptions};
+use std::fs::{self, OpenOptions};
 use std::io::{self, ErrorKind, Write};
 use std::path::PathBuf;
 
@@ -38,7 +38,7 @@ impl RecordFile {
         fs::rename(&new, folder.join(FILE))?;
         // Windows cannot open a folder as a file, and does not need this step.
         #[cfg(unix)]
-        File::open(folder)?.sync_all()?;
+        fs::File::open(folder)?.sync_all()?;
         Ok(())
     }
 }
