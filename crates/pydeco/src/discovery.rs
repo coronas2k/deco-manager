@@ -19,6 +19,15 @@ pub(crate) const DISCOVERY_PORT: u16 = 20002;
 
 const HEADER: usize = 16;
 
+/// How every question starts.
+pub(crate) const QUESTION: [u8; 8] = [2, 0, 0, 1, 0, 0, 0x21, 0];
+
+/// A number nobody can predict, but not for keys: the standard library's hasher
+/// is seeded by the operating system.
+pub(crate) fn random() -> u64 {
+    std::hash::RandomState::new().build_hasher().finish()
+}
+
 /// A discovery question. The serial ties replies to it.
 pub(crate) struct Question {
     serial: u32,
@@ -26,15 +35,14 @@ pub(crate) struct Question {
 
 impl Question {
     pub fn new() -> Self {
-        // The standard library's hasher is seeded by the operating system.
-        let random = std::hash::RandomState::new().build_hasher().finish();
         Self {
-            serial: random as u32 & 0x0FFF_FFFF,
+            serial: random() as u32 & 0x0FFF_FFFF,
         }
     }
 
     pub fn datagram(&self) -> [u8; HEADER] {
-        let mut bytes = [2, 0, 0, 1, 0, 0, 0x21, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+        let mut bytes = [0; HEADER];
+        bytes[..8].copy_from_slice(&QUESTION);
         bytes[8..12].copy_from_slice(&self.serial.to_be_bytes());
         let sum = checksum(&bytes, 12);
         bytes[12..].copy_from_slice(&sum.to_be_bytes());

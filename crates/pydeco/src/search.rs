@@ -93,6 +93,8 @@ fn networks(own: impl Iterator<Item = (Ipv4Addr, u8)>) -> Vec<Vec<Ipv4Addr>> {
 mod tests {
     use super::*;
     use crate::api::Access;
+    use crate::frame::be32;
+    use crate::simulator::discovery_answer;
 
     fn ip(text: &str) -> Ipv4Addr {
         text.parse().expect("address")
@@ -141,5 +143,53 @@ mod tests {
         assert_eq!(addresses(all), [1]);
         assert_eq!(addresses(vec![unit(3, Some(false)), unit(2, None)]), [2, 3]);
         assert_eq!(addresses(vec![]), [0u8; 0]);
+    }
+
+    /// Three addresses of this machine play a network with a main unit, a
+    /// satellite and something else. Not on macOS: it has only one such address.
+    #[cfg(not(target_vendor = "apple"))]
+    #[tokio::test]
+    async fn every_address_is_asked_by_itself() {
+        let units = [
+            (1, r#"{"result":{"device_model":"X00","role":"master"}}"#),
+            (3, r#"{"result":{"device_model":"X01","role":"slave"}}"#),
+            (4, "something else"),
+        ];
+        let first = UdpSocket::bind("127.0.0.1:0").await.expect("up");
+        let port = first.local_addr().expect("address").port();
+        let mut first = Some(first);
+        for (last, body) in units {
+            let socket = match first.take() {
+                Some(socket) => socket,
+                None => UdpSocket::bind((Ipv4Addr::new(127, 0, 0, last), port))
+                    .await
+                    .expect("up"),
+            };
+            tokio::spawn(async move {
+                let mut question = [0; 64];
+                let asked = socket.recv_from(&mut question).await;
+                let (_, client) = asked.expect("a question");
+                let answer = discovery_answer(be32(&question, 8), body.as_bytes());
+                // A repeated answer does not list the unit twice.
+                for _ in 0..2 {
+                    socket.send_to(&answer, client).await.expect("sent");
+                }
+            });
+        }
+        let socket = UdpSocket::bind("0.0.0.0:0").await.expect("up");
+        let addresses: Vec<_> = (1..=6).map(|last| Ipv4Addr::new(127, 0, 0, last)).collect();
+        let times = [50, 200].map(Duration::from_millis);
+        let mut found = sweep(&socket, &addresses, port, 2, times[0], times[1]).await;
+        found.sort_by_key(|unit| unit.address);
+        let models: Vec<_> = found
+            .iter()
+            .map(|unit| (unit.address.octets()[3], unit.model.as_deref()))
+            .collect();
+        assert_eq!(models, [(1, Some("X00")), (3, Some("X01"))]);
+        let main = FoundDeco {
+            address: Ipv4Addr::LOCALHOST,
+            model: Some("X00".into()),
+        };
+        assert_eq!(main_units(found), [main]);
     }
 }

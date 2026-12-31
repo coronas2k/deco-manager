@@ -26,7 +26,7 @@ The new connection code is written from the protocol specification, not from the
 
 | Path | Holds |
 |---|---|
-| `crates/pydeco/` | All contact with the router: the list of reads, search, discovery, in-process SSH and framing. `Router` is the entry point; `Connector` and `Link` are the traits to test against |
+| `crates/pydeco/` | All contact with the router: the list of reads, search, discovery, in-process SSH and framing. `Router` is the entry point; `Connector` and `Link` are the traits to test against. The feature `simulator` adds a simulated router on loopback, for tests only: never switch it on in a release build |
 | `crates/deco-core/` | Parsing, formatting and the snapshot type; session rules are *planned*. No Tauri, no network |
 | `src-tauri/` | Thin shell: window, commands, events, saved login. `gen/android` is committed; `gen/apple` is *planned*, because `tauri ios init` needs a Mac |
 | `src/` | SolidJS app: `components/ui/` (Solid UI files, owned by us), `screens/`, `lib/` (rules without a screen), `state.ts` (everything the screens share), `bindings/` (generated, never edited by hand). Finished: Overview and Deco units. The other screens say so and are *planned* |
@@ -116,5 +116,5 @@ Run `npm --prefix archive/desktop ci` first. Never regenerate the archive's snap
 - Show that the recorded replies still produce the archived results. List intended differences.
 - CI builds all five systems on pull requests and on pushes to `main` and `feat/scaffold-cross-platform-app`: iOS for the simulator on a macOS runner, without signing. It creates `gen/apple` on each run until that is committed. Compare screenshots on one system only.
 - Check layout changes at phone and desktop sizes.
-- State what was not tried on a real Deco or a real device. Not proven yet: in-process SSH, whether reading messages (`0x4028`) marks them as read, and anything on Android, iOS or Windows.
+- State what was not tried on a real Deco or a real device. Not proven yet: the new router connection (it works against the simulated router only), whether reading messages (`0x4028`) marks them as read, and anything on Android, iOS or Windows.
 - Update this file and `README.md` in the commit that makes them out of date.

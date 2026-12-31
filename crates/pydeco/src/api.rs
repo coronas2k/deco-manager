@@ -156,9 +156,9 @@ pub trait Connector: Send + Sync + 'static {
 /// It answers the router's heartbeats by itself, also while nothing is read.
 /// Dropping it closes the connection; [`close`](Link::close) also waits for that.
 pub trait Link: Send + 'static {
-    /// Reads one value and waits for the answer, 15 seconds at most. The reply is
-    /// a JSON object without its secret fields. Leaves 400 ms after the previous
-    /// request. If the future is dropped, a request that was already sent still
+    /// Reads one value and waits for the answer, 15 seconds at most. Returns what
+    /// is inside `result` of the reply (the whole reply if it has no `result`),
+    /// without its secret fields. Leaves 400 ms after the previous request. If the future is dropped, a request that was already sent still
     /// runs to its end, and the next one waits for it.
     fn read(&mut self, read: Read) -> impl Future<Output = Result<Value, ReadError>> + Send;
 

@@ -63,11 +63,13 @@ type Asked = (Read, oneshot::Sender<Reply>);
 impl Requests {
     pub async fn read(&self, read: Read) -> Reply {
         let (sender, receiver) = oneshot::channel();
-        let sent = self.sender.send((read, sender)).await;
-        match (sent, receiver.await) {
-            (Ok(()), Ok(reply)) => reply,
-            _ => Err(self.lost().unwrap_or(LinkLost::Closed).into()),
+        // Not kept: a failed `send` gives `sender` back, and waiting for the reply
+        // while it exists would never end.
+        let sent = self.sender.send((read, sender)).await.is_ok();
+        if sent && let Ok(reply) = receiver.await {
+            return reply;
         }
+        Err(self.lost().unwrap_or(LinkLost::Closed).into())
     }
 
     pub fn lost(&self) -> Option<LinkLost> {
@@ -330,7 +332,8 @@ fn parse(document: &[u8]) -> Result<Value, ReadError> {
         });
     }
     remove_secrets(fields);
-    Ok(reply)
+    // The fields of the catalogue are inside `result`, which may be missing.
+    Ok(fields.remove("result").unwrap_or(reply))
 }
 
 /// Fields that hold a password, a key or an account, in any reply (RD-007). The
