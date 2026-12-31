@@ -101,7 +101,8 @@ async function fillLogin(page: Page, server: Server, password = server.facts.pas
   await page.getByLabel("Account password").fill(password)
 }
 
-const connect = (page: Page) => page.getByRole("button", { name: "Connect", exact: true }).click()
+const connectButton = (page: Page) => page.getByRole("button", { name: "Connect", exact: true })
+const connect = (page: Page) => connectButton(page).click()
 
 /** One page that connected the Deco. */
 async function connected(page: Page, server: Server): Promise<void> {
@@ -163,7 +164,10 @@ test("two people who press Connect at once make one attempt", async ({ page, bro
   await visit(other, server)
   await fillLogin(page, server)
   await fillLogin(other, server)
-  await Promise.all([connect(page), connect(other)])
+  for (const it of [page, other]) await expect(connectButton(it)).toBeEnabled()
+  const buttons = await Promise.all([page, other].map((it) => connectButton(it).elementHandle()))
+  // Not `click()`: it waits for a button that the other press has already disabled or removed.
+  await Promise.all(buttons.map((button) => button?.evaluate((it) => (it as HTMLButtonElement).click())))
   for (const it of [page, other]) await expect(status(it)).toContainText("Connected")
   expect((await server.counts()).attempts).toBe(1)
   await elsewhere.close()
