@@ -2,7 +2,7 @@
 
 Deco shows what your TP-Link Deco mesh Wi-Fi is doing. It runs on macOS, Windows, Linux, Android and iOS, or [in a browser](#in-a-browser) from a computer at home. It talks to the router directly on your home network, and only reads: it cannot change a router setting. It is not made by TP-Link.
 
-> **Status: in development.** There is no release yet. The screens are built and tested with recorded router replies and against a simulated router, and so is the web version. On 2026-12-31 the web version signed in to a real Deco for the first time and read it. The apps use the same code but were not tried on a real router yet.
+> **Status: in development.** There is no release yet. The screens are built and tested with recorded router replies and against a simulated router, and so is the web version. On 2026-12-31 the web version signed in to a real Deco for the first time and read it. On 2027-01-01 the Mac app did too. The other apps use the same code but were not tried on a real router yet.
 
 ## What it shows
 
@@ -46,7 +46,7 @@ npm run tauri build -- --debug
 
 The packages are written to `target/debug/bundle/`. For Android, run `npm run tauri android build -- --debug --apk --target aarch64` (this also needs JDK 17, the Android SDK and the NDK); the APK is written to `src-tauri/gen/android/app/build/outputs/apk/universal/debug/app-universal-debug.apk`.
 
-There is also a trial build of the desktop app, for our own Decos only: `npm run tauri build -- --debug --config src-tauri/tauri.trial.conf.json`. It can switch night mode of the status light, after a switch and a question. This was tried with a simulated router only.
+There is also a trial build of the desktop app, for our own Decos only: `npm run tauri build -- --debug --config src-tauri/tauri.trial.conf.json`. It can switch night mode of the status light, after a switch and a question. On 2027-01-01 it did so on a real Deco, off and on again.
 
 To look at the app without a router, start it with recorded replies:
 

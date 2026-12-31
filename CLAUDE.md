@@ -71,7 +71,7 @@ Linux needs the packages from Tauri's [prerequisites](https://v2.tauri.app/start
 
    | Change | Opcode | Only | Proven on our Decos |
    |---|---|---|---|
-   | Status light | `0x401B` | night mode on or off, while the light is on | no |
+   | Status light | `0x401B` | night mode on or off, while the light is on | yes, off and on again: main Deco BE63 1.3.5, satellites BE63 1.3.5 and X55Pro 1.7.5 (2027-01-01) |
    | Name of a client | `0x4013` | the shape "Rename" (WCT-032, WCT-033, WCT-037) | no |
    | Mesh steering of a client | `0x4013` | the shape "Mesh steering", client online (WCT-032, WCT-037) | no |
    | Location of a Deco | `0x4003` | from one preset to another (WCT-120) | no |
@@ -144,5 +144,5 @@ Linux needs the packages from Tauri's [prerequisites](https://v2.tauri.app/start
 - Show that the recorded replies still produce the snapshot in `fixtures/`. List intended differences.
 - CI builds all five systems on pull requests and on pushes to `main`, `feat/scaffold-cross-platform-app` and `feat/safe-writes`: iOS for the simulator on a macOS runner, without signing. The job `server` opens the web version in browsers and checks its container. It creates `gen/apple` on each run until that is committed. Compare screenshots on one system only.
 - Check layout changes at phone and desktop sizes.
-- State what was not tried on a real Deco or a real device. Proven on one real Deco, with the web version: signing in, and the reads of both tiers, except that it answered network quality (`0x4265`) with error 1. Not proven yet: every value on screen against the TP-Link app, a refused password, whether reading messages (`0x4028`) marks them as read, the apps on a real Deco, and anything on Android, iOS or Windows.
+- State what was not tried on a real Deco or a real device. Proven on one real Deco, with the web version: signing in, and the reads of both tiers, except that it answered network quality (`0x4265`) with error 1. Proven with the trial build on a Mac: night mode of the status light, off and on again, each read back from the Deco. Not proven yet: that the lights themselves and the TP-Link app follow it, every value on screen against the TP-Link app, a refused password, whether reading messages (`0x4028`) marks them as read, the apps on Linux with a real Deco, and anything on Android, iOS or Windows.
 - Update this file and `README.md` in the commit that makes them out of date.
