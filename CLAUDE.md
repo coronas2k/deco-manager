@@ -27,7 +27,7 @@ The new connection code is written from the protocol specification, not from the
 | Path | Holds |
 |---|---|
 | `crates/pydeco/` | All contact with the router. Holds the list of reads; discovery, SSH and framing are *planned* |
-| `crates/deco-core/` | Parsing, formatting and the snapshot type; session rules are *planned*. No Tauri, no network |
+| `crates/deco-core/` | Parsing, formatting, the snapshot type, and the session rules (`session.rs`: lock, trusted keys, back-off, pause). No Tauri, no network |
 | `src-tauri/` | Thin shell: window, commands, events, saved login. `gen/android` is committed; `gen/apple` is *planned*, because `tauri ios init` needs a Mac |
 | `src/` | SolidJS app: `components/ui/` (Solid UI files, owned by us), `screens/`, `lib/` (rules without a screen), `state.ts` (everything the screens share), `bindings/` (generated, never edited by hand). Only Overview is finished; the other nine screens say so and are *planned* |
 | `e2e/` | Playwright tests and screenshots. They open the built `dist/` with a stand-in for the Rust side, under the app's own content security policy |
