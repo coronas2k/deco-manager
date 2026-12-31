@@ -295,7 +295,8 @@ impl DetailData {
         };
     }
 
-    /// 0x401A result: `enable`, `enable_night_mode`, `schedule` (`time_begin`/`time_end`).
+    /// 0x401A result: `enable`, `enable_night_mode`, `time_begin` and `time_end`,
+    /// beside them or inside `schedule`.
     pub fn apply_led_schedule(&mut self, v: &Value) {
         let enabled = bool_any(v, &["enable"]);
         let night = bool_any(v, &["enable_night_mode"]);
@@ -312,7 +313,10 @@ impl DetailData {
             });
         }
         if night == Some(true) {
-            let range = v.get("schedule").or(Some(v)).and_then(format_minute_range);
+            let range = v
+                .get("schedule")
+                .and_then(format_minute_range)
+                .or_else(|| format_minute_range(v));
             if let Some(r) = range {
                 parts.push(format!("Night mode {r}"));
             } else {
