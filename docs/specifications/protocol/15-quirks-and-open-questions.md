@@ -126,6 +126,7 @@ The specification follows the code in each row.
 | Q-51 | Do the security switches make the router contact its vendor? There are signs that they do. | W |
 | Q-52 | Bodies for VPN, MAC clone, WAN port, VLAN and dynamic DNS come from the vendor's app or upstream. They were never sent. | W |
 | Q-53 | Batch changes and schedules: single parts were tried with a person present. Long unattended use was not. | W |
+| Q-54 | On a tri-band unit that reports a guest network on 6 GHz (seen on a BE63 with firmware 1.3.5), which band keys must the guest switch `0x4008` carry? The catalogue names only `band2_4` and `band5_1`. | W |
 
 ### 5.4 Platforms
 

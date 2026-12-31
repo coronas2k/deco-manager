@@ -65,7 +65,7 @@ Linux needs the packages from Tauri's [prerequisites](https://v2.tauri.app/start
 
 1. **Read-only, except for safe changes.** `crates/pydeco` sends only opcodes listed as reads, and in the build described below also the changes in this table. It refuses every other number. No screen offers any other change, not even as a disabled control. Do not call the router's web interface.
 
-   A change is safe when all of this is true in `09-write-catalogue.md`: it cuts no connection, it has an undo, this exact body was seen working on a real Deco, it needs no confirmation word, it opens nothing to the internet, and its number is neither guarded nor on the never-send list. These pass (all *planned*):
+   A change is safe when all of this is true in `09-write-catalogue.md`: it cuts no connection, it has an undo, this exact body was seen working on a real Deco, it needs no confirmation word, it opens nothing to the internet, and its number is neither guarded nor on the never-send list. These pass, except the guest network, which the owner added although it interrupts Wi-Fi (all *planned*):
 
    | Change | Opcode | Only | Proven on our Decos |
    |---|---|---|---|
@@ -75,6 +75,7 @@ Linux needs the packages from Tauri's [prerequisites](https://v2.tauri.app/start
    | Location of a Deco | `0x4003` | from one preset to another (WCT-120) | no |
    | Address reservations | `0x40C1`, `0x40C2`, `0x40C3` | with the guards of WCT-024, WCT-045 and WCT-046 | no |
    | SIP helper | `0x421E` | on or off | no |
+   | Guest network | `0x4008` | on or off: only `guest.enable`, the same on every band sent | no |
 
    - Another change enters this table only if it passes the same test, or if the owner names it.
    - **Desktop app only, off by default.** The code is behind the Cargo feature `safe-writes`, which no normal build has and which does not compile for phones. In a build that has it, a switch allows changes; it is off at every start. The server refuses every change: it has no sign-in.
@@ -83,6 +84,11 @@ Linux needs the packages from Tauri's [prerequisites](https://v2.tauri.app/start
    - **Never send twice.** A note is written to disk before sending; if that fails, nothing is sent. After a lost answer or a restart, only read. An unclear result blocks further changes until the user clears it.
    - **Nothing by itself.** Every send follows one press of a button, also an undo. This replaces the automatic repair of WSF-087.
    - **No sign-in for a change.** It needs an open session. If the session ends after sending, check the port without signing in, then sign in once to read back.
+   - **Guest network.** `0x4008` also changes the main network, so the gate accepts only the body with `guest.enable` and refuses every other one.
+     - Before sending, the user confirms this warning: Wi-Fi drops for about 10 to 30 seconds for every wireless device, also this computer if it uses Wi-Fi.
+     - Turning it on needs a stored name. Wait 10 seconds before the first read-back (WCT-050 to WCT-055).
+     - Afterwards the main network must be on or off on each band as before (WSF-084). If not, block further changes and tell the user.
+     - The specification knows only 2.4 and 5 GHz. Our main Deco also reports a guest network on 6 GHz. Settle question Q-54 (`15-quirks-and-open-questions.md`) before the first trial; until then, send nothing to a Deco that reports one.
    - In access point mode, do not offer reservations or the SIP helper: another router does that work.
 2. **One login attempt.** A wrong password can lock the user out of their router. One user action causes at most one password attempt, and nothing retries a login by itself. After a refused or uncertain login, stay locked, also after a restart, until the user acts (`04-session-lifecycle.md`, section 7). A changed host key stops the login before the password is sent.
    - At start the app signs in once with the saved login, unless it is locked.
