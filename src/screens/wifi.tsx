@@ -1,5 +1,6 @@
 import { For, Show } from "solid-js"
 import { Sections, ValueRow, Values } from "~/components/parts"
+import { SettingRow } from "~/components/setting-row"
 import { bandLabel } from "~/lib/information"
 import { useDeco } from "~/state"
 
@@ -21,9 +22,9 @@ export function Wifi() {
         </Show>
       </Values>
       <Values title="Radio behaviour">
-        <ValueRow label="Fast Roaming (802.11r)" value={snap().fast_roaming} />
-        <ValueRow label="Beamforming" value={snap().beamforming} />
-        <ValueRow label="Client Isolation" value={snap().client_isolation} />
+        <SettingRow setting="fast_roaming" value={snap().fast_roaming} />
+        <SettingRow setting="beamforming" value={snap().beamforming} />
+        <SettingRow setting="client_isolation" value={snap().client_isolation} />
       </Values>
     </Sections>
   )

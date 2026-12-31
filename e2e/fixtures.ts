@@ -1,8 +1,11 @@
 import AxeBuilder from "@axe-core/playwright"
 import { expect, type Page, test as base } from "@playwright/test"
 import { readFileSync } from "node:fs"
-import type { LightState } from "../src/bindings/LightState.ts"
 import type { SavedLoginView } from "../src/bindings/SavedLoginView.ts"
+import type { Setting } from "../src/bindings/Setting.ts"
+import type { SettingChange } from "../src/bindings/SettingChange.ts"
+import type { SettingState } from "../src/bindings/SettingState.ts"
+import type { SettingsState } from "../src/bindings/SettingsState.ts"
 import type { UiClient } from "../src/bindings/UiClient.ts"
 import type { UiConnection } from "../src/bindings/UiConnection.ts"
 import type { UiFoundDeco } from "../src/bindings/UiFoundDeco.ts"
@@ -69,7 +72,7 @@ declare global {
 export async function open(page: Page, start: Start): Promise<void> {
   await page.clock.install({ time: (PULLED_AT + 5) * 1000 })
   await page.addInitScript(
-    ({ snapshot, login, nextPull, appearance, found, refuse, answers, light, empty }: Start & { light: LightState; empty: UiSnapshot }) => {
+    ({ snapshot, login, nextPull, appearance, found, refuse, answers, settings, empty }: Start & { settings: SettingsState; empty: UiSnapshot }) => {
       if (appearance) localStorage.setItem("deco-appearance", appearance)
       const callbacks = new Map<number, (payload: unknown) => void>()
       const listeners = new Map<number, number>()
@@ -126,7 +129,7 @@ export async function open(page: Page, start: Start): Promise<void> {
             return window.__ANSWERS__[cmd] ?? null
         }
       }
-      window.__ANSWERS__ = { light_state: light, ...answers }
+      window.__ANSWERS__ = { setting_state: settings, ...answers }
       Object.assign(window, {
         __TAURI_INTERNALS__: {
           invoke,
@@ -140,20 +143,35 @@ export async function open(page: Page, start: Start): Promise<void> {
         __TAURI_EVENT_PLUGIN_INTERNALS__: { unregisterListener: (_: string, id: number) => listeners.delete(id) },
       })
     },
-    { ...start, light: light(), empty: emptySnapshot() },
+    { ...start, settings: settings(), empty: emptySnapshot() },
   )
   await page.goto("/")
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible()
 }
 
-/** What the Rust side says about the light of the recorded Deco. */
-export const light = (changes: Partial<LightState> = {}): LightState => ({
-  reply: '{\n  "enable": true,\n  "enable_night_mode": true,\n  "time_begin": 1320,\n  "time_end": 420\n}',
-  night_mode: true,
-  refusal: null,
-  change: null,
-  ...changes,
-})
+const ACCESS_POINT = "The Deco works as an access point, so your main router does this."
+const simple = (on: boolean) => ({ reply: `{\n  "enable": ${on}\n}`, on, refusal: null })
+
+/** What the Rust side says about the settings of the recorded Deco, an access point. */
+export function settings(
+  changes: Partial<Record<Setting, Partial<SettingState>>> = {},
+  change: SettingChange | null = null,
+): SettingsState {
+  const recorded: Record<Setting, Omit<SettingState, "setting">> = {
+    night_mode: {
+      reply: '{\n  "enable": true,\n  "enable_night_mode": true,\n  "time_begin": 1320,\n  "time_end": 420\n}',
+      on: true,
+      refusal: null,
+    },
+    fast_roaming: simple(true),
+    beamforming: simple(true),
+    client_isolation: simple(false),
+    upnp: { ...simple(true), on: null, refusal: ACCESS_POINT },
+    sip_alg: { ...simple(true), on: null, refusal: ACCESS_POINT },
+  }
+  const all = Object.entries(recorded) as [Setting, Omit<SettingState, "setting">][]
+  return { settings: all.map(([setting, it]) => ({ setting, ...it, ...changes[setting] })), change }
+}
 
 export const LOGIN: SavedLoginView = { host: "192.168.68.1", email: "home@example.com" }
 

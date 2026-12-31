@@ -49,10 +49,17 @@ pub struct ChangeNote {
     pub since_ms: u64,
     /// The router that got it.
     pub host_key: String,
+    /// The read that shows the setting. Without it, the note is about the light.
+    #[serde(default = "light")]
+    pub read: String,
     pub before: Value,
     pub wanted: Value,
     /// Why the user has to look at it. `None`: a read has to show the result.
     pub unclear: Option<Unclear>,
+}
+
+fn light() -> String {
+    "led_schedule".into()
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -210,6 +217,7 @@ impl<S: RecordStore> Session<S> {
                 change: Some(ChangeNote {
                     since_ms: now_ms,
                     host_key: String::new(),
+                    read: light(),
                     before: Value::Null,
                     wanted: Value::Null,
                     unclear: Some(Unclear::RecordUnreadable),

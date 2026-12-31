@@ -17,6 +17,7 @@ import { unitTitle } from "~/lib/format"
 import { type Place, type ScreenId, type Tab, type Trail, backTrail, currentTab, placeLabel, trailTo, trailToItem, visiblePlace } from "~/lib/nav"
 import { isPhoneSystem, onWeb } from "~/lib/platform"
 import { ALL, unitKey } from "~/lib/units"
+import { createSettings } from "~/settings-state"
 
 // How often the interface asks; the session serves from cache within its 30 s
 // window, and asking at 30 s could miss the window and leave data 60 s old.
@@ -322,6 +323,7 @@ export function createDeco() {
     else go([{ screen: next }], false)
   }
 
+  const settings = createSettings(snapshot)
   const clients = createClients(snapshot, place, phone)
   /** On a phone, a chosen item has the screen to itself and names it. */
   const title = createMemo(() => {
@@ -432,6 +434,7 @@ export function createDeco() {
     back,
     choose,
     chooseTab,
+    settings,
     clients,
     openClientsOf,
   }

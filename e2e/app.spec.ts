@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright"
 import type { Page } from "@playwright/test"
-import { calls, client, connected, expect, LOGIN, open, PULLED_AT, recordedSnapshot, signedOut, test, unit } from "./fixtures.ts"
+import { calls, client, connected, expect, LOGIN, open, PULLED_AT, recordedSnapshot, settings, signedOut, test, unit } from "./fixtures.ts"
 
 const SCREENS = [
   "Overview",
@@ -422,6 +422,8 @@ const OWN_CONTROLS: Record<string, string[]> = {
 /** The changes that rule 1 of CLAUDE.md lists, as far as they are built. */
 const CHANGES: Record<string, string[]> = {
   "Deco units": ["Night mode of the unit LEDs"],
+  "Wi-Fi": ["Fast Roaming", "Beamforming", "Client Isolation"],
+  "Local network": ["UPnP", "SIP ALG"],
 }
 const SIGN_IN = ["Deco address", "Account email", "Account password", "On (30 s)", "Off"]
 
@@ -431,7 +433,9 @@ test("offers no way to change the router except the listed changes", async ({ pa
     await expect(controls).toHaveCount(names.length)
     for (const [index, name] of names.entries()) await expect(controls.nth(index)).toHaveAccessibleName(name)
   }
-  await connected(page)
+  // As a router, where every switch is there.
+  const router = settings({ upnp: { on: true, refusal: null }, sip_alg: { on: true, refusal: null } })
+  await connected(page, {}, { answers: { setting_state: router } })
   for (const name of SCREENS) {
     await nav(page).getByRole("button", { name: new RegExp(`^${name}`) }).click()
     await expect(title(page)).toHaveText(name)

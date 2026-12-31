@@ -64,9 +64,9 @@ pub fn fingerprint(text: String) -> Result<String, &'static str> {
     }
 }
 
-/// The answer about the light that the page showed. It is only compared with a
+/// The answer about a setting that the page showed. It is only compared with a
 /// fresh one, never sent.
-pub fn light_reply(text: &str) -> Result<serde_json::Value, &'static str> {
+pub fn setting_reply(text: &str) -> Result<serde_json::Value, &'static str> {
     if text.len() > LONGEST_REPLY {
         return Err(BAD_REPLY);
     }
@@ -126,10 +126,10 @@ mod tests {
 
     #[test]
     fn light_replies() {
-        let reply = light_reply(r#"{ "enable": true }"#);
+        let reply = setting_reply(r#"{ "enable": true }"#);
         assert_eq!(reply, Ok(serde_json::json!({ "enable": true })));
-        assert_eq!(light_reply("{"), Err(BAD_REPLY));
-        assert_eq!(light_reply(&"1".repeat(5000)), Err(BAD_REPLY));
+        assert_eq!(setting_reply("{"), Err(BAD_REPLY));
+        assert_eq!(setting_reply(&"1".repeat(5000)), Err(BAD_REPLY));
     }
 
     #[test]

@@ -1,6 +1,11 @@
 import { Sections, ValueRow, Values } from "~/components/parts"
+import { SETTINGS } from "~/lib/settings"
 import { useDeco } from "~/state"
 import { version } from "../../package.json"
+
+const WRITES = Object.values(SETTINGS)
+  .map((it) => it.name)
+  .join(", ")
 
 export function About() {
   const deco = useDeco()
@@ -9,7 +14,7 @@ export function About() {
       <Values title="Deco">
         <ValueRow label="Version" value={version} />
         <ValueRow label="Data source" value="TMP channel over SSH" />
-        <ValueRow label="Writes" value="Night mode of the status light" />
+        <ValueRow label="Writes" value={WRITES} />
         <ValueRow
           label="Refresh"
           value={
@@ -20,7 +25,8 @@ export function About() {
         />
       </Values>
       <p class="text-muted-foreground">
-        Deco shows information from your router. The only router setting it can change is night mode of the status light.
+        Deco shows information from your router. It changes only the settings listed under Writes, and only when you use
+        their switch.
       </p>
     </Sections>
   )

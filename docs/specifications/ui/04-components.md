@@ -289,13 +289,13 @@ Phone layout only; sizes and behaviour are in [03](03-layout-and-navigation.md#p
 
 ## C-23 SwitchRow
 
-A ValueRow with a switch at its right edge, for a router setting that `CLAUDE.md`, rule 1, lists. Every later on/off change uses it too.
+A ValueRow with a switch at its right edge, for a router setting that `CLAUDE.md`, rule 1, lists. Every later on/off change uses it too. The value is the text of the snapshot; the switch comes from the command `setting_state`.
 
 - Same height, text and divider as a ValueRow. The value stays, so the row still reads as a fact.
 - Track 36 x 20, 1px `--input`, thumb 14. On: `--primary` fill, thumb `--primary-foreground` at the right. The position tells the state, not only the colour. With touch the target is 48 x 48.
-- `<button role="switch" aria-checked>` with a name that says what it turns on. A press sends the change, without a question.
+- `<button role="switch" aria-checked>` with a name that says what it turns on. A press sends the change, without a question, unless it interrupts Wi-Fi: then a ConfirmDialog asks first.
 - **Saving:** the switch stands where the user put it, and the value reads "Saving…". It keeps the focus and takes no second press.
 - **Done:** nothing is added. A screen reader hears the result.
 - **Refused, or nothing sent:** the switch goes back, and the reason stands below the row.
-- **Waiting or unclear:** the switch is dimmed (when it waits for an earlier result) and the note says what to do.
+- **Waiting or unclear:** the switch is dimmed. After an unclear result the note of that row has the button "I have checked it". Every other switch is dimmed too, with "Waits for the result of the last change: Beamforming."
 - **Cannot be changed:** no switch. The reason stands below in caption style.

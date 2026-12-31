@@ -19,6 +19,7 @@ use pydeco::{CallRecord, Connector, Link, LinkLost, Read, ReadError};
 use tokio::sync::{mpsc, oneshot};
 
 use crate::login::SavedLogin;
+use crate::setting::Setting;
 
 pub mod changes;
 
@@ -97,10 +98,11 @@ pub enum Command {
     Resumed,
     Resume,
     Trust(String),
-    /// What is known about the status light and its change. Sends nothing.
-    Light(oneshot::Sender<changes::LightState>),
-    /// One press of the button. `seen` is the answer on the user's screen.
-    NightMode {
+    /// What is known about the settings and the last change. Sends nothing.
+    Settings(oneshot::Sender<changes::SettingsState>),
+    /// One press of a switch. `seen` is the answer on the user's screen.
+    Change {
+        setting: Setting,
         on: bool,
         seen: serde_json::Value,
     },
@@ -292,11 +294,11 @@ impl<C: Connector, S: RecordStore + Send + 'static, U: Shell> Task<C, S, U> {
                 Err(TrustError::NotThisKey) => Err(text::NOT_THIS_KEY),
                 Err(TrustError::Storage) => Err(text::NOT_STORED),
             },
-            Command::Light(answer) => {
-                let _ = answer.send(self.light());
+            Command::Settings(answer) => {
+                let _ = answer.send(self.settings());
                 Ok(())
             }
-            Command::NightMode { on, seen } => self.set_night_mode(on, &seen).await,
+            Command::Change { setting, on, seen } => self.change(setting, on, &seen).await,
             Command::ForgiveChange(since_ms) => {
                 let forgiven = self.rules.forgive_change(since_ms);
                 // Other pages of the web version learn it from the snapshot.
@@ -450,7 +452,10 @@ impl<C: Connector, S: RecordStore + Send + 'static, U: Shell> Task<C, S, U> {
         }
         if self.result_due() {
             self.read_result().await;
-            self.show();
+            // Still the old value: nobody has to hear of that.
+            if !self.result_awaited() || self.link.is_none() {
+                self.show();
+            }
             return true;
         }
         match self.queue.pop_front() {
@@ -471,10 +476,15 @@ impl<C: Connector, S: RecordStore + Send + 'static, U: Shell> Task<C, S, U> {
         if let State::SessionTaken { until } = self.rules.state(now()) {
             self.retry_at = Some(until);
         }
-        [self.retry_at, self.rules.idle_until(), self.next_look()]
-            .into_iter()
-            .flatten()
-            .min()
+        [
+            self.retry_at,
+            self.rules.idle_until(),
+            self.next_look(),
+            self.next_read_of_result(),
+        ]
+        .into_iter()
+        .flatten()
+        .min()
     }
 
     fn next_look(&self) -> Option<Instant> {
@@ -727,6 +737,7 @@ impl<C: Connector, S: RecordStore + Send + 'static, U: Shell> Task<C, S, U> {
             LinkEnd::SessionTaken
         } else {
             self.error = Some(text::LOST);
+            self.watch_port();
             LinkEnd::Other
         };
         self.rules.link_ended(now(), end);

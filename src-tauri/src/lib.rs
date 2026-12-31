@@ -183,22 +183,27 @@ async fn forget_login(logins: State<'_, Logins>) -> Result<(), String> {
     }
 }
 
-/// What is known about the status light and its change. Asks the Deco nothing.
+/// What is known about the settings and the last change. Asks the Deco nothing.
 #[tauri::command]
-async fn light_state(session: State<'_, Handle>) -> Result<deco_session::LightState, String> {
-    let (sender, light) = tokio::sync::oneshot::channel();
-    session.send(Command::Light(sender)).await?;
-    light
+async fn setting_state(session: State<'_, Handle>) -> Result<deco_session::SettingsState, String> {
+    let (sender, settings) = tokio::sync::oneshot::channel();
+    session.send(Command::Settings(sender)).await?;
+    settings
         .await
         .map_err(|_| deco_session::text::CLOSING.to_owned())
 }
 
 /// Sends one change at most. An error means that nothing was sent; the result is
-/// in `light_state`. `seen` is the answer that was on the screen.
+/// in `setting_state`. `seen` is the answer that was on the screen.
 #[tauri::command]
-async fn set_night_mode(session: State<'_, Handle>, on: bool, seen: String) -> Result<(), String> {
-    let seen = arguments::light_reply(&seen)?;
-    Ok(session.send(Command::NightMode { on, seen }).await?)
+async fn change_setting(
+    session: State<'_, Handle>,
+    setting: deco_session::Setting,
+    on: bool,
+    seen: String,
+) -> Result<(), String> {
+    let seen = arguments::setting_reply(&seen)?;
+    Ok(session.send(Command::Change { setting, on, seen }).await?)
 }
 
 /// The user has looked at the unclear change with this time.
@@ -325,8 +330,8 @@ fn app<R: RecordStore + Send + 'static>(
             trust_host_key,
             saved_login,
             forget_login,
-            light_state,
-            set_night_mode,
+            setting_state,
+            change_setting,
             clear_change
         ])
         .build(tauri::generate_context!())

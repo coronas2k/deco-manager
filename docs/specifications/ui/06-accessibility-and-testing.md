@@ -114,10 +114,11 @@ No single-letter shortcuts. Show each shortcut in the item's `title`.
 | UI-304 | Null CPU, RAM or rates show "—"; the other values still show |
 | UI-305 | "Show clients" opens Clients filtered to that unit |
 | UI-306 | An offline unit has the warn badge and "Satellite · Offline" |
-| UI-307 | The switch on Unit LEDs sends one change for one press, with the answer on the screen. It takes no press while it saves, waits or is unclear, and goes back when nothing changed. There is no switch before the light was read |
+| UI-307 | The switch on Unit LEDs sends one change for one press, with the answer on the screen. It takes no press while it saves, waits or is unclear, and goes back when nothing changed. There is no switch before the setting was read. The other switches do the same (UI-404) |
 | UI-401 | Networks, bands and radio rows appear in the order and with the text of 05 |
 | UI-402 | Missing bands show one "Not reported" row |
 | UI-403 | The word "password" does not appear on the Wi-Fi screen |
+| UI-404 | Fast Roaming and Beamforming ask before they send, and Cancel sends nothing. While one change has no clear result, no switch on any screen takes a press |
 | UI-501 | All 19 entries of the Internet table are present |
 | UI-502 | WAN, gateway and IPv6 addresses are shown in full |
 | UI-503 | Speed test values use `rateLabel` ("942 Mbps"); zero is "--" |

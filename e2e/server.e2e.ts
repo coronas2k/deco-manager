@@ -262,7 +262,10 @@ test.describe("when pages leave", () => {
     await expect(status(page)).toContainText("Sign-in stopped")
     await turn(page, "hidden")
     await page.waitForTimeout(2500)
+    // WebKit calls it an error when the reload cancels a stream that is just opening.
+    const stream = page.waitForResponse("**/api/snapshots")
     await turn(page, "visible")
+    await stream
     await page.reload()
     await expect(status(page)).toContainText("Sign-in stopped")
     await page.waitForTimeout(1000)

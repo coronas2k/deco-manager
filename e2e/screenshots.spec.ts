@@ -127,7 +127,7 @@ const SHOTS: Shot[] = [
     screen: "Connection",
     press: "Forget saved login",
   },
-  { name: "wifi-dark", appearance: "dark", screen: "Wi-Fi" },
+  { name: "wifi-dark", size: [960, 900], appearance: "dark", screen: "Wi-Fi" },
   { name: "internet-dark", size: [960, 1000], appearance: "dark", screen: "Internet" },
   { name: "not-reported-dark", size: [960, 1000], appearance: "dark", screen: "Internet", changes: noAnswer },
   { name: "local-network-dark", size: [960, 900], appearance: "dark", screen: "Local network" },

@@ -4,6 +4,7 @@ import type { UiReservation } from "~/bindings/UiReservation"
 import type { UiStaticRoute } from "~/bindings/UiStaticRoute"
 import { type Column, DataTable } from "~/components/data-table"
 import { ValueRow, Values } from "~/components/parts"
+import { SettingRow } from "~/components/setting-row"
 import { ruleLabel } from "~/lib/information"
 import { useDeco } from "~/state"
 
@@ -39,8 +40,8 @@ export function LocalNetwork() {
         <Values title="Router">
           <ValueRow label="LAN IP" value={snap().lan_config || snap().lan} />
           <ValueRow label="DHCP Pool" value={snap().dhcp_pool} />
-          <ValueRow label="UPnP" value={snap().upnp} />
-          <ValueRow label="SIP ALG" value={snap().sip_alg} />
+          <SettingRow setting="upnp" value={snap().upnp} />
+          <SettingRow setting="sip_alg" value={snap().sip_alg} />
         </Values>
       </div>
       <DataTable

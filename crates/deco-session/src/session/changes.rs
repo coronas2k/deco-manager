@@ -1,5 +1,5 @@
 //! The gate for the changes that rule 1 of `CLAUDE.md` allows
-//! (`docs/specifications/protocol/08-write-safety.md`).
+//! (`docs/specifications/protocol/08-write-safety.md`). It is the same for every setting.
 //!
 //! One press of a button sends at most one change. A note is on the disk before it
 //! goes out and stays until a read has shown the result, also after a restart.
@@ -11,8 +11,7 @@ use serde_json::Value;
 use super::*;
 use deco_core::session::{ChangeNote, Unclear};
 
-/// While the old value is still there, it is read this often, with this pause.
-const LOOKS: usize = 3;
+/// While the old value is still there, it is read this often.
 const LOOK_AGAIN: Duration = Duration::from_secs(5);
 
 /// WSF-080, WSF-081: how the port is watched when the session ended.
@@ -26,9 +25,14 @@ pub(super) mod text {
     pub const NOT_READ: &str = "The Deco did not tell its settings. Nothing was sent.";
     pub const CHANGED_SINCE: &str = "The setting has changed in the meantime. Nothing was sent.";
     pub const UNKNOWN_FORM: &str =
-        "The Deco describes its light in a way this app does not know. Nothing was sent.";
+        "The Deco describes this setting in a way this app does not know. Nothing was sent.";
     pub const LIGHT_OFF: &str = "The status light is off. Nothing was sent.";
-    pub const ALREADY: &str = "The light is set like this already. Nothing was sent.";
+    pub const ALREADY: &str = "It is set like this already. Nothing was sent.";
+    pub const ACCESS_POINT: &str =
+        "The Deco works as an access point, so your main router does this. Nothing was sent.";
+    pub const ISOLATED: &str = "At least one device is marked as isolated. Turning this on would cut it off from the others. Nothing was sent.";
+    pub const ISOLATION_UNKNOWN: &str =
+        "The Deco did not tell which devices are marked as isolated. Nothing was sent.";
     pub const NOT_NOTED: &str = "Deco could not save its note. Nothing was sent.";
 
     pub const DONE: &str = "Done. The Deco shows the new setting.";
@@ -42,24 +46,34 @@ pub(super) mod text {
         "Deco could not read its own notes. A change may have been sent before.";
 }
 
-/// What the page shows about the status light and its change.
+/// What the page shows about the settings that it can change.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, ts_rs::TS)]
 #[ts(export)]
-pub struct LightState {
-    /// The Deco's last answer, word for word.
-    pub reply: Option<String>,
-    /// `None` when it cannot be changed. Then `refusal` says why, if there is a reply.
-    pub night_mode: Option<bool>,
-    pub refusal: Option<String>,
+pub struct SettingsState {
+    pub settings: Vec<SettingState>,
     /// The last change, if its result is not clear or it was made in this run.
-    pub change: Option<LightChange>,
+    pub change: Option<SettingChange>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, ts_rs::TS)]
 #[ts(export)]
-pub struct LightChange {
+pub struct SettingState {
+    pub setting: Setting,
+    /// The Deco's last answer, word for word.
+    pub reply: Option<String>,
+    /// `None` when it cannot be changed. Then `refusal` says why, if there is a reply.
+    pub on: Option<bool>,
+    pub refusal: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, ts_rs::TS)]
+#[ts(export)]
+pub struct SettingChange {
+    pub setting: Setting,
+    /// Where the user put the switch.
+    pub on: bool,
     pub since_ms: u64,
-    pub stage: LightStage,
+    pub stage: ChangeStage,
     pub text: String,
     pub before: String,
     pub wanted: String,
@@ -68,7 +82,7 @@ pub struct LightChange {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, ts_rs::TS)]
 #[serde(rename_all = "snake_case")]
 #[ts(export)]
-pub enum LightStage {
+pub enum ChangeStage {
     /// Sent, and not read back yet.
     Checking,
     Done,
@@ -81,10 +95,17 @@ pub enum LightStage {
 #[derive(Default)]
 pub(super) struct Changes {
     /// The last change of this run that ended clearly.
-    last: Option<LightChange>,
+    last: Option<SettingChange>,
     /// When the change without a result went out, if that was in this run.
     sent: Option<Instant>,
     port: Option<PortWatch>,
+    /// The next read of a result that was not there yet, and the last one.
+    look: Option<Look>,
+}
+
+struct Look {
+    next: Instant,
+    until: Instant,
 }
 
 struct PortWatch {
@@ -101,13 +122,14 @@ impl Changes {
     pub fn stop_watching(&mut self) {
         self.port = None;
         self.sent = None;
+        self.look = None;
     }
 }
 
 impl<C: Connector, S: RecordStore + Send + 'static, U: Shell> Task<C, S, U> {
     /// `seen` is the answer that the user had on the screen. An error means that
-    /// nothing was sent. `Ok` says nothing about the result: see [`LightState`].
-    pub(super) async fn set_night_mode(&mut self, on: bool, seen: &Value) -> Answer {
+    /// nothing was sent. `Ok` says nothing about the result: see [`SettingsState`].
+    pub(super) async fn change(&mut self, setting: Setting, on: bool, seen: &Value) -> Answer {
         if self.rules.change().is_some() {
             return Err(text::WAITS);
         }
@@ -116,7 +138,7 @@ impl<C: Connector, S: RecordStore + Send + 'static, U: Shell> Task<C, S, U> {
         if !open || self.settling || self.wanted.is_some() || self.away {
             return Err(text::NO_SESSION);
         }
-        let change = self.night_mode_change(on, seen).await;
+        let change = self.checked_change(setting, on, seen).await;
         if change.is_err() {
             self.show();
         }
@@ -127,6 +149,7 @@ impl<C: Connector, S: RecordStore + Send + 'static, U: Shell> Task<C, S, U> {
         let note = ChangeNote {
             since_ms: unix_ms(),
             host_key: host_key.to_owned(),
+            read: setting.read().name().into(),
             before: seen.clone(),
             wanted: change.wanted().clone(),
             unclear: None,
@@ -155,11 +178,10 @@ impl<C: Connector, S: RecordStore + Send + 'static, U: Shell> Task<C, S, U> {
             Err(ReadError::ErrorCode { code, .. }) => {
                 let text =
                     format!("The Deco refused the change (error {code}). It has the old setting.");
-                self.end_change(LightStage::Refused, text);
+                self.end_change(ChangeStage::Refused, text);
             }
             Err(ReadError::Lost(lost)) => {
                 self.drop_link(lost);
-                self.watch_port();
             }
             // Accepted is not applied, and silence is not refused (WSF-003, WSF-004).
             Ok(()) | Err(_) => self.read_result().await,
@@ -168,27 +190,80 @@ impl<C: Connector, S: RecordStore + Send + 'static, U: Shell> Task<C, S, U> {
         Ok(())
     }
 
-    /// A fresh read, and the change that fits it.
-    async fn night_mode_change(&mut self, on: bool, seen: &Value) -> Result<Change, &'static str> {
-        if !self.fetch(Read::LedSchedule).await {
+    /// Fresh reads, and the change that fits them. The setting itself comes last, so
+    /// that nothing happens between its read and the change.
+    async fn checked_change(
+        &mut self,
+        setting: Setting,
+        on: bool,
+        seen: &Value,
+    ) -> Result<Change, &'static str> {
+        if setting.needs_router_mode() && self.is_access_point() {
+            return Err(text::ACCESS_POINT);
+        }
+        if setting == Setting::ClientIsolation && on {
+            self.nobody_is_isolated().await?;
+        }
+        if !self.fetch(setting.read()).await {
             return Err(text::NOT_READ);
         }
-        let reply = self.cache.reply(Read::LedSchedule.name());
+        let reply = self.cache.reply(setting.read().name());
         let reply = reply.ok_or(text::NOT_READ)?;
         if reply != seen {
             return Err(text::CHANGED_SINCE);
         }
-        Change::night_mode(reply, on).map_err(no_change)
+        setting.change(reply, on).map_err(no_change)
     }
 
-    /// Whether a change waits for its result and the link can tell it.
+    fn is_access_point(&self) -> bool {
+        let mode = self.cache.net().mode.workmode.to_ascii_lowercase();
+        mode == "ap" || mode.contains("access")
+    }
+
+    /// WCT-039: the switch for the network must not cut off devices that the user did
+    /// not choose.
+    async fn nobody_is_isolated(&mut self) -> Result<(), &'static str> {
+        if !self.fetch(Read::ClientList).await {
+            return Err(text::ISOLATION_UNKNOWN);
+        }
+        let reply = self.cache.reply(Read::ClientList.name());
+        let clients = reply.and_then(|reply| reply["client_list"].as_array());
+        let clients = clients.ok_or(text::ISOLATION_UNKNOWN)?;
+        for client in clients {
+            match client["enable_isolation"].as_bool() {
+                Some(false) => {}
+                Some(true) => return Err(text::ISOLATED),
+                None => return Err(text::ISOLATION_UNKNOWN),
+            }
+        }
+        Ok(())
+    }
+
+    /// Whether a change of any run still waits for a read.
+    pub(super) fn result_awaited(&self) -> bool {
+        self.rules.change().is_some_and(|it| it.unclear.is_none())
+    }
+
+    /// When the link can tell the result of a change.
+    pub(super) fn next_read_of_result(&self) -> Option<Instant> {
+        if !self.result_awaited() || self.link.is_none() || self.settling {
+            return None;
+        }
+        Some(
+            self.changes
+                .look
+                .as_ref()
+                .map_or_else(now, |look| look.next),
+        )
+    }
+
     pub(super) fn result_due(&self) -> bool {
-        let waits = self.rules.change().is_some_and(|it| it.unclear.is_none());
-        waits && self.link.is_some() && !self.settling
+        self.next_read_of_result().is_some_and(|at| at <= now())
     }
 
-    /// Reads the light and compares all of it (WSF-080 to WSF-087). Without a link
-    /// the note stays, and the next session comes back here.
+    /// Reads the setting once and compares all of it (WSF-080 to WSF-087). While the
+    /// old value is there, the task comes back later and does other work meanwhile.
+    /// Without a link the note stays, and the next session comes back here.
     pub(super) async fn read_result(&mut self) {
         let Some(note) = self.rules.change().cloned() else {
             return;
@@ -196,31 +271,36 @@ impl<C: Connector, S: RecordStore + Send + 'static, U: Shell> Task<C, S, U> {
         if self.rules.trusted_key() != Some(note.host_key.as_str()) {
             return self.unclear(Unclear::OtherRouter);
         }
-        let mut why = Unclear::NotRead;
-        for look in 0..LOOKS {
-            if look > 0 {
-                tokio::time::sleep(LOOK_AGAIN).await;
-            }
-            if !self.fetch(Read::LedSchedule).await {
-                if self.link.is_none() {
-                    return self.watch_port();
-                }
-                continue;
-            }
-            match self.cache.reply(Read::LedSchedule.name()) {
+        // A note of a newer version about something this one does not know.
+        let Some(setting) = Setting::of_note(&note.read) else {
+            return self.unclear(Unclear::NotRead);
+        };
+        let first = || now() + setting.patience();
+        let until = self.changes.look.take().map_or_else(first, |it| it.until);
+        let why = if self.fetch(setting.read()).await {
+            match self.cache.reply(setting.read().name()) {
                 Some(reply) if *reply == note.wanted => {
-                    return self.end_change(LightStage::Done, text::DONE.into());
+                    return self.end_change(ChangeStage::Done, text::DONE.into());
                 }
-                Some(reply) if *reply == note.before => why = Unclear::NotApplied,
+                Some(reply) if *reply == note.before => Unclear::NotApplied,
                 _ => return self.unclear(Unclear::Different),
             }
+        } else if self.link.is_none() {
+            return;
+        } else {
+            Unclear::NotRead
+        };
+        let next = now() + LOOK_AGAIN;
+        if next > until {
+            self.unclear(why);
+        } else {
+            self.changes.look = Some(Look { next, until });
         }
-        self.unclear(why);
     }
 
-    fn end_change(&mut self, stage: LightStage, text: String) {
+    fn end_change(&mut self, stage: ChangeStage, text: String) {
         let note = self.rules.change().cloned();
-        self.changes.last = note.map(|note| light_change(&note, stage, text));
+        self.changes.last = note.map(|note| setting_change(&note, stage, text));
         self.changes.stop_watching();
         if self.rules.change_ended().is_err() {
             self.not_stored();
@@ -244,7 +324,11 @@ impl<C: Connector, S: RecordStore + Send + 'static, U: Shell> Task<C, S, U> {
 
     /// The session ended after a change of this run. Its result needs one sign-in,
     /// which must not meet a port that is about to close.
-    fn watch_port(&mut self) {
+    pub(super) fn watch_port(&mut self) {
+        if !self.result_awaited() {
+            return;
+        }
+        self.changes.look = None;
         self.changes.port = self.changes.sent.map(|_| PortWatch {
             next: now() + PORT_EVERY,
             was_closed: false,
@@ -278,28 +362,37 @@ impl<C: Connector, S: RecordStore + Send + 'static, U: Shell> Task<C, S, U> {
         }
     }
 
-    pub(super) fn light(&self) -> LightState {
-        let reply = self.cache.reply(Read::LedSchedule.name());
-        let now_on = reply.and_then(|reply| reply["enable_night_mode"].as_bool());
+    pub(super) fn settings(&self) -> SettingsState {
+        let waiting = self.rules.change().map(|note| {
+            let (stage, text) = match note.unclear {
+                None => (ChangeStage::Checking, text::CHECKING),
+                Some(why) => (ChangeStage::Unclear, unclear_text(why)),
+            };
+            setting_change(note, stage, text.into())
+        });
+        SettingsState {
+            settings: Setting::ALL.map(|it| self.setting(it)).into(),
+            change: waiting.or_else(|| self.changes.last.clone()),
+        }
+    }
+
+    fn setting(&self, setting: Setting) -> SettingState {
+        let reply = self.cache.reply(setting.read().name());
         let possible = reply.map(|reply| -> Result<bool, &'static str> {
-            let on = now_on.ok_or(text::UNKNOWN_FORM)?;
-            Change::night_mode(reply, !on).map_err(no_change)?;
+            if setting.needs_router_mode() && self.is_access_point() {
+                return Err(text::ACCESS_POINT);
+            }
+            let on = setting.value(reply).ok_or(text::UNKNOWN_FORM)?;
+            setting.change(reply, !on).map_err(no_change)?;
             Ok(on)
         });
         let refusal = possible.and_then(Result::err);
-        let waiting = self.rules.change().map(|note| {
-            let (stage, text) = match note.unclear {
-                None => (LightStage::Checking, text::CHECKING),
-                Some(why) => (LightStage::Unclear, unclear_text(why)),
-            };
-            light_change(note, stage, text.into())
-        });
-        LightState {
+        SettingState {
+            setting,
             reply: reply.map(word_for_word),
-            night_mode: possible.and_then(Result::ok),
+            on: possible.and_then(Result::ok),
             // Nobody has tried to send anything yet.
             refusal: refusal.map(|text| text.replace(" Nothing was sent.", "")),
-            change: waiting.or_else(|| self.changes.last.clone()),
         }
     }
 }
@@ -309,12 +402,15 @@ fn word_for_word(reply: &Value) -> String {
     format!("{reply:#}")
 }
 
-fn light_change(note: &ChangeNote, stage: LightStage, text: String) -> LightChange {
+fn setting_change(note: &ChangeNote, stage: ChangeStage, text: String) -> SettingChange {
     let values = |value: &Value| match value {
         Value::Null => String::new(),
         value => word_for_word(value),
     };
-    LightChange {
+    let setting = Setting::of_note(&note.read).unwrap_or(Setting::NightMode);
+    SettingChange {
+        setting,
+        on: setting.value(&note.wanted).unwrap_or_default(),
         since_ms: note.since_ms,
         stage,
         text,

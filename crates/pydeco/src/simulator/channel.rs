@@ -41,6 +41,19 @@ struct Host<'a, S> {
     out: Vec<u8>,
 }
 
+/// What shows the setting that this number changes.
+fn changed_by(opcode: u16) -> Option<Read> {
+    Some(match opcode {
+        0x401B => Read::LedSchedule,
+        0x4209 => Read::FastRoaming,
+        0x421C => Read::Beamforming,
+        0x421E => Read::SipAlg,
+        0x424B => Read::Upnp,
+        0x4303 => Read::ClientIsolation,
+        _ => return None,
+    })
+}
+
 /// Serves one channel until either side ends it.
 pub(crate) async fn serve<S>(stream: S, shared: &Shared) -> End
 where
@@ -129,8 +142,8 @@ impl<S: AsyncRead + AsyncWrite + Unpin> Host<'_, S> {
         });
         sleep(now.delay).await;
 
-        if packet.opcode == 0x401B {
-            return self.change(packet, now);
+        if let Some(read) = changed_by(packet.opcode) {
+            return self.change(packet, now, read);
         }
 
         let known = read.and_then(|read| lock(&self.shared.replies).get(&read).cloned());
@@ -206,8 +219,8 @@ impl<S: AsyncRead + AsyncWrite + Unpin> Host<'_, S> {
         Ok(())
     }
 
-    /// The one change this router knows. It takes over exactly what the body says.
-    fn change(&mut self, packet: &Packet<'_>, now: &Behaviour) -> Result<(), End> {
+    /// A change of a setting. It takes over exactly what the body says.
+    fn change(&mut self, packet: &Packet<'_>, now: &Behaviour, read: Read) -> Result<(), End> {
         use super::ChangeAnswer as Does;
         let body: serde_json::Value = serde_json::from_slice(packet.slice).unwrap_or_default();
         let mut params = body["params"].clone();
@@ -222,7 +235,7 @@ impl<S: AsyncRead + AsyncWrite + Unpin> Host<'_, S> {
             if now.change == Does::ApplyMore {
                 params["time_end"] = 1.into();
             }
-            lock(&self.shared.replies).insert(Read::LedSchedule, params);
+            lock(&self.shared.replies).insert(read, params);
         }
         match now.change {
             Does::Silent => return Ok(()),

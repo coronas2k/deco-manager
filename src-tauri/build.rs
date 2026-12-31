@@ -12,8 +12,8 @@ fn main() {
         "trust_host_key",
         "saved_login",
         "forget_login",
-        "light_state",
-        "set_night_mode",
+        "setting_state",
+        "change_setting",
         "clear_change",
     ];
     let manifest = tauri_build::AppManifest::new().commands(commands);

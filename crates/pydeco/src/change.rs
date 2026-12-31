@@ -15,11 +15,11 @@ pub struct Change {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum NoChange {
     /// A key more or less, or another type. It is not repaired (WSF-052).
-    #[error("the Deco describes its light in a form this app does not know")]
+    #[error("the Deco describes the setting in a form this app does not know")]
     UnknownForm,
     #[error("the light is off")]
     LightOff,
-    #[error("the light is set like this already")]
+    #[error("it is set like this already")]
     Nothing,
 }
 
@@ -62,6 +62,45 @@ impl Change {
             opcode: 0x401B,
             params,
         })
+    }
+
+    /// Fast roaming (802.11r), `0x4209`. Wi-Fi drops for a short time.
+    pub fn fast_roaming(reply: &Value, on: bool) -> Result<Self, NoChange> {
+        Self::switch(0x4209, reply, on)
+    }
+
+    /// Beamforming, `0x421C`. Wi-Fi drops for a short time.
+    pub fn beamforming(reply: &Value, on: bool) -> Result<Self, NoChange> {
+        Self::switch(0x421C, reply, on)
+    }
+
+    /// The isolation switch of the whole network, `0x4303`. Whether a device would be
+    /// cut off by it is for the caller to check (WCT-039).
+    pub fn client_isolation(reply: &Value, on: bool) -> Result<Self, NoChange> {
+        Self::switch(0x4303, reply, on)
+    }
+
+    /// `0x424B`.
+    pub fn upnp(reply: &Value, on: bool) -> Result<Self, NoChange> {
+        Self::switch(0x424B, reply, on)
+    }
+
+    /// The SIP helper, `0x421E`.
+    pub fn sip_alg(reply: &Value, on: bool) -> Result<Self, NoChange> {
+        Self::switch(0x421E, reply, on)
+    }
+
+    /// A setting whose reply and body are both exactly `{enable}`.
+    fn switch(opcode: u16, reply: &Value, on: bool) -> Result<Self, NoChange> {
+        let now = reply["enable"].as_bool().ok_or(NoChange::UnknownForm)?;
+        if *reply != json!({ "enable": now }) {
+            return Err(NoChange::UnknownForm);
+        }
+        if now == on {
+            return Err(NoChange::Nothing);
+        }
+        let params = json!({ "enable": on });
+        Ok(Self { opcode, params })
     }
 
     pub const fn opcode(&self) -> u16 {

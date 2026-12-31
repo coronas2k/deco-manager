@@ -244,27 +244,33 @@ async fn a_page_switches_night_mode_once_for_everybody() {
     let one = server.browser();
     let two = server.browser();
     // Without a session nothing is sent, and nobody signs in for it.
-    let early = json!({ "on": false, "seen": "{}" });
-    let refused = one.send("set_night_mode", &early).await;
+    let early = json!({ "setting": "night_mode", "on": false, "seen": "{}" });
+    let refused = one.send("change_setting", &early).await;
     assert_eq!(refused.status, 409);
     assert_eq!(server.attempts(), 0);
 
     let mut page = connected(&server, &one).await;
     page.until("the light", |s| s["led_schedule"] != "").await;
     let mut other = two.page().await;
-    let light = one.send("light_state", &json!({})).await.json();
-    assert_eq!(light["night_mode"], true);
-    let press = json!({ "on": false, "seen": light["reply"] });
-    let answer = one.send("set_night_mode", &press).await;
+    let light = one.send("setting_state", &json!({})).await.json();
+    let light = &light["settings"][0];
+    assert_eq!(
+        (&light["setting"], &light["on"]),
+        (&json!("night_mode"), &json!(true))
+    );
+    let press = json!({ "setting": "night_mode", "on": false, "seen": light["reply"] });
+    let answer = one.send("change_setting", &press).await;
     assert_eq!(answer.status, 200, "{}", answer.body);
     other
         .until("the change", |s| s["led_schedule"] == "On · Night mode off")
         .await;
-    let light = two.send("light_state", &json!({})).await.json();
-    assert_eq!(light["night_mode"], false);
+    let light = two.send("setting_state", &json!({})).await.json();
+    assert_eq!(light["settings"][0]["on"], false);
     assert_eq!(light["change"]["stage"], "done");
+    let unknown = json!({ "setting": "firmware", "on": true, "seen": "{}" });
+    assert_eq!(two.send("change_setting", &unknown).await.status, 400);
     // The same press again was for a value that is gone.
-    assert_eq!(two.send("set_night_mode", &press).await.status, 409);
+    assert_eq!(two.send("change_setting", &press).await.status, 409);
 
     let requests = server.router.counts().requests;
     let changes = requests.iter().filter(|it| it.opcode == 0x401B);

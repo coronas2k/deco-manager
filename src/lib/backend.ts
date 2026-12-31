@@ -1,7 +1,8 @@
 import { invoke } from "@tauri-apps/api/core"
 import { listen } from "@tauri-apps/api/event"
-import type { LightState } from "~/bindings/LightState"
 import type { SavedLoginView } from "~/bindings/SavedLoginView"
+import type { Setting } from "~/bindings/Setting"
+import type { SettingsState } from "~/bindings/SettingsState"
 import type { UiFoundDeco } from "~/bindings/UiFoundDeco"
 import type { UiSnapshot } from "~/bindings/UiSnapshot"
 import { onWeb } from "~/lib/platform"
@@ -25,10 +26,11 @@ export const pauseSession = (background: boolean) => call<void>("pause_session",
 export const resumeSession = () => call<void>("resume_session")
 export const trustHostKey = (fingerprint: string) => call<void>("trust_host_key", { fingerprint })
 
-/** The status light and its change. Asks the Deco nothing. */
-export const lightState = () => call<LightState>("light_state")
-/** `seen` is the answer on the screen. Fails when nothing was sent; the result is in `lightState`. */
-export const setNightMode = (on: boolean, seen: string) => call<void>("set_night_mode", { on, seen })
+/** The settings with a switch and the last change. Asks the Deco nothing. */
+export const settingState = () => call<SettingsState>("setting_state")
+/** `seen` is the answer on the screen. Fails when nothing was sent; the result is in `settingState`. */
+export const changeSetting = (setting: Setting, on: boolean, seen: string) =>
+  call<void>("change_setting", { setting, on, seen })
 /** The user has looked at the unclear change with this time. */
 export const clearChange = (sinceMs: number) => call<void>("clear_change", { sinceMs })
 

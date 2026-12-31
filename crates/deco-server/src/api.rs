@@ -11,7 +11,7 @@ use axum::http::header::CONTENT_TYPE;
 use axum::http::{HeaderMap, HeaderName, HeaderValue, StatusCode};
 use axum::response::sse::{Event, KeepAlive, Sse};
 use axum::response::{IntoResponse, Response};
-use deco_session::{Command, SavedLoginView, arguments, connect_command, text};
+use deco_session::{Command, SavedLoginView, Setting, arguments, connect_command, text};
 use futures_util::stream;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -78,7 +78,8 @@ struct Trust {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct NightMode {
+struct ChangeSetting {
+    setting: Setting,
     on: bool,
     seen: String,
 }
@@ -161,18 +162,18 @@ async fn run(
             let Trust { fingerprint } = parse(headers, body).await?;
             Command::Trust(arguments::fingerprint(fingerprint).map_err(refused)?)
         }
-        "light_state" => {
+        "setting_state" => {
             let Nothing {} = parse(headers, body).await?;
-            let (sender, light) = oneshot::channel();
-            let sent = server.session.send(Command::Light(sender)).await;
+            let (sender, settings) = oneshot::channel();
+            let sent = server.session.send(Command::Settings(sender)).await;
             sent.map_err(refused)?;
-            let light = light.await.map_err(|_| refused(text::CLOSING))?;
-            return Ok(json(&light));
+            let settings = settings.await.map_err(|_| refused(text::CLOSING))?;
+            return Ok(json(&settings));
         }
-        "set_night_mode" => {
-            let NightMode { on, seen } = parse(headers, body).await?;
-            let seen = arguments::light_reply(&seen).map_err(refused)?;
-            Command::NightMode { on, seen }
+        "change_setting" => {
+            let ChangeSetting { setting, on, seen } = parse(headers, body).await?;
+            let seen = arguments::setting_reply(&seen).map_err(refused)?;
+            Command::Change { setting, on, seen }
         }
         "clear_change" => {
             let ClearChange { since_ms } = parse(headers, body).await?;

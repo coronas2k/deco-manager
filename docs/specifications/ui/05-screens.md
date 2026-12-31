@@ -219,13 +219,13 @@ Same split as Clients. The list has one listbox: "All Decos" first (selected at 
 | 5 | Maintenance | Scheduled reboot | `snap.reboot_schedule` | text |
 | 6 | Firmware | one row per entry | `snap.firmware_list[].model`, `snap.firmware_list[].hardware` as label; `snap.firmware_list[].current_version`, `snap.firmware_list[].need_upgrade`, `snap.firmware_list[].new_version` as value | "BE63 · 1.0": "1.3.4 …", then "Update …", "Update available" or "Up to date"; version missing "—"; model missing "Deco" |
 
-**Unit LEDs** is a SwitchRow (C-23) for night mode, named "Night mode of the unit LEDs". The value stays the text of the snapshot; the switch comes from the command `light_state`. After an unclear result the note has the button "I have checked the light".
+**Unit LEDs** is a SwitchRow (C-23) for night mode, named "Night mode of the unit LEDs".
 
 **Empty**: `snap.units_reported` false: "Not reported" in the list, "All Decos" still works. Reported and none: "No Deco units are connected to this network." `snap.firmware_reported` false or an empty list: "Not reported". The app never sends the read for this list (WCT-170), so with a real Deco it is always "Not reported".
 
 ## Wi-Fi
 
-Requirements: UI-401 to UI-403. One column, 704 maximum, same at all sizes.
+Requirements: UI-401 to UI-404. One column, 704 maximum, same at all sizes.
 
 ```
 Networks
@@ -248,11 +248,13 @@ Fast Roaming (802.11r)                                                 On
 | 3 | Networks | IoT | `snap.iot` | text as received |
 | 4 | Networks | MLO | `snap.mlo` | text as received |
 | 5 | Bands | `snap.wifi_bands[].label` | `snap.wifi_bands[].ssid`, `snap.wifi_bands[].channel`, `snap.wifi_bands[].width`, `snap.wifi_bands[].enabled`, `snap.wifi_bands[].guest_on`, `snap.wifi_bands[].guest_ssid` | "ssid · ch N · width", then "Off" if `enabled` is false, then "Guest name" or "Guest on" if `guest_on` is true |
-| 6 | Radio behaviour | Fast Roaming (802.11r) | `snap.fast_roaming` | text |
-| 7 | Radio behaviour | Beamforming | `snap.beamforming` | text |
-| 8 | Radio behaviour | Client Isolation | `snap.client_isolation` | text |
+| 6 | Radio behaviour | Fast Roaming (802.11r) | `snap.fast_roaming` | text, with a switch |
+| 7 | Radio behaviour | Beamforming | `snap.beamforming` | text, with a switch |
+| 8 | Radio behaviour | Client Isolation | `snap.client_isolation` | text, with a switch |
 
 No bands: one row "Bands", "Not reported". There is no password row and no text about one.
+
+The three radio rows are SwitchRows (C-23). Fast Roaming and Beamforming ask first: "Turn off Beamforming?", "Wi-Fi drops for a short time for every wireless device, also for this one if it uses Wi-Fi. They connect again by themselves."
 
 ## Internet
 
@@ -318,8 +320,8 @@ Workstation          192.168.68.20    20-43-A8-C7-62-2B    1 h 58 min
 |---|---|---|---|---|
 | 1 | Router | LAN IP | `snap.lan_config`, else `snap.lan` | text |
 | 2 | Router | DHCP Pool | `snap.dhcp_pool` | text |
-| 3 | Router | UPnP | `snap.upnp` | text |
-| 4 | Router | SIP ALG | `snap.sip_alg` | text |
+| 3 | Router | UPnP | `snap.upnp` | text, with a switch unless the Deco is an access point |
+| 4 | Router | SIP ALG | `snap.sip_alg` | text, with a switch unless the Deco is an access point |
 | 5 | DHCP leases n | Name, IP, MAC, Lease | `snap.dhcp_leases[].name`, `snap.dhcp_leases[].ip`, `snap.dhcp_leases[].mac`, `snap.dhcp_leases[].lease_time` | table |
 | 6 | DHCP reservations n | Name, IP, MAC | `snap.reservations[].name`, `snap.reservations[].ip`, `snap.reservations[].mac` | table |
 | 7 | Port forwarding n | Service, Protocol, External, Internal, Status | `snap.port_forwarding[].name`, `snap.port_forwarding[].protocol`, `snap.port_forwarding[].external_port`, `snap.port_forwarding[].internal_ip`, `snap.port_forwarding[].internal_port`, `snap.port_forwarding[].enabled` | Internal is "ip:port"; status "Enabled", "Disabled", null "—", plain text |
@@ -463,10 +465,10 @@ Requirement: UI-951. One column. Works in every state.
 |---|---|---|
 | 1 | Version | `version` of `package.json`, put in when the app is built |
 | 2 | Data source | "TMP channel over SSH" |
-| 3 | Writes | "Night mode of the status light" |
+| 3 | Writes | the names of all switches: "Night mode of the unit LEDs, Fast Roaming, Beamforming, Client Isolation, UPnP, SIP ALG" |
 | 4 | Refresh | "On connect, every 30 s (auto-refresh on), and on Refresh data now" or "On connect and on Refresh data now (auto-refresh off)" (local setting) |
 
-Below: "Deco shows information from your router. The only router setting it can change is night mode of the status light."
+Below: "Deco shows information from your router. It changes only the settings listed under Writes, and only when you use their switch."
 
 ## Needs new data
 

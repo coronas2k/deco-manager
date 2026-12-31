@@ -508,6 +508,7 @@ fn note() -> ChangeNote {
     ChangeNote {
         since_ms: 5,
         host_key: KEY.into(),
+        read: "upnp".into(),
         before: serde_json::json!({ "on": true }),
         wanted: serde_json::json!({ "on": false }),
         unclear: None,
@@ -530,6 +531,14 @@ fn a_change_is_noted_before_it_goes_out() {
     assert_eq!(again.session.change_goes_out(note()), Err(StorageError));
     assert_eq!(again.session.change_ended(), Ok(()));
     assert_eq!(case.disk.saved().change, None);
+}
+
+/// The first version with changes knew only the light and did not name it.
+#[test]
+fn an_older_note_is_about_the_light() {
+    let old = r#"{"since_ms":5,"host_key":"k","before":{},"wanted":{},"unclear":null}"#;
+    let note: ChangeNote = serde_json::from_str(old).expect("still readable");
+    assert_eq!(note.read, "led_schedule");
 }
 
 /// WSF-110, WSF-111.

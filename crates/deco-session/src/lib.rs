@@ -12,12 +12,14 @@ pub mod arguments;
 mod login;
 pub mod record;
 mod session;
+mod setting;
 #[cfg(test)]
 mod simulator_tests;
 
 pub use login::{SavedLogin, SavedLoginView, connect_command};
-pub use session::changes::{LightChange, LightStage, LightState};
+pub use session::changes::{ChangeStage, SettingChange, SettingState, SettingsState};
 pub use session::{Command, Handle, Shell, Task, session, text};
+pub use setting::Setting;
 
 const NO_NETWORK: &str = "Deco is not connected to a home network.";
 const SEARCH_BLOCKED: &str = "The system did not allow the search of the local network.";

@@ -16,8 +16,8 @@
     "allow-trust-host-key",
     "allow-saved-login",
     "allow-forget-login",
-    "allow-light-state",
-    "allow-set-night-mode",
+    "allow-setting-state",
+    "allow-change-setting",
     "allow-clear-change"
   ]
 }
