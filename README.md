@@ -2,7 +2,7 @@
 
 Deco shows what your TP-Link Deco mesh Wi-Fi is doing. It runs on macOS, Windows, Linux, Android and iOS, or [in a browser](#in-a-browser) from a computer at home. It talks to the router directly on your home network, and only reads: it cannot change a router setting. It is not made by TP-Link.
 
-> **Status: in development.** There is no release yet. The screens are built and tested with recorded router replies and against a simulated router, and so is the web version. Nothing here was ever tried on a real router. The first version, for macOS only, still works and is kept in [`archive/`](archive/README.md).
+> **Status: in development.** There is no release yet. The screens are built and tested with recorded router replies and against a simulated router, and so is the web version. On 2026-12-31 the web version signed in to a real Deco for the first time and read it. The apps use the same code but were not tried on a real router yet. The first version, for macOS only, still works and is kept in [`archive/`](archive/README.md).
 
 ## What it shows
 
@@ -129,8 +129,8 @@ What to know before you do:
 
 ## Not tried yet
 
-- A real Deco router: signing in, reading, and every value on screen.
-- The web version on a real home network, with several people, a phone browser that warns about the certificate, or a real reverse proxy.
+- The apps on a real Deco. The web version signed in to one and read it, but nobody compared every value on screen with the TP-Link app. A refused password was only tried with the simulated router.
+- The web version with several people at once on a real home network, or behind a real reverse proxy.
 - A real iPhone, iPad, Android phone, Mac or Windows computer.
 - A screen reader. The browser tests check names, roles, contrast, focus and target sizes, but nobody has listened to the app.
 - The system text size at 200% on a phone.

@@ -2,7 +2,7 @@
 
 Deco is a read-only monitor for TP-Link Deco mesh Wi-Fi, for macOS, Windows, Linux, Android and iOS, and in a browser through a small server on the home network. It talks to the router on the local network only.
 
-**Status: rewrite started.** The first version (macOS, React, Chakra UI) is frozen in `archive/` and is still the only version that was used with a real router. The rewrite uses Tauri 2, SolidJS 2, Solid UI and a Rust core. Everything marked *planned* does not exist yet. Whoever builds it removes the mark in the same commit.
+**Status: rewrite started.** The first version (macOS, React, Chakra UI) is frozen in `archive/`. The rewrite signed in to a real Deco for the first time on 2026-12-31, as the web version. It uses Tauri 2, SolidJS 2, Solid UI and a Rust core. Everything marked *planned* does not exist yet. Whoever builds it removes the mark in the same commit.
 
 ## Sources of truth
 
@@ -133,5 +133,5 @@ Run `npm --prefix archive/desktop ci` first. Never regenerate the archive's snap
 - Show that the recorded replies still produce the archived results. List intended differences.
 - CI builds all five systems on pull requests and on pushes to `main` and `feat/scaffold-cross-platform-app`: iOS for the simulator on a macOS runner, without signing. The job `server` opens the web version in browsers and checks its container. It creates `gen/apple` on each run until that is committed. Compare screenshots on one system only.
 - Check layout changes at phone and desktop sizes.
-- State what was not tried on a real Deco or a real device. Not proven yet: the new router connection (it works against the simulated router only), whether reading messages (`0x4028`) marks them as read, the web version on a real home network, and anything on Android, iOS or Windows.
+- State what was not tried on a real Deco or a real device. Proven on one real Deco, with the web version: signing in, and the reads of both tiers, except that it answered network quality (`0x4265`) with error 1. Not proven yet: every value on screen against the TP-Link app, a refused password, whether reading messages (`0x4028`) marks them as read, the apps on a real Deco, and anything on Android, iOS or Windows.
 - Update this file and `README.md` in the commit that makes them out of date.
