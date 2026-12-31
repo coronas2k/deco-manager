@@ -194,10 +194,7 @@ function Session() {
           <p>
             The TP-Link Deco app is using the Deco. <Countdown />
           </p>
-          <div class="flex flex-wrap gap-2">
-            <Button variant="outline" onClick={() => void deco.resume()}>
-              Try now
-            </Button>
+          <div>
             <Button variant="outline" onClick={() => void deco.pause()}>
               Pause
             </Button>

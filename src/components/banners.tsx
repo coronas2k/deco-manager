@@ -88,7 +88,7 @@ export function Banners() {
                   <Countdown /> {since()}
                 </>
               }
-              actions={elsewhere(["Try now", deco.resume], ["Pause", deco.pause])}
+              actions={elsewhere(["Pause", deco.pause])}
             />
           </Match>
           <Match when={state() === "unreachable"}>

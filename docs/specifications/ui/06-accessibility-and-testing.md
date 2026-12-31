@@ -146,7 +146,7 @@ No single-letter shortcuts. Show each shortcut in the item's `title`.
 | UI-908 | Disconnect clears the data and keeps the saved login |
 | UI-909 | Call log: newest first, right counts, failed lines marked with a word |
 | UI-910 | The locked state never retries by itself and does not accept a blank password |
-| UI-911 | Paused shows Resume; waiting shows a countdown that is not announced each second |
+| UI-911 | Paused shows Resume; waiting shows a countdown that is not announced each second, and no button to try earlier |
 | UI-912 | An identity change shows both fingerprints, focuses "Stay disconnected", and needs a second confirmation to trust |
 
 ### Phones and tablets

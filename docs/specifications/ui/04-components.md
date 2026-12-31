@@ -214,7 +214,7 @@ Under the page bar, on every screen. Full content width, radius 10, padding 12 1
 | Partial read | warn | "Some information could not be read" | `snap.sync_summary` | "View call log" |
 | Locked | danger | "Sign-in stopped" | `snap.error`, which says why (refused, or ended without an answer), then "Nothing will be tried again until you enter the password, because repeated attempts can lock the account." | "Enter password" |
 | Paused | info | "Paused" | "The TP-Link Deco app can sign in now. Showing data from {time}." | "Resume" |
-| Waiting | warn | "The TP-Link Deco app is using the Deco" | "Trying again in {m:ss}. Showing data from {time}." | "Try now", "Pause" |
+| Waiting | warn | "The TP-Link Deco app is using the Deco" | "Trying again in {m:ss}. Showing data from {time}." | "Pause" |
 | Identity changed | danger | "This Deco's identity has changed" | "Nothing was sent. Check it on the Connection screen before you continue." | "Review" |
 | Not reachable | warn | "Can't reach your Deco" | "Connect to your home Wi-Fi and try again. If you are at home, check that Deco may use the local network in the system settings." then "Showing data from {time}." if there is data | "Try again" |
 | Unsupported | danger | "This Deco is not supported" | "It accepts only a TLS connection, which this app cannot use yet." | "Go to Connection" |

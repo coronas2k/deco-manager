@@ -446,7 +446,7 @@ The Refresh and Diagnostics sections are visible in every state. The refresh but
 |---|---|---|
 | Locked | Form with address and email kept, focus in the password field, text: "Enter the password again. Nothing is sent until you press Connect." The saved password must not be reused, and blank is not accepted | "Connect" |
 | Paused | "Paused. The TP-Link Deco app can sign in now." | "Resume" (primary), "Disconnect" |
-| Waiting | "The TP-Link Deco app is using the Deco. Trying again in 0:42." from `snap.connection.retry_at_unix` | "Try now", "Pause" |
+| Waiting | "The TP-Link Deco app is using the Deco. Trying again in 0:42." from `snap.connection.retry_at_unix` | "Pause". No button for an earlier try: the session refuses it (SES-025) |
 | Identity changed | Rows "Known fingerprint" `snap.connection.old_fingerprint` and "New fingerprint" `snap.connection.new_fingerprint`, monospace, wrapped, with copy. Text: "This happens after a factory reset or a replacement. It can also mean that another device is answering at this address. No password was sent." | "Stay disconnected" (first), "Trust this Deco" (outline, opens C-21) |
 | Not reachable | "Can't reach your Deco at 192.168.68.1." (the banner above gives the advice). The form keeps its values. This is never counted as a refused password | "Try again" |
 | Unsupported | "This Deco accepts only a TLS connection, which this app cannot use yet." | "Try another address" (clears the address and focuses it) |

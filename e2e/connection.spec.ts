@@ -52,7 +52,7 @@ const STATES: {
     connection: { state: "waiting", retry_at_unix: NOW + 42 },
     word: "Waiting",
     banner: ["The TP-Link Deco app is using the Deco", "Trying again in 0:42.", SINCE],
-    buttons: ["Try now", "Pause"],
+    buttons: ["Pause"],
   },
   {
     connection: { state: "unreachable" },
@@ -134,13 +134,13 @@ test.describe("reasons to stay away from the router", () => {
   })
 
   test("shows the sentence of a refused step", async ({ page }) => {
-    const refuse = { resume_session: "Wait a few seconds before the next try." }
+    const refuse = { pause_session: "Not connected to a Deco." }
     await open(page, { snapshot: away({ state: "waiting", retry_at_unix: NOW + 42 }), login: LOGIN, refuse })
-    await page.getByRole("button", { name: "Try now" }).click()
-    await expect(page.getByRole("alert")).toContainText(refuse.resume_session)
+    await page.getByRole("status").getByRole("button", { name: "Pause" }).click()
+    await expect(page.getByRole("alert")).toContainText(refuse.pause_session)
     // The state is reported again, before or after the refusal.
     await emit(page, away({ state: "waiting", retry_at_unix: NOW + 42 }))
-    await expect(page.getByRole("alert")).toContainText(refuse.resume_session)
+    await expect(page.getByRole("alert")).toContainText(refuse.pause_session)
     await emit(page, recordedSnapshot())
     await expect(page.getByRole("alert")).toHaveText("")
   })
@@ -485,13 +485,12 @@ test.describe("what each state offers", () => {
     await expect(button(page, "Disconnect")).toHaveCount(1)
   })
 
-  test("waiting: tries now or pauses", async ({ page }) => {
+  test("waiting: pauses, and offers no try before the time", async ({ page }) => {
     await openConnection(page, away({ state: "waiting", retry_at_unix: NOW + 42 }))
     await expect(page.locator("section").filter({ hasText: "Waiting" })).toContainText(
       "The TP-Link Deco app is using the Deco. Trying again in 0:42.",
     )
-    await button(page, "Try now").click()
-    expect(await calls(page, "resume_session")).toBe(1)
+    await expect(page.getByRole("button", { name: /^(Try|Resume|Connect$)/ })).toHaveCount(0)
     await button(page, "Pause").click()
     expect(await sent(page, "pause_session")).toEqual([{ background: false }])
   })
