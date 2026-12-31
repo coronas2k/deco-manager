@@ -1,0 +1,130 @@
+# Platforms
+
+Deco runs on macOS, Windows, Linux, Android and iOS (iPad included) from one code base. This file holds what differs. Router behaviour is in `specifications/protocol/`, screens are in `specifications/ui/`.
+
+Written on 2026-12-31 from public documentation and from test builds. Nothing here has run on a phone, on Windows or on macOS yet. See [What was checked](#what-was-checked).
+
+## Minimum versions
+
+| System | Minimum | Reason |
+|---|---|---|
+| macOS | 13.3 | Tailwind CSS 4 needs Safari 16.4 |
+| iOS, iPadOS | 16.4 | same. Tauri's default of 15.0 is too low |
+| Windows | 10 with WebView2 | WebView2 updates itself |
+| Linux | WebKitGTK 4.1 API, 2.40 or newer | the engine version that matches Safari 16.4 |
+| Android | 7.0 (API 24), with Android System WebView 111 or newer | login storage needs API 24, Tailwind needs Chrome 111 |
+
+Set them in the Tauri configuration (`bundle.macOS.minimumSystemVersion`, `bundle.iOS.minimumSystemVersion`, `bundle.android.minSdkVersion`). On an engine that is too old, show a plain page that says what to update, not a broken layout.
+
+## Differences at a glance
+
+| Subject | macOS, Windows, Linux | Android, iOS |
+|---|---|---|
+| One running copy | `tauri-plugin-single-instance` | the system does it |
+| Window size and position | `tauri-plugin-window-state` | no window |
+| Updates | `tauri-plugin-updater`, when configured | app stores |
+| Opening links | `tauri-plugin-opener` | same plugin, web links only |
+| Navigation | sidebar, shortcuts | bottom bar, Back |
+| When the app is not visible | keeps the session, stops refreshing | ends the session |
+
+Put the three desktop plugins under a desktop-only dependency target and `#[cfg(desktop)]`. Their own metadata says they do not support phones.
+
+Entry point: `src-tauri/src/lib.rs` holds `run()` with `#[cfg_attr(mobile, tauri::mobile_entry_point)]`; `main.rs` only calls it. The library is named `app_lib` with crate types `staticlib`, `cdylib` and `rlib`.
+
+## Saved login
+
+Use `keyring-core` with one store per system. The `keyring` crate's default set does not cover phones.
+
+| System | Store crate | Where the login goes |
+|---|---|---|
+| macOS | `apple-native-keyring-store`, feature `keychain` | Keychain |
+| iOS | `apple-native-keyring-store`, feature `protected` | Keychain, readable while the device is unlocked. Needs a signed app |
+| Windows | `windows-native-keyring-store` | Credential Manager |
+| Linux | `zbus-secret-service-keyring-store`, feature `crypto-rust` | Secret Service (GNOME Keyring, KWallet) |
+| Android | `android-native-keyring-store` | App storage, encrypted with a key held by the Android Keystore |
+
+- Create the store when it is first needed, not on the main thread. If creation fails, try again at the next use.
+- Every failure to create, read or write means "the login cannot be saved here". Keep it in memory for this run and say so. Never fall back to a file. On Linux without a login service, creating the store fails with `PlatformFailure`; a locked one gives `NoStorageAccess`.
+- iOS: do not turn on iCloud synchronisation for the entry.
+- Android: set `android:allowBackup="false"`. A backup would copy the encrypted entry without its key. Treat an entry that cannot be decrypted as "no saved login".
+
+## Local network permission
+
+| System | What happens | What we do |
+|---|---|---|
+| iOS | The system asks at the first local connection. The attempt that triggers the question can fail before the user answers | `NSLocalNetworkUsageDescription` in `src-tauri/Info.ios.plist` |
+| macOS | The same. Unsigned builds behave unpredictably, because the choice is tied to the signature | The same key in `src-tauri/Info.plist` |
+| Android, target API 36 | Allowed without a question | Nothing. Do not declare `ACCESS_LOCAL_NETWORK` |
+| Android, target API 37 | Blocked until the user allows `ACCESS_LOCAL_NETWORK` (permission group "Nearby devices"). The WebView follows the same permission | See below |
+| Windows, Linux | No question. A firewall may block | Nothing |
+
+Text for the key: "Deco connects to your Deco router on this network to show its status."
+
+**Android target.** Set `targetSdk = 36`. Tauri's generated project uses 37, which would silently block the router. Google Play accepts 36 today and raises the minimum about once a year. Moving to 37 needs a small Kotlin plugin that asks for the permission when the user presses Connect or searches for Decos, never at start.
+
+**Rules**
+
+- Start the first local connection only after the user asked for it, so that the question makes sense.
+- Discovery on iOS and macOS: if the first sweep finds nothing, sweep once more. This sends no password.
+- iOS has no general way to ask whether access was refused, and how a refusal looks to our sockets is untested on both phone systems. When the router does not answer, name both causes: another network, or no local network access.
+- Discovery opens ordinary TCP connections. Do not use multicast or broadcast: on iOS they need an entitlement that Apple must approve.
+- Do not assume an interface name such as `en0`. Limit how many addresses are tried at once; start with 64 and adjust after a test on a phone.
+
+## Background and return
+
+The router has one admin session. On a phone the TP-Link Deco app may be opened a second later, on the same phone, so the session must be free by then. Phones also stop our connections without notice.
+
+1. **Leaving.** When the page becomes hidden, stop refreshing and end the router session. If that signal does not arrive, use Tauri's `WindowEvent::Suspended`.
+2. **Do not react to `Suspended` alone on iOS.** It also fires for system questions, such as the local network one. A question must not cancel a sign-in.
+3. **Returning.** Treat the old connection as dead. Show the last data with its time, then reconnect once.
+4. **Not at home.** A phone changes networks all day. Before a password is sent, the device must answer on the Deco port and show the host key we already trust. If it does not answer, show "Can't reach your Deco" and wait for the user. Do not count it as a failed login.
+5. A refused login stays locked across all of this, as `CLAUDE.md` rule 2 says.
+6. No background refresh, no notifications, no foreground service.
+
+## Building
+
+| System | Builds on | Needs |
+|---|---|---|
+| macOS, iOS | a Mac only | Xcode 26 or newer (required for App Store uploads) |
+| Windows | Windows | Visual Studio C++ build tools |
+| Linux | Linux | WebKitGTK 4.1 and D-Bus development files |
+| Android | any of the three | Java, Android SDK, NDK r28 or newer (it builds the 16 KB pages that Google Play requires) |
+
+Commit `src-tauri/gen/android` and `src-tauri/gen/apple`: they hold our manifest changes. Release tests need real devices: the iOS simulator does not ask for local network access.
+
+## Signing and stores
+
+The project owner provides all of these. Never create, print or commit them.
+
+| Item | For |
+|---|---|
+| Apple Developer Program membership (99 USD a year) | distributing on iOS, and macOS builds that open without a warning |
+| Apple signing certificate, provisioning profile, App Store Connect key | iOS and macOS releases |
+| Android upload keystore and `keystore.properties` | Android releases |
+| Google Play developer account | Google Play only. An APK can also be installed directly |
+| Updater signing key and release address | desktop updates |
+
+Open questions for the owner before a store release:
+
+- **Name.** "Deco" is TP-Link's product name. A store may refuse it for an app that is not from TP-Link.
+- **Review.** A store reviewer has no Deco router. Apple usually needs a demonstration video or a demo mode.
+- **Encryption.** The app contains SSH. App Store Connect asks for an export compliance answer (`ITSAppUsesNonExemptEncryption`).
+
+## What was checked
+
+Test project with every approved Rust package, Rust 1.95, on a Linux machine.
+
+| System | Result |
+|---|---|
+| Android, 64-bit ARM | The library builds and links with NDK r30, with 16 KB pages. No APK built, not run |
+| Android, 32-bit ARM | The library builds and links. No APK built, not run |
+| Linux | The project builds. Saving, reading, deleting, a locked keyring and a missing service were run with GNOME Keyring |
+| Windows | Rust code passes `cargo check` for the GNU target. The MSVC target, which releases use, was not checked. Not linked, not run |
+| macOS, iOS | Rust code passes `cargo check` with stand-ins for Apple's tools. The native parts were not compiled, not linked, not run |
+
+## Sources
+
+- Android: [local network permission](https://developer.android.com/privacy-and-security/local-network-permission), [Google Play target level](https://developer.android.com/google/play/requirements/target-sdk), [16 KB pages](https://developer.android.com/guide/practices/page-sizes)
+- Apple: [TN3179, local network privacy](https://developer.apple.com/documentation/technotes/tn3179-understanding-local-network-privacy), [upcoming requirements](https://developer.apple.com/news/upcoming-requirements/)
+- Tauri: [prerequisites](https://v2.tauri.app/start/prerequisites/), [Android signing](https://v2.tauri.app/distribute/sign/android/), [iOS signing](https://v2.tauri.app/distribute/sign/ios/), [App Store](https://v2.tauri.app/distribute/app-store/)
+- Tailwind CSS: [browser support](https://tailwindcss.com/docs/compatibility)

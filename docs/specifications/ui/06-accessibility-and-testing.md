@@ -1,6 +1,6 @@
 # 06. Accessibility and testing
 
-Target: WCAG 2.2 level AA in both themes, on WebView2 (Windows), WebKitGTK (Linux) and WKWebView (macOS).
+Target: WCAG 2.2 level AA in both themes, on WebView2 (Windows), WebKitGTK (Linux), WKWebView (macOS, iOS) and Android WebView.
 
 ## Accessibility requirements
 
@@ -10,14 +10,18 @@ Target: WCAG 2.2 level AA in both themes, on WebView2 (Windows), WebKitGTK (Linu
 | 1.3.1 Structure | One `<h1>` per screen, `<h2>` per section, landmarks `banner`, `navigation`, `main`. Rows are `<dl>`, tables are `<table>` |
 | 1.4.1 Colour | Each status has a word. The selected item has a bar and `aria-current` or `aria-selected` |
 | 1.4.3, 1.4.11 Contrast | Only token pairs from [02](02-foundations.md#measured-contrast) |
-| 1.4.4 Text size, 1.4.10 Reflow | At 200% scaling a 960px window is 480 CSS pixels: rail layout, one column, nothing cut off. Only tables may scroll sideways |
+| 1.4.4 Text size, 1.4.10 Reflow | At 200% scaling a 960px window is 480 CSS pixels: phone layout, one column, nothing cut off. Everything works at 320px width. On phones, text at 200% of the system size stays readable and usable; Android WebView follows that setting by itself, on iOS it has to be tried. Only tables may scroll sideways |
 | 1.4.12 Text spacing | Use minimum heights, never fixed heights, on elements that contain text (exceptions: list rows with one-line ellipsis) |
 | 1.4.13 Hover content | Tooltips open on focus too, close with Escape, and stay while hovered |
 | 2.1.1 Keyboard | Everything works without a mouse, including map nodes and side-scrolling tables |
 | 2.4.7, 2.4.11 Focus | 2px ring, never covered by the page bar or list toolbar (`scroll-padding-top` 48px in list panes) |
-| 2.5.8 Target size | 24x24px at least. Our smallest is the 24px search clear button |
+| 2.5.8 Target size | Mouse: 24x24px at least; our smallest is the 24px search clear button. Touch: 48x48px |
+| 1.3.4 Orientation | Both directions work. Do not lock one |
+| 2.5.1 Gestures | A single tap does everything |
 | 3.3.1, 3.3.8 Forms | Errors in text next to the field. Pasting a password works; password managers are not blocked |
 | 4.1.3 Status messages | See live regions |
+
+**Focus order on phones:** Back, title, Refresh, banner buttons, content, bottom bar.
 
 **Focus order:** skip link ("Skip to content", visible on focus), navigation items, appearance, Pause (planned), Refresh, banner buttons, content in source order. In split views: search, unit, status, sort, direction, Online group button, Online list, Offline group button, Offline list, Blocked group button, detail.
 
@@ -51,9 +55,9 @@ No single-letter shortcuts. Show each shortcut in the item's `title`.
 | ID | Criterion |
 |---|---|
 | UI-001 | The sidebar lists the ten items in the order and groups of 03. The current one has `aria-current="page"`, neutral fill and the 3px bar |
-| UI-002 | At 860x600 all ten items and the footer are visible without scrolling |
+| UI-002 | Desktop: at 860x600 all ten items and the footer are visible without scrolling |
 | UI-003 | Sidebar is 208px below 1200px and 240px from 1200px; split list is 312, 340 and 416px at 860, 960 and 1200px |
-| UI-004 | No horizontal page scroll at 860, 960, 1280, 1440 and 1920px, nor at 480 CSS pixels |
+| UI-004 | No horizontal page scroll at 860, 960, 1280, 1440 and 1920px, nor at 320, 360, 390, 480 and 768px |
 | UI-005 | Appearance has System, Light and Dark. The choice survives a restart. System follows the OS live |
 | UI-006 | Page bar shows dot, state word and time for each state in 03 |
 | UI-007 | Refresh calls `pull` once per press, is ignored while refreshing, and gives up after 30 s |
@@ -145,6 +149,23 @@ No single-letter shortcuts. Show each shortcut in the item's `title`.
 | UI-911 | Planned: paused shows Resume; waiting shows a countdown that is not announced each second |
 | UI-912 | Planned: identity change shows both fingerprints, focuses "Stay disconnected", and needs a second confirmation to trust |
 
+### Phones and tablets
+
+| ID | Criterion |
+|---|---|
+| UI-020 | Under 600px width, or under 480px height, the bottom bar replaces the sidebar. Only one main navigation is in the document |
+| UI-021 | More lists the other eight screens in the sidebar's groups, then address, account and appearance. Its tab is current on each of them |
+| UI-022 | Choosing a client, a unit or a screen under More pushes it. Back returns to the same scroll position and focuses the row |
+| UI-023 | Android's Back follows the order in 03 and leaves the app only from Overview |
+| UI-024 | With `pointer: coarse`, every control is at least 48x48px and input text is 16px |
+| UI-025 | Page bar, bottom bar and dialogs keep clear of the safe areas, upright and on the side |
+| UI-026 | With the keyboard open, the focused field and its error are visible and "Connect" can be reached |
+| UI-027 | Turning the device keeps the screen, selection, filters and typed text |
+| UI-028 | No function needs hover, a long press or a swipe |
+| UI-029 | Planned: leaving the app ends the router session. Returning shows the last data at once, then "Connecting", then new data |
+| UI-030 | Planned: an unreachable Deco shows "Can't reach your Deco", never a password error, and no password is sent |
+| UI-031 | Planned: the system's local network question does not cancel a sign-in |
+
 ## Existing e2e tests
 
 Files: `desktop/e2e/app.spec.ts`, `desktop/e2e/tmp-parity.spec.ts`. The parity fixtures and the Rust contract do not change. Assertions about values stay; mostly the place where the value is looked up changes.
@@ -189,9 +210,14 @@ All 11 image baselines are replaced. One of them is already out of date: `dashbo
 | Every string field emptied: no blank value, no "undefined" or "null" | e2e |
 | 60 clients, 10 units in 4 levels, 64-character and Arabic names | e2e |
 | Sizes 860x600, 960x640, 1280x800, 1440x900 without horizontal scroll | e2e |
+| Sizes 320x568, 360x640, 390x844, 412x915, 844x390, 768x1024, 1024x768 with touch (`hasTouch`, `isMobile`): no horizontal scroll, target sizes, the right navigation | e2e |
+| Push, Back, scroll position, focus, and turning the device, in Chromium and WebKit | e2e |
+| Back order as a pure function | unit |
 | Token contrast from the CSS file | unit |
 
-Manual, on each OS: clipboard, font fallback for Arabic names, select and scrollbar look in dark mode, display scaling at 150% and 200%, one screen reader pass (NVDA, Orca, VoiceOver). Chromium tests do not cover WebKitGTK or WKWebView.
+Manual, on each OS: clipboard, font fallback for Arabic names, select and scrollbar look in dark mode, display scaling at 150% and 200%, one screen reader pass (NVDA, Orca, VoiceOver, TalkBack). Chromium tests do not cover WebKitGTK or WKWebView.
+
+Manual, on a real phone of each kind: safe areas, keyboard on the Connection screen, system text size at 200%, Back, the local network question (allow and refuse), leaving and returning, changing to another Wi-Fi. The iOS simulator does not ask for local network access.
 
 ## Screenshots to capture
 
@@ -219,5 +245,14 @@ Manual, on each OS: clipboard, font fallback for Arabic names, select and scroll
 | `connection-connected-dark` | dark | Call log open |
 | `connection-failed-light` | light | |
 | `about-dark` | dark | |
+| `phone-overview-dark`, `phone-overview-light` | both | 390x844 |
+| `phone-overview-360-light` | light | 360x640 |
+| `phone-clients-light`, `phone-client-detail-dark` | one each | 390x844 |
+| `phone-more-dark` | dark | 390x844, unread messages |
+| `phone-units-light` | light | 390x844 |
+| `phone-local-network-dark` | dark | 390x844, table scrolled sideways |
+| `phone-connection-signed-out-light` | light | 390x844 |
+| `phone-landscape-dark` | dark | 844x390, Overview |
+| `tablet-clients-light` | light | 768x1024, touch sizes |
 | `not-reported-dark` | dark | Internet with all fields empty |
 | `connection-locked-dark`, `connection-paused-dark`, `connection-waiting-dark`, `connection-identity-dark`, `connection-unsupported-dark` | dark | Planned; capture when built |

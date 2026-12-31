@@ -271,7 +271,9 @@ Use the `@lucide/solid` package (the Solid 2 one; `lucide-solid` is for Solid 1)
 | `IconPause`, `IconResume` | Planned: pause and resume the session |
 | `IconSearch`, `IconClear` | Search field |
 | `IconSortAscending`, `IconSortDescending` | Sort direction |
-| `IconChevronDown`, `IconChevronRight` | Expand and collapse; right means closed |
+| `IconChevronDown`, `IconChevronRight` | Expand and collapse; right means closed. Right also ends a row that opens a screen on phones |
+| `IconChevronLeft` | Back, phones only |
+| `IconMore` | "More" tab, phones only |
 | `IconCopy`, `IconCheck` | Copy, copied |
 | `IconEye`, `IconEyeOff` | Show and hide the typed password |
 | `IconDown`, `IconUp` | Download and upload arrows |

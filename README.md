@@ -1,6 +1,6 @@
 # Deco
 
-> **Status:** the app described here is the first version. It is kept in [`archive/`](archive/README.md) and still builds and passes its tests from there, while a cross-platform rewrite (Tauri 2, SolidJS, Solid UI) is prepared.
+> **Status:** the app described here is the first version. It is kept in [`archive/`](archive/README.md) and still builds and passes its tests from there, while a rewrite for macOS, Windows, Linux, Android and iOS (Tauri 2, SolidJS, Solid UI) is prepared. The rewrite has no code yet; its plans are in [`docs/platforms.md`](docs/platforms.md), [`docs/specifications/ui/`](docs/specifications/ui/README.md) and [`docs/specifications/protocol/`](docs/specifications/protocol/README.md).
 
 Read-only macOS desktop monitor for TP-Link Deco mesh Wi-Fi networks, powered by your Deco unit's local TMP-over-SSH control channel.
 
@@ -123,5 +123,6 @@ To intentionally refresh visual baselines after a UI change, run `cd archive/des
 - [`archive/crates/pydeco/README.md`](archive/crates/pydeco/README.md) — `pydeco` v0.2.0 Rust crate overview, module reference, usage examples, and MIT attribution.
 - [`archive/desktop/README.md`](archive/desktop/README.md) — Tauri frontend/backend development, testing, and build instructions.
 - [`CLAUDE.md`](CLAUDE.md) — Engineering guide, repository layout, verification commands, and project invariants.
+- [`docs/platforms.md`](docs/platforms.md) — What differs between the five systems of the rewrite: permissions, background behaviour, login storage, minimum versions, signing.
 - [`archive/app/API.md`](archive/app/API.md) — Deco service map and TMP-over-SSH opcode reference.
 - [`archive/app/MECHANICS.md`](archive/app/MECHANICS.md) — Reverse-engineered Deco iOS app rules, formatting formulas, and protocol notes.

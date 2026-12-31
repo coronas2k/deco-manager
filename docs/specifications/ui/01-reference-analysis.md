@@ -12,7 +12,7 @@ Nine reference images were viewed: desktop at 1440x900 and phone at 412x915 (2x)
 | Sidebar (all desktop views) | Neutral grey selection, two levels, pinned footer with appearance and sign out | Neutral selection, section labels, pinned footer | 208px compact, 240px wide (reference about 256px). A 3px accent bar is added so selection does not depend on a faint fill | Collapsible shortcut group: 10 items need none |
 | Top status line | Connection state always visible, with an action to free the session for the phone | Both ideas | Merged with the page title in one 56px bar to save height | Separate 28px strip, "changes on" state |
 | Masked public address | Address hidden with an eye control: safe screenshots | No | The user chose to always show it (README, decision 1) | None |
-| Phone overview, clients, "more" | Same content in one column, bottom tabs, sub-pages with Back | Nothing now | Basis of the future section in [03](03-layout-and-navigation.md#future-phone-layout) | None |
+| Phone overview, clients, "more" | Same content in one column, bottom tabs, sub-pages with Back | One column, bottom bar with three tabs, Back | Our tokens and touch sizes, see [03](03-layout-and-navigation.md#phone-layout) | None |
 
 ## Measured from the reference (approximate)
 
@@ -36,6 +36,6 @@ Nine reference images were viewed: desktop at 1440x900 and phone at 412x915 (2x)
 | "Services" holds sign-in | Name does not say what it does | "Connection" |
 | Failure shown on the Dashboard and Services only | Other screens show old values with no warning | One banner under the page bar on every screen |
 | Appearance and auto-refresh inside a gear menu | Hidden; two unrelated settings | Appearance in the sidebar footer, auto-refresh on Connection |
-| "Saved on this Mac" | Wrong on Windows and Linux | "Saved on this computer" |
+| "Saved on this Mac" | Wrong on every other system | "Saved on this device" |
 
 Kept from today: "Updated HH:MM:SS" and the refresh button at top right, "Not reported" wording, unit order and indent, all filters, the read-only call log.

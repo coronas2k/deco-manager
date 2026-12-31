@@ -1,6 +1,6 @@
-# Deco desktop UI specification
+# Deco UI specification
 
-Status: confirmed by the user on 2026-12-31. Target stack: Tauri 2, SolidJS 2, Solid UI (copied components), Tailwind CSS 4.
+Status: confirmed by the user on 2026-12-31. Extended the same day from desktop to phones and tablets, when the target became macOS, Windows, Linux, Android and iOS; the phone parts (marked in 03 to 06) have not been reviewed by the user yet. Target stack: Tauri 2, SolidJS 2, Solid UI (copied components), Tailwind CSS 4.
 
 This folder tells the implementing agent what to build: layout, tokens, components, screens, states, wording and acceptance criteria. The look is inspired by the screenshots of an existing control panel (structure, density, hierarchy, tone). Only the images were viewed. None of that project's source, documentation or repository pages were opened for this spec, and its name, logo and sentences must not appear in our app.
 
@@ -10,7 +10,7 @@ This folder tells the implementing agent what to build: layout, tokens, componen
 |---|---|
 | [01-reference-analysis.md](01-reference-analysis.md) | What we adopt, adapt and reject from each reference image, and what changes from today's UI |
 | [02-foundations.md](02-foundations.md) | Colour, type, spacing, motion tokens as CSS variables; measured contrast; icon inventory |
-| [03-layout-and-navigation.md](03-layout-and-navigation.md) | Window shell, breakpoints, navigation, old-to-new mapping of every field |
+| [03-layout-and-navigation.md](03-layout-and-navigation.md) | Window shell, breakpoints, navigation, phone layout, old-to-new mapping of every field |
 | [04-components.md](04-components.md) | Every shared component: anatomy, sizes, states, keyboard, screen reader |
 | [05-screens.md](05-screens.md) | Each screen: wireframes, field order, data path, format, wording, states; "Needs new data" |
 | [06-accessibility-and-testing.md](06-accessibility-and-testing.md) | WCAG requirements, acceptance criteria (UI-###), e2e changes, screenshot list |
@@ -26,11 +26,12 @@ This folder tells the implementing agent what to build: layout, tokens, componen
 
 ## How to use it
 
-1. Build tokens (02), then the shell (03), then components (04), then screens in this order: Connection, Overview, Clients, Deco units, the rest.
+1. Build tokens (02), then the shell for both desktop and phone (03), then components (04), then screens in this order: Connection, Overview, Clients, Deco units, the rest.
 2. Data paths are written `snap.field`, matching `UiSnapshot` in `desktop/src/lib/types.ts`. `login.*` is `SavedLogin` in `desktop/src/lib/mesh.ts`, `found[].*` is `FoundUnit`.
 3. Paths written `planned.*` **do not exist yet**. They are a proposed contract for the connection rewrite (03, "Planned connection contract"). Build the views behind the state function so they can be tested with fixtures, but do not invent the backend.
 4. If this spec and `CLAUDE.md` disagree, `CLAUDE.md` wins. Report the conflict. It already reflects the confirmed decisions below.
-5. Pixel values are CSS pixels. Root font size is 16px.
+5. Pixel values are CSS pixels. Root font size is 16px. Write text sizes in `rem`, so that they can follow the system's text size.
+6. Sizes are for a mouse unless they say touch. [03, Touch](03-layout-and-navigation.md#touch) gives the touch sizes. What differs per operating system is in [`docs/platforms.md`](../../platforms.md).
 
 ## Hard limits for the implementer
 

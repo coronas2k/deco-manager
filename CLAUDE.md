@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Deco is a read-only desktop monitor for TP-Link Deco mesh Wi-Fi, for Windows, Linux and macOS. It talks to the router on the local network only.
+Deco is a read-only monitor for TP-Link Deco mesh Wi-Fi, for macOS, Windows, Linux, Android and iOS. It talks to the router on the local network only.
 
 **Status: rewrite in preparation.** The first version (macOS, React, Chakra UI) is frozen in `archive/` and is the only code that runs today. The rewrite uses Tauri 2, SolidJS 2, Solid UI and a Rust core. Everything marked *planned* does not exist yet. Whoever builds it removes the mark in the same commit.
 
@@ -10,12 +10,13 @@ Deco is a read-only desktop monitor for TP-Link Deco mesh Wi-Fi, for Windows, Li
 |---|---|
 | Router protocol, sessions, login lock, polling | `docs/specifications/protocol/` (start with its `README.md`) |
 | Screens, wording, colours, accessibility | `docs/specifications/ui/` |
+| What differs per system: permissions, background, login storage, minimum versions, signing | `docs/platforms.md` |
 | Rate, speed-test and latency formatting | `archive/app/MECHANICS.md`, with the exception in rule 6 |
 | Expected parsing results | `archive/desktop/e2e/fixtures/`: recorded router replies and the snapshot they produce |
 
 If a specification disagrees with this file, this file wins. Report the conflict. The UI specification writes old paths as `desktop/…` and `app/…`; read them as `archive/desktop/…` and `archive/app/…`.
 
-The protocol specification describes everything an existing control panel does, including router changes. Skip every item tagged `WRITE`.
+The protocol specification describes everything an existing control panel does, including router changes. Skip every item tagged `WRITE`. For phones, `docs/platforms.md` replaces its section on Android: that describes a different kind of app.
 
 ### Clean room
 
@@ -27,7 +28,7 @@ The new connection code is written from the protocol specification, not from the
 |---|---|
 | `crates/pydeco/` *planned* | All contact with the router: discovery, SSH, framing, opcode list |
 | `crates/deco-core/` *planned* | Parsing, formatting and session rules. No Tauri, no network |
-| `src-tauri/` *planned* | Thin shell: window, commands, events, saved login |
+| `src-tauri/` *planned* | Thin shell: window, commands, events, saved login. `gen/android` and `gen/apple` are committed |
 | `src/` *planned* | SolidJS app: `components/ui/` (Solid UI files, owned by us), `screens/`, `bindings/` (generated, never edited by hand) |
 | `e2e/` *planned* | Playwright tests and screenshots |
 | `archive/` | The first version. Read and port from it. Never edit it, add features to it or import from it |
@@ -59,15 +60,16 @@ Run `npm --prefix archive/desktop ci` first. Never regenerate the archive's snap
 
 1. **Read-only.** The app never changes a router setting. No screen offers a change, not even as a disabled control. The new `crates/pydeco` sends only opcodes listed as reads and refuses every other one; do not port `DecoClient::set`. Do not call the router's web interface.
 2. **One login attempt.** A wrong password can lock the user out of their router. One user action causes at most one password attempt, and nothing retries a login by itself. After a refused or uncertain login, stay locked, also after a restart, until the user acts (`04-session-lifecycle.md`, section 7). A changed host key stops the login before the password is sent.
-3. **One session.** The router accepts one admin session, shared with the phone app. Run one copy of the app, and do not fight the phone app for the session.
+3. **One session.** The router accepts one admin session, shared with the TP-Link Deco app. Do not fight that app for it. On desktop, run one copy of the app. On phones, end the session when the app leaves the screen, and reconnect once when it returns (`docs/platforms.md`).
 4. **No leaked secrets.** Passwords never appear in data sent to the UI, events, logs, call records, `Debug` output or error text. Turn keychain and SSH errors into fixed messages. The UI gets only the saved address and email.
 5. **Small permission surface.**
-   - Capabilities: `core:default`, `opener:default` and the app's own commands, nothing else. No shell permission. Use plugins from Rust, so that they need no entry.
+   - Capabilities: `core:default`, `opener:default` and the app's own commands, nothing else. No shell permission. Use plugins from Rust, so that they need no entry. The same list applies on phones.
    - Commands: `connect`, `disconnect`, `pull`, `discover`, `set_client_filter`, `saved_login`, `current_snapshot`, `forget_login`. Approved for the connection work, not before: `pause_session`, `resume_session`, `trust_host_key`. The last one must send the fingerprint the user saw.
    - Content security policy: `default-src 'self'`, `connect-src ipc: http://ipc.localhost`, `object-src 'none'`, `frame-ancestors 'none'`. Aim for `style-src 'self'`; the archive needed `'unsafe-inline'`.
 6. **Formatting is our own code.** Rates divide by 1000 and use kbps, Mbps and Gbps as in `MECHANICS.md`. Exception: speed-test values use the same rate format (`942 Mbps`), not two decimals. Zero stays `--`. The accent colour is `#1BCFEB`.
 7. **Say what is unknown.** "Not reported", "off" and an empty list are different states in the data and on screen. An optional read that fails must not fail the whole refresh.
-8. **Tests never touch the real keychain or a real router.** Use injected functions, recorded replies or a simulator.
+8. **Know the network.** Send a password only to a device whose host key is trusted. Phones change networks all day: no answer from the router is "not reachable", never a failed login.
+9. **Tests never touch the real keychain or a real router.** Use injected functions, recorded replies or a simulator.
 
 ## Dependencies
 
@@ -75,20 +77,28 @@ Run `npm --prefix archive/desktop ci` first. Never regenerate the archive's snap
 - Pin exact versions, in Cargo and npm.
 - Solid 2 only. Use `@lucide/solid` for icons, not `lucide-solid`. Solid UI is the only UI kit.
 - `ts-rs` generates `src/bindings/`. Set `TS_RS_LARGE_INT=number`, or 64-bit integers become `bigint`.
-- `keyring` 4 with its default features stores the saved login on every system: Windows Credential Manager, macOS Keychain, and the Secret Service on Linux (GNOME Keyring, KWallet and similar).
-  - Linux may have no such service, or a locked one. The app must still work: say that the login cannot be saved, keep it in memory, and ask again next time. Never fall back to a file.
-  - An unlock prompt can block the call. Never call `keyring` on the main thread.
+- Check every new package on all five systems before adding it. Put a package that is missing on some system under a target-specific dependency.
+- Saved login: `keyring-core` with one store crate per system (`docs/platforms.md`). Do not use the `keyring` crate: its defaults do not work on phones.
+  - Any store can be missing or locked. The app must still work: say that the login cannot be saved, keep it in memory, and ask again next time. Never fall back to a file.
+  - An unlock prompt can block the call. Never call the store on the main thread.
+- `tauri-plugin-single-instance`, `tauri-plugin-window-state` and `tauri-plugin-updater` are desktop only: desktop dependency target and `#[cfg(desktop)]`.
+- Send times to the UI as Unix seconds and format them there. Rust's time zone lookup is unproven on phones.
 - Do not use `solid-sonner`: the content security policy blocks its styles.
-- Do not register `tauri-plugin-updater` without its configuration: the app will not start. The signing key and release address come from the project owner. Never commit the key.
+- Do not register `tauri-plugin-updater` without its configuration: the app will not start. The signing key and release address come from the project owner.
+- Never create or commit signing material: updater keys, Android keystores and `keystore.properties`, Apple certificates, profiles and `.p8` keys.
 
 ## Compatibility
 
-Keep the name `Deco`, the identifier `com.nayef.deco`, and the saved login under service `Deco`, account `login`. The window opens at 960 x 640 and does not go below 860 x 600.
+- Keep the name `Deco`, the identifier `com.nayef.deco`, and the saved login under service `Deco`, account `login`.
+- Minimum versions: macOS 13.3, iOS 16.4, Windows 10, Android 7.0 (API 24), WebKitGTK 2.40. Android `targetSdk` is 36: Tauri's default of 37 blocks the router until a permission request exists.
+- Desktop window: opens at 960 x 640, not below 860 x 600.
+- Phones: usable from 320 CSS pixels wide, in both directions, with touch only.
 
 ## Before calling work done
 
 - Run every command above that covers what you changed, on the final code.
 - Show that the recorded replies still produce the archived results. List intended differences.
-- CI covers Windows, Linux and macOS *planned*. Compare screenshots on one system only.
-- State what was not tried on a real Deco. Not proven there yet: in-process SSH, and whether reading messages (`0x4028`) marks them as read.
+- CI builds all five systems *planned*: iOS for the simulator on a macOS runner, without signing. Compare screenshots on one system only.
+- Check layout changes at phone and desktop sizes.
+- State what was not tried on a real Deco or a real device. Not proven yet: in-process SSH, whether reading messages (`0x4028`) marks them as read, and anything on Android, iOS or Windows.
 - Update this file and `README.md` in the commit that makes them out of date.

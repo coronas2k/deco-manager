@@ -24,6 +24,9 @@ Tokens are defined in [02](02-foundations.md). "Plain" means native HTML with Ta
 | C-19 | AddressCombobox | plain, ARIA combobox pattern |
 | C-20 | Buttons | Solid UI `button` |
 | C-21 | ConfirmDialog | Solid UI `dialog` |
+| C-22 | BottomBar and BackButton (phone) | plain `<nav>`, plain `<button>` |
+
+Sizes below are for a mouse. With a touch screen use the sizes in [03, Touch](03-layout-and-navigation.md#touch).
 
 ## Text rules for all components
 
@@ -113,7 +116,7 @@ Download          small, muted
 - Splits the output of `rateLabel` into number and unit at the last space. "- -" has no unit.
 - Minimum width 144px, gap 48 to the next metric, wraps to a new line if needed.
 - Markup: `<dl>`. The value is read as one string, for example "128 Mbps". No live region: it changes every 15 s.
-- Compact variant for detail panes: 24/32 instead of the display size, four in a row (Download, Upload, CPU, RAM), minimum width 72px, gap 24.
+- Compact variant for detail panes: 24/32 instead of the display size, four in a row (Download, Upload, CPU, RAM), minimum width 72px, gap 24. Two columns on phones.
 
 ## C-08 MeshMap
 
@@ -141,7 +144,7 @@ Download          small, muted
 2. Every other unit attaches to the unit whose `mac` equals its `parent_mac`. If that is empty, unknown, itself, or would close a loop, attach it to the main unit.
 3. Keep the snapshot order among siblings. Columns follow the tree depth. The first child shares its parent's row; each later sibling takes the next free row, joined by a right-angled connector.
 
-**Fallback.** Use the tree list instead when there are more than 4 rows, or columns x 120 is wider than the region. The tree list uses the same data in ValueRow style: name indented 16px per level (4 levels at most), caption and client count at the right. The same fallback serves the phone layout later.
+**Fallback.** Use the tree list instead when there are more than 4 rows, or columns x 120 is wider than the region. The tree list uses the same data in ValueRow style: name indented 16px per level (4 levels at most), caption and client count at the right. The same fallback serves the phone layout.
 
 **Link level.** `linkLevel(signal)` reads the numbers in `snap.units[].signal` with `/GHz (\d+)/g` and takes the highest: 0 or no match gives no caption, 1 "Weak link", 2 "Medium link", 3 and above "Strong link". It follows the level rule in `app/MECHANICS.md`. Do not write "Ethernet" or "Wireless": the snapshot does not say which one is in use.
 
@@ -169,7 +172,7 @@ Download          small, muted
 - Offline: icon and name in `--muted-foreground`. Do not lower the opacity.
 - Name fallback: client "Unknown device"; unit `unitTitle`.
 
-**Behaviour in a split list.** Each group is a `role="listbox"` with one tab stop. Up, Down, Home and End move and select at once. Typing letters is not handled (use search). Rows are `role="option"` with `aria-selected`. Selection is held by MAC, so it survives refresh and re-sorting. If the MAC is empty, use name plus IP. Rows contain no buttons.
+**Behaviour in a split list.** Each group is a `role="listbox"` with one tab stop. Up, Down, Home and End move and select at once. On phones the rows are buttons in a `<ul>` instead, because choosing one opens a new screen. Typing letters is not handled (use search). Rows are `role="option"` with `aria-selected`. Selection is held by MAC, so it survives refresh and re-sorting. If the MAC is empty, use name plus IP. Rows contain no buttons.
 
 On Overview the row is a `<button>` in a `<ul>`; it opens Clients with that client selected.
 
@@ -185,7 +188,7 @@ Was a control that hid public IP addresses. The user chose to always show them (
 
 ## C-12 CopyButton
 
-Icon button 28px, `IconCopy`. On success show `IconCheck` for 2 s and announce "Copied" once. Offered for: client IP and MAC, unit IP and MAC, WAN, gateway and IPv6 addresses, fingerprints. Uses `navigator.clipboard.writeText`. If it throws, show "Could not copy" as the tooltip and select the text. Test it in WebKitGTK, WebView2 and WKWebView; add no Tauri plugin or permission for it.
+Icon button 28px, `IconCopy`. On success show `IconCheck` for 2 s and announce "Copied" once. Offered for: client IP and MAC, unit IP and MAC, WAN, gateway and IPv6 addresses, fingerprints. Uses `navigator.clipboard.writeText`. If it throws, show "Could not copy" beside the value and select the text. Test it in WebKitGTK, WebView2, WKWebView (macOS and iOS) and Android WebView; add no Tauri plugin or permission for it.
 
 ## C-13 EmptyState
 
@@ -209,9 +212,10 @@ Under the page bar, on every screen. Full content width, radius 10, padding 12 1
 | Stale | warn | "This data may be out of date" | "Last updated {time}." | "Refresh" |
 | Partial read | warn | "Some information could not be read" | `snap.sync_summary` | "View call log" |
 | Locked, planned | danger | "Sign-in stopped" | "The Deco rejected the password. Nothing will be tried again until you enter it, because repeated attempts can lock the account." | "Enter password" |
-| Paused, planned | info | "Paused" | "The phone app can sign in now. Showing data from {time}." | "Resume" |
-| Waiting, planned | warn | "The phone app is using the Deco" | "Trying again in {m:ss}. Showing data from {time}." | "Try now", "Pause" |
+| Paused, planned | info | "Paused" | "The TP-Link Deco app can sign in now. Showing data from {time}." | "Resume" |
+| Waiting, planned | warn | "The TP-Link Deco app is using the Deco" | "Trying again in {m:ss}. Showing data from {time}." | "Try now", "Pause" |
 | Identity changed, planned | danger | "This Deco's identity has changed" | "Nothing was sent. Check it on the Connection screen before you continue." | "Review" |
+| Not reachable, planned | warn | "Can't reach your Deco" | "Connect to your home Wi-Fi and try again. If you are at home, check that Deco may use the local network in the system settings." then "Showing data from {time}." if there is data | "Try again" |
 | Unsupported, planned | danger | "This Deco is not supported" | "It accepts only a TLS connection, which this app cannot use yet." | "Go to Connection" |
 
 - Danger banners: `role="alert"`. Others: `role="status"`. Render the text into a container that already exists, so it is announced.
@@ -236,7 +240,7 @@ Filtering is immediate, with no delay. Native select is chosen because it is acc
 
 ## C-17 DataTable
 
-Real `<table>` with `<caption class="sr-only">` and `<th scope="col">`. Header 36px, caption 500 muted. Rows 40px minimum, padding 8 12 (first and last cell 0 at the outer edge), body text, top aligned, hairline between rows, no zebra, no hover fill. Not sortable. Names wrap; IP, MAC and ports do not. If the table is still wider than the region, only the table scrolls sideways, in a focusable `role="region"` with the caption as its name.
+Real `<table>` with `<caption class="sr-only">` and `<th scope="col">`. Header 36px, caption 500 muted. Rows 40px minimum, padding 8 12 (first and last cell 0 at the outer edge), body text, top aligned, hairline between rows, no zebra, no hover fill. Not sortable. Names wrap; IP, MAC and ports do not. If the table is still wider than the region, only the table scrolls sideways, in a focusable `role="region"` with the caption as its name. On phones the first column stays in place while the rest scrolls.
 
 ## C-18 Disclosure
 
@@ -269,9 +273,13 @@ Height 32, radius 8, padding 0 12, body 500. Disabled only when the action is im
 
 ## C-21 ConfirmDialog
 
-Used for "Forget saved login" and, planned, "Trust this Deco". 400px wide, padding 24, elevation 1. Title, one sentence, two buttons at the right: cancel first. Focus starts on cancel, stays inside, and returns to the opener. Escape cancels.
+Used for "Forget saved login" and, planned, "Trust this Deco". 400px wide, padding 24, elevation 1. On phones: screen width minus 32px, buttons below each other at full width, cancel last. Title, one sentence, two buttons at the right: cancel first. Focus starts on cancel, stays inside, and returns to the opener. Escape cancels.
 
 | Dialog | Title | Text | Buttons |
 |---|---|---|---|
-| Forget | "Forget the saved login?" | "The address, email and password are removed from this computer. You will need the password to connect again." | "Cancel", "Forget login" |
+| Forget | "Forget the saved login?" | "The address, email and password are removed from this device. You will need the password to connect again." | "Cancel", "Forget login" |
 | Trust, planned | "Trust this Deco from now on?" | "Only do this if you reset or replaced the Deco. Otherwise another device may be answering at this address." | "Cancel", "Trust this Deco" |
+
+## C-22 BottomBar and BackButton
+
+Phone layout only; sizes and behaviour are in [03](03-layout-and-navigation.md#phone-layout). The bar is a `<nav aria-label="Main">` with three `<button>` elements; Tab moves between them. The Back button is 48px square with `IconChevronLeft`, stands before the `<h1>` in source order, and its accessible name says where it goes. Only one main navigation is in the page at a time: do not hide the sidebar with CSS and keep it in the document.

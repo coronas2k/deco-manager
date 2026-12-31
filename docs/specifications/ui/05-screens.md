@@ -1,6 +1,6 @@
 # 05. Screens
 
-Component IDs (C-##) refer to [04](04-components.md). Requirement IDs (UI-###) refer to [06](06-accessibility-and-testing.md). Field tables are in display order.
+Component IDs (C-##) refer to [04](04-components.md). Requirement IDs (UI-###) refer to [06](06-accessibility-and-testing.md). Field tables are in display order. The drawings show the desktop layout; [03](03-layout-and-navigation.md#phone-layout) says what changes on phones. Fields, wording and order are the same.
 
 Rules for every screen:
 
@@ -162,7 +162,7 @@ An empty group is hidden. If `snap.blocked_clients_reported` is false, the group
 | 8 | Access | Internet access | `snap.clients[].internet_paused` | "Paused" or "Allowed" |
 | 9 | Access | Priority | `snap.clients[].enable_priority` | "On" or "Off" |
 
-**Selection**: on first open select the first row shown. If a filter hides the selected client, keep the detail. If the client disappears from the snapshot, keep the last values and show "No longer reported by the Deco" under the name until another row is chosen.
+**Selection**: on first open select the first row shown (not on phones, where the list comes first). If a filter hides the selected client, keep the detail. If the client disappears from the snapshot, keep the last values and show "No longer reported by the Deco" under the name until another row is chosen.
 
 **Empty**: `snap.clients_reported` false: "Not reported" across both panes. Reported but no clients: "No clients reported by the unit." No match: "No matching clients" with "Clear filters".
 
@@ -206,7 +206,7 @@ Same split as Clients. The list has one listbox: "All Decos" first (selected at 
 | 10 | Hardware and firmware | Model | `snap.units[].model` | text |
 | 11 | Hardware and firmware | Hardware | `snap.units[].hardware` | text |
 | 12 | Hardware and firmware | Firmware | `snap.units[].firmware` | text |
-| 13 | Hardware and firmware | Update | `snap.units[].need_upgrade`, `snap.units[].new_version` | "Update 1.3.6 …", "Update available", "Up to date"; caption "Install it from the phone app." when there is one |
+| 13 | Hardware and firmware | Update | `snap.units[].need_upgrade`, `snap.units[].new_version` | "Update 1.3.6 …", "Update available", "Up to date"; caption "Install it from the TP-Link Deco app." when there is one |
 
 **Detail for "All Decos"**
 
@@ -295,7 +295,7 @@ Traffic and backup
 | 18 | Traffic and backup | Internet Backup | `snap.internet_backup` | text |
 | 19 | Traffic and backup | VPN Client | `snap.vpn_client` | text |
 
-WAN, gateway and IPv6 are always shown in full, each with a CopyButton when an address is present. No speed test yet (`snap.speed_down` and `snap.speed_up` null, or label "no result"): "No result", caption "Run a speed test in the phone app." There is no start button.
+WAN, gateway and IPv6 are always shown in full, each with a CopyButton when an address is present. No speed test yet (`snap.speed_down` and `snap.speed_up` null, or label "no result"): "No result", caption "Run a speed test in the TP-Link Deco app." There is no start button.
 
 ## Local network
 
@@ -407,7 +407,7 @@ Account email                           [Disconnect] [Forget saved login]
 Account password                        Refresh
 [                          (eye) ]      Auto-refresh   (On, every 15 s | Off)
 Used only to sign in. Stored in this    
-computer's secure storage.              > TMP call log        4 calls
+device's secure storage.                > TMP call log        4 calls
 [ Connect ]
 ```
 
@@ -418,7 +418,7 @@ computer's secure storage.              > TMP call log        4 calls
 | 1 | Deco address | `login.host` as start value; `found[].ip`, `found[].ssid` | C-19, placeholder "Select or type an address", `autocomplete="off"` |
 | 2 | Account email | `login.email` as start value | `type="email"`, `autocomplete="username"`. Do not block unusual addresses; check only that it is not empty |
 | 3 | Account password | never prefilled, never returned by the backend | `type="password"`, `autocomplete="off"`; button "Show password" / "Hide password" acts only on what the user typed. Cleared from state right after Connect is sent |
-| 4 | Help text | static | With a saved login for this address and email: "Saved on this computer. Leave the password blank to use it." Otherwise: "Used only to sign in. Stored in this computer's secure storage." |
+| 4 | Help text | static | With a saved login for this address and email: "Saved on this device. Leave the password blank to use it." Otherwise: "Used only to sign in. Stored in this device's secure storage." If the store is missing or locked: "This device cannot save the password. You will need it again next time." |
 | 5 | Connect | command `connect` | Primary. Enter submits. While connecting: "Connecting…", fields read-only |
 | 6 | Forget saved login | command `forget_login` | Outline. Only when `login.host` exists. Opens C-21 |
 
@@ -432,7 +432,7 @@ Validation on submit, shown under the field and linked with `aria-describedby`, 
 | 2 | Session | Account | `login.email` | text; "Not saved" if there is no saved login |
 | 3 | Session | Last update | `snap.pulled_at_unix` | `formatClockTime` |
 | 4 | Session | Disconnect, Forget saved login | commands `disconnect`, `forget_login` | Outline buttons. Disconnect needs no confirmation; it clears the data and keeps the login |
-| 5 | Refresh | Auto-refresh | local | C-02 with text: "On (15 s)", "Off". Caption: "Runs only while the window is visible." |
+| 5 | Refresh | Auto-refresh | local | C-02 with text: "On (15 s)", "Off". Caption: "Runs only while Deco is on screen." |
 | 6 | Diagnostics | TMP call log | `snap.log[].when`, `snap.log[].endpoint`, `snap.log[].note`, `snap.log[].ok` | C-18, closed at start |
 | 7 | Diagnostics | Partial read | `snap.sync_summary` | in the banner |
 
@@ -445,12 +445,13 @@ The Refresh and Diagnostics sections are visible in every state. The refresh but
 | State | Content above the form or session rows | Actions |
 |---|---|---|
 | Locked | Form with address and email kept, focus in the password field, text: "Enter the password again. Nothing is sent until you press Connect." The saved password must not be reused, and blank is not accepted | "Connect" |
-| Paused | "Paused. The phone app can sign in now." | "Resume" (primary), "Disconnect" |
-| Waiting | "The phone app is using the Deco. Trying again in 0:42." from `planned.connection.retry_at_unix` | "Try now", "Pause" |
+| Paused | "Paused. The TP-Link Deco app can sign in now." | "Resume" (primary), "Disconnect" |
+| Waiting | "The TP-Link Deco app is using the Deco. Trying again in 0:42." from `planned.connection.retry_at_unix` | "Try now", "Pause" |
 | Identity changed | Rows "Known fingerprint" `planned.connection.old_fingerprint` and "New fingerprint" `planned.connection.new_fingerprint`, monospace, wrapped, with copy. Text: "This happens after a factory reset or a replacement. It can also mean that another device is answering at this address. No password was sent." | "Stay disconnected" (first), "Trust this Deco" (outline, opens C-21) |
+| Not reachable | "Can't reach your Deco at 192.168.68.1." with the advice from C-14. The form keeps its values. This is never counted as a refused password | "Try again" |
 | Unsupported | "This Deco accepts only a TLS connection, which this app cannot use yet." | "Try another address" (clears the address and focuses it) |
 
-"Pause" also appears in the page bar, left of Refresh, as an outline button named "Pause and let the phone app connect", while Connected.
+"Pause" also appears in the page bar, left of Refresh, as an outline button named "Pause and let the TP-Link Deco app connect", while Connected. Not on phones: there it stays in the session rows.
 
 ## About
 
