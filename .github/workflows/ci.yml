@@ -37,6 +37,47 @@ jobs:
           retention-days: 14
           if-no-files-found: ignore
 
+  # The `desktop` job runs the Rust tests of the server too.
+  server:
+    name: Web server and container
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22.23.5"
+          cache: npm
+      - uses: dtolnay/rust-toolchain@1.95.0
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry/
+            target/
+          key: server-${{ hashFiles('Cargo.lock') }}
+      - run: npm ci
+      # The server embeds dist/, so this comes before Cargo.
+      - run: npm run build
+      - run: cargo build --locked -p deco-server --example simulated
+      - name: Check that the apps have no package of the server
+        run: |
+          cargo tree --locked -p deco --target all -e normal,build --prefix none > app-packages.txt
+          ! grep -E '^(deco-server|axum|argon2|rcgen|rpassword|tokio-rustls) ' app-packages.txt
+      - name: Open the server in browsers, without a network
+        run: >
+          docker run --rm --ipc=host --network none -e CI -v "$PWD:/w" -w /w
+          mcr.microsoft.com/playwright:v1.65.0-noble npm run test:server
+      - name: Build and check the container
+        run: e2e/container.sh
+      - uses: actions/upload-artifact@v7
+        if: ${{ failure() }}
+        with:
+          name: server-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14
+          if-no-files-found: ignore
+
   desktop:
     name: Desktop (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
