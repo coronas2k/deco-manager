@@ -7,6 +7,7 @@
 //! Errors of the store can contain the stored bytes. They are replaced by fixed
 //! text here and never shown or logged.
 
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
 use keyring_core::{CredentialStore, Entry, Error};
@@ -85,6 +86,10 @@ pub struct LoginStore<S> {
     store: S,
     /// Login of this run that the store did not accept.
     unsaved: Mutex<Option<SavedLogin>>,
+    /// How often the user has forgotten the login.
+    forgotten: AtomicU64,
+    /// Held while the entry changes, so that a slow save cannot undo a "forget".
+    changing: Mutex<()>,
 }
 
 impl<S: SecretStore> LoginStore<S> {
@@ -99,11 +104,22 @@ impl<S: SecretStore> LoginStore<S> {
             .filter(SavedLogin::is_complete)
     }
 
+    /// Take it when the user asks for a connection, for the [`save`](Self::save)
+    /// that may follow. Never blocks.
+    pub fn ticket(&self) -> u64 {
+        self.forgotten.load(Ordering::SeqCst)
+    }
+
     /// Keeps the login in any case. An error means that it lasts for this run
-    /// only, and the user has to be told so.
-    pub fn save(&self, login: SavedLogin) -> Result<(), StoreError> {
+    /// only, and the user has to be told so. Does nothing when the user has
+    /// forgotten the login since `ticket`.
+    pub fn save(&self, login: SavedLogin, ticket: u64) -> Result<(), StoreError> {
         if !login.is_complete() {
             return Err(StoreError::Incomplete);
+        }
+        let _changing = crate::lock(&self.changing);
+        if ticket != self.ticket() {
+            return Ok(());
         }
         let secret = serde_json::to_string(&login).map_err(|_| StoreError::Failed)?;
         let result = self.store.write(&secret).map_err(StoreError::from);
@@ -112,6 +128,8 @@ impl<S: SecretStore> LoginStore<S> {
     }
 
     pub fn forget(&self) -> Result<(), StoreError> {
+        self.forgotten.fetch_add(1, Ordering::SeqCst);
+        let _changing = crate::lock(&self.changing);
         *self.unsaved() = None;
         match self.store.delete() {
             Ok(()) | Err(Error::NoEntry) => Ok(()),
@@ -234,6 +252,8 @@ mod tests {
         LoginStore {
             store,
             unsaved: Mutex::default(),
+            forgotten: AtomicU64::default(),
+            changing: Mutex::default(),
         }
     }
 
@@ -257,11 +277,23 @@ mod tests {
     fn saved_login_comes_back_and_can_be_forgotten() {
         let logins = working();
         assert_eq!(logins.load(), None);
-        assert_eq!(logins.save(login()), Ok(()));
+        assert_eq!(logins.save(login(), 0), Ok(()));
         assert_eq!(logins.load(), Some(login()));
         assert_eq!(logins.forget(), Ok(()));
         assert_eq!(logins.load(), None);
         assert_eq!(logins.forget(), Ok(()), "nothing saved is not an error");
+    }
+
+    #[test]
+    fn a_late_save_does_not_bring_back_a_forgotten_login() {
+        for logins in [working(), failing(locked)] {
+            let ticket = logins.ticket();
+            let _ = logins.forget();
+            assert_eq!(logins.save(login(), ticket), Ok(()));
+            assert_eq!(logins.load(), None);
+            let _ = logins.save(login(), logins.ticket());
+            assert_eq!(logins.load(), Some(login()), "a new sign-in counts");
+        }
     }
 
     #[test]
@@ -271,7 +303,7 @@ mod tests {
             (no_service, StoreError::Failed),
         ] {
             let logins = failing(failure);
-            assert_eq!(logins.save(login()), Err(error));
+            assert_eq!(logins.save(login(), 0), Err(error));
             assert_eq!(logins.load(), Some(login()));
             assert_eq!(logins.forget(), Err(error));
             assert_eq!(logins.load(), None, "forgotten in memory as well");
@@ -290,7 +322,7 @@ mod tests {
         }
         let mut incomplete = login();
         incomplete.host = " ".into();
-        assert_eq!(working().save(incomplete), Err(StoreError::Incomplete));
+        assert_eq!(working().save(incomplete, 0), Err(StoreError::Incomplete));
     }
 
     #[test]

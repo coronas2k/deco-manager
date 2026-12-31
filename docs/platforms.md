@@ -67,19 +67,29 @@ Text for the key: "Deco connects to your Deco router on this network to show its
 - Start the first local connection only after the user asked for it, so that the question makes sense.
 - Discovery on iOS and macOS: if the first sweep finds nothing, sweep once more. This sends no password.
 - iOS has no general way to ask whether access was refused, and how a refusal looks to our sockets is untested on both phone systems. When the router does not answer, name both causes: another network, or no local network access.
-- Discovery opens ordinary TCP connections. Do not use multicast or broadcast: on iOS they need an entitlement that Apple must approve.
+- Discovery asks each address by itself with a UDP packet. Do not use multicast or broadcast: on iOS they need an entitlement that Apple must approve.
 - Do not assume an interface name such as `en0`. Limit how many addresses are tried at once; start with 64 and adjust after a test on a phone.
 
 ## Background and return
 
 The router has one admin session. On a phone the TP-Link Deco app may be opened a second later, on the same phone, so the session must be free by then. Phones also stop our connections without notice.
 
-1. **Leaving.** When the page becomes hidden, stop refreshing and end the router session. If that signal does not arrive, use Tauri's `WindowEvent::Suspended`.
-2. **Do not react to `Suspended` alone on iOS.** It also fires for system questions, such as the local network one. A question must not cancel a sign-in.
-3. **Returning.** Treat the old connection as dead. Show the last data with its time, then reconnect once.
+1. **Leaving.** When the page becomes hidden, stop refreshing and end the router session. On Android, Tauri's `WindowEvent::Suspended` ends it as well, in case that signal does not arrive.
+2. **Do not react to `Suspended` alone on iOS.** It also fires for system questions, such as the local network one, so iOS ignores it. A question must not cancel a sign-in: on both systems a running sign-in goes on through `Suspended`, and a hidden page stops it only as long as no password was sent.
+3. **Returning.** Treat the old connection as dead. Show the last data with its time, then reconnect once. A lock, a changed host key, a pause by the user or the wait after another app took the session still apply.
 4. **Not at home.** A phone changes networks all day. Before a password is sent, the device must answer on the Deco port and show the host key we already trust. If it does not answer, show "Can't reach your Deco" and wait for the user. Do not count it as a failed login.
 5. A refused login stays locked across all of this, as `CLAUDE.md` rule 2 says.
 6. No background refresh, no notifications, no foreground service.
+
+## Closing the app
+
+The router keeps a session for a while when nobody says goodbye, so the app does it. Tauri's exit request is held back once, the session is closed (5 seconds at most), and then the app exits. Quit in the macOS menu can skip that request; the same is then done during the exit.
+
+Closing on Android and iOS is left to the system: the session has already ended when the app left the screen.
+
+## Files
+
+`session.json` in the app's data folder holds the login lock, the marker "a password is on its way" and the trusted host key of each router address. It holds no secret and no email address. If it cannot be written, no password is sent. If it cannot be read, the app counts as locked. On macOS, Linux and phones only the user can read it.
 
 ## Building
 
