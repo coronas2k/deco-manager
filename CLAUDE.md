@@ -26,7 +26,7 @@ The new connection code is written from the protocol specification, not from the
 
 | Path | Holds |
 |---|---|
-| `crates/pydeco/` | All contact with the router. Holds the list of reads; discovery, SSH and framing are *planned* |
+| `crates/pydeco/` | All contact with the router: the list of reads, search, discovery, in-process SSH and framing. `Router` is the entry point; `Connector` and `Link` are the traits to test against |
 | `crates/deco-core/` | Parsing, formatting and the snapshot type; session rules are *planned*. No Tauri, no network |
 | `src-tauri/` | Thin shell: window, commands, events, saved login. `gen/android` is committed; `gen/apple` is *planned*, because `tauri ios init` needs a Mac |
 | `src/` | SolidJS app: `components/ui/` (Solid UI files, owned by us), `screens/`, `lib/` (rules without a screen), `state.ts` (everything the screens share), `bindings/` (generated, never edited by hand). Finished: all screens but Clients and Connection, which say so and are *planned* |
