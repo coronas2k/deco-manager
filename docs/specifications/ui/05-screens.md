@@ -286,7 +286,7 @@ Traffic and backup
 | 9 | WAN port and address | IPTV / VLAN | `snap.iptv_vlan` | text |
 | 10 | WAN port and address | DDNS | `snap.ddns` | text |
 | 11 | Last speed test | time, right of the heading | `snap.speed_when_unix` | `formatTimestamp`; omitted if null |
-| 12 | Last speed test | Download, Upload | `snap.speed_down`, `snap.speed_up` | `rateLabel`, "942 Mbps"; 0 is "--"; null "Not reported" |
+| 12 | Last speed test | Download, Upload | `snap.speed_down`, `snap.speed_up` | `rateLabel`, "942 Mbps"; 0 is "--"; null is "—", read as "Not reported" |
 | 13 | Last speed test | Latency | `snap.speed_ping` | "12 ms", rounded; omitted if null or 0 |
 | 14 | Last speed test | Score | `snap.speed_score` | "60 of 60"; omitted if null |
 | 15 | Last speed test | Result band, caption under the metrics | `snap.speedtest_label` | "Download result: ≥ 50 Mbps" |
@@ -295,7 +295,7 @@ Traffic and backup
 | 18 | Traffic and backup | Internet Backup | `snap.internet_backup` | text |
 | 19 | Traffic and backup | VPN Client | `snap.vpn_client` | text |
 
-WAN, gateway and IPv6 are always shown in full, each with a CopyButton when an address is present. No speed test yet (`snap.speed_down` and `snap.speed_up` null, or label "no result"): "No result", caption "Run a speed test in the TP-Link Deco app." There is no start button.
+WAN, gateway and IPv6 are always shown in full, each with a CopyButton when an address is present. No speed test yet (label "no result"): "No result", caption "Run a speed test in the TP-Link Deco app." No answer from the Deco (`snap.speed_down` and `snap.speed_up` null and the label empty): "Not reported". There is no start button.
 
 ## Local network
 
@@ -459,9 +459,10 @@ Requirement: UI-951. One column. Works in every state.
 
 | # | Label | Value (static unless noted) |
 |---|---|---|
-| 1 | Data source | "TMP channel over SSH" |
-| 2 | Writes | "None" |
-| 3 | Refresh | "On connect, every 15 s (auto-refresh on), and on Refresh data now" or "On connect and on Refresh data now (auto-refresh off)" (local setting) |
+| 1 | Version | `version` of `package.json`, put in when the app is built |
+| 2 | Data source | "TMP channel over SSH" |
+| 3 | Writes | "None" |
+| 4 | Refresh | "On connect, every 15 s (auto-refresh on), and on Refresh data now" or "On connect and on Refresh data now (auto-refresh off)" (local setting) |
 
 Below: "Deco shows information from your router. It cannot change router settings."
 
@@ -482,6 +483,5 @@ Ideas from the reference, or natural next steps, that today's snapshot cannot su
 | WPS state | Only mentioned inside the `snap.network_quality` text |
 | Internet uptime, outage history | Not read |
 | Firmware release notes | Only the version is read |
-| App version on About | No command or field. A build-time constant would be enough |
 | Separate WAN type and WAN address | Joined in the `snap.wan` string. Separate fields would remove the need to search the text for addresses |
 | Signal levels as numbers | Joined in the `snap.units[].signal` string. Same reason |
