@@ -8,6 +8,12 @@
     "opener:default",
     "allow-current-snapshot",
     "allow-pull",
+    "allow-connect",
+    "allow-disconnect",
+    "allow-discover",
+    "allow-pause-session",
+    "allow-resume-session",
+    "allow-trust-host-key",
     "allow-saved-login",
     "allow-forget-login"
   ]

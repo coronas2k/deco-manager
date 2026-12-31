@@ -3,7 +3,12 @@ import { createSignal, onSettled } from "solid-js"
 import { cn } from "~/lib/utils"
 
 /** Can be reached and scrolled with the keyboard, but only while there is something to scroll. */
-export function ScrollRegion(props: { label: string; class?: string; children: JSX.Element }) {
+export function ScrollRegion(props: {
+  label: string
+  class?: string
+  ref?: (region: HTMLElement) => void
+  children: JSX.Element
+}) {
   const [scrolls, setScrolls] = createSignal(false)
   let region!: HTMLDivElement
   let inner!: HTMLDivElement
@@ -17,7 +22,10 @@ export function ScrollRegion(props: { label: string; class?: string; children: J
   })
   return (
     <div
-      ref={region}
+      ref={(it) => {
+        region = it
+        props.ref?.(it)
+      }}
       role="region"
       aria-label={props.label}
       tabindex={scrolls() ? 0 : undefined}

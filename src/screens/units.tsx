@@ -1,5 +1,6 @@
 import { createMemo, For, Show } from "solid-js"
 import type { UiUnit } from "~/bindings/UiUnit"
+import { ChoiceList } from "~/components/choice-list"
 import { IconDeco } from "~/components/icons"
 import {
   EmptyLine,
@@ -13,7 +14,7 @@ import {
   ValueRow,
   Values,
 } from "~/components/parts"
-import { ChoiceList, SplitView } from "~/components/split-view"
+import { SplitView } from "~/components/split-view"
 import { Badge } from "~/components/ui/badge"
 import { Button } from "~/components/ui/button"
 import { cpuLabel, memoryLabel, rateLabel, unitTitle } from "~/lib/format"
@@ -30,14 +31,15 @@ import {
 import { useDeco } from "~/state"
 
 export function Units() {
-  return <SplitView list={<UnitList />} detail={<Detail />} />
+  const deco = useDeco()
+  return <SplitView label="Details" item={deco.place().item ?? ALL} list={<UnitList />} detail={<Detail />} />
 }
 
 function UnitList() {
   const deco = useDeco()
   const snap = deco.snapshot
   return (
-    <>
+    <div class={deco.phone() ? undefined : "pt-3"}>
       <ChoiceList<UiUnit | null>
         label="Deco units"
         items={[null, ...snap().units]}
@@ -51,11 +53,11 @@ function UnitList() {
         )}
       </ChoiceList>
       <Show when={snap().units.length === 0}>
-        <p class="py-3 text-muted-foreground min-[37.5rem]:px-3">
+        <p class={["py-3 text-muted-foreground", !deco.phone() && "px-3"]}>
           {snap().units_reported ? "No Deco units are connected to this network." : "Not reported"}
         </p>
       </Show>
-    </>
+    </div>
   )
 }
 
@@ -155,7 +157,7 @@ function UnitDetail(props: { unit: UiUnit }) {
               variant="text"
               data-opener="show-clients"
               class="-my-0.5 pointer-coarse:-my-3.5"
-              onClick={() => deco.push({ screen: "clients" })}
+              onClick={() => deco.openClientsOf(props.unit.mac)}
             >
               Show clients
             </Button>

@@ -5,10 +5,12 @@ import { onBackButtonPress } from "@tauri-apps/api/app"
 import { createContext, createEffect, createMemo, createSignal, flush, onSettled, useContext } from "solid-js"
 import type { SavedLoginView } from "~/bindings/SavedLoginView"
 import type { UiSnapshot } from "~/bindings/UiSnapshot"
+import { createClients } from "~/clients-state"
 import * as backend from "~/lib/backend"
+import { NO_FILTER } from "~/lib/clients"
 import { connectionView } from "~/lib/connection"
 import { emptySnapshot } from "~/lib/empty-snapshot"
-import { type Place, type ScreenId, type Tab, type Trail, backTrail, currentTab, trailTo, visiblePlace, withItem } from "~/lib/nav"
+import { type Place, type ScreenId, type Tab, type Trail, backTrail, currentTab, trailTo, trailToItem, visiblePlace } from "~/lib/nav"
 
 const REFRESH_EVERY_MS = 15_000
 const REFRESH_LIMIT_MS = 30_000
@@ -144,12 +146,6 @@ export function createDeco() {
     }
     go([...trail(), next], true)
   }
-  /** An item of a list with details. On a phone the details are a screen of their own. */
-  const choose = (item: string) => {
-    if (phone()) return push({ ...place(), item })
-    left.splice(trail().length - 1)
-    setTrail(withItem(trail(), item))
-  }
   const back = () => {
     const next = backTrail(trail(), phone())
     if (!next) return
@@ -161,9 +157,22 @@ export function createDeco() {
       document.querySelector<HTMLElement>(`[data-opener="${CSS.escape(from.opener)}"]`)?.focus({ preventScroll: true })
     }
   }
+  /** Chooses an item on a screen with a list and a detail. Next to the list, nothing else moves. */
+  const choose = (item: string) => {
+    if (phone()) return push({ screen: place().screen, item })
+    userMoved = true
+    setTrail(trailToItem(trail(), item))
+  }
   const chooseTab = (next: Tab) => {
     if (trail().length === 1 && tab() === next) content()?.scrollTo(0, 0)
     else go([{ screen: next }], false)
+  }
+
+  const clients = createClients(snapshot, place, phone)
+  /** Opens Clients with the clients of one Deco. */
+  const openClientsOf = (unitMac: string) => {
+    clients.setFilter({ ...NO_FILTER, unit: unitMac })
+    push({ screen: "clients" })
   }
 
   // While a handler is registered, Android no longer leaves the app on Back.
@@ -222,9 +231,11 @@ export function createDeco() {
     canGoBack,
     open,
     push,
-    choose,
     back,
+    choose,
     chooseTab,
+    clients,
+    openClientsOf,
   }
 }
 

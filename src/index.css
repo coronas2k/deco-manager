@@ -200,38 +200,6 @@
   }
 }
 
-/* A list with the details of one item beside it, or below it in a narrow window. */
-@utility split-view {
-  display: grid;
-  gap: --spacing(6);
-  grid-template-columns: minmax(0, 1fr);
-  @media (width >= 45rem) and (height >= 30rem) {
-    height: 100%;
-    gap: 0;
-    grid-template-columns: 19.5rem minmax(0, 1fr);
-    > * {
-      min-height: 0;
-      overflow: auto;
-      overscroll-behavior: contain;
-      scrollbar-gutter: stable;
-    }
-    > :first-child {
-      padding: --spacing(3) --spacing(2);
-      border-right: 1px solid var(--border);
-      scroll-padding-block: --spacing(12);
-    }
-    > :last-child {
-      padding: --spacing(6);
-    }
-  }
-  @media (width >= 56.25rem) and (height >= 30rem) {
-    grid-template-columns: 21.25rem minmax(0, 1fr);
-  }
-  @media (width >= 75rem) and (height >= 30rem) {
-    grid-template-columns: 26rem minmax(0, 1fr);
-  }
-}
-
 /* Looks: docs/specifications/ui/04-components.md, C-17. */
 @utility data-table {
   width: 100%;
@@ -291,14 +259,6 @@
   }
   @media (width >= 75rem) {
     padding-inline: max(--spacing(8), env(safe-area-inset-left)) max(--spacing(8), env(safe-area-inset-right));
-  }
-}
-
-/* Both parts of a split view scroll by themselves and reach the edges. */
-@media (width >= 45rem) and (height >= 30rem) {
-  #content:has(> .split-view) {
-    padding: 0;
-    overflow: hidden;
   }
 }
 

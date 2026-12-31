@@ -4,7 +4,6 @@ import {
   connLabel,
   cpuLabel,
   formatTimestamp,
-  kindLabel,
   memoryLabel,
   rateLabel,
   readTime,
@@ -82,18 +81,6 @@ it("adds the date to a time that is not from today", () => {
 it("writes the CPU load and the memory in use, or nothing", () => {
   expect([cpuLabel(14), cpuLabel(0), cpuLabel(null), cpuLabel(-1), cpuLabel(101)]).toEqual(["14%", "0%", null, null, null])
   expect([memoryLabel(0.5), memoryLabel(1), memoryLabel(null)]).toEqual(["50%", "100%", null])
-})
-
-it("names the client type", () => {
-  expect(["phone", "smart_tv", "PC", "iot-device", "game", "robot_vacuum", ""].map(kindLabel)).toEqual([
-    "Phone",
-    "TV",
-    "PC",
-    "IoT",
-    "Game console",
-    "robot vacuum",
-    "",
-  ])
 })
 
 describe("addressIn", () => {

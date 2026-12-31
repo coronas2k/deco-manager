@@ -1,6 +1,7 @@
 import type { UiFirmwareInfo } from "~/bindings/UiFirmwareInfo"
 import type { UiSnapshot } from "~/bindings/UiSnapshot"
 import type { UiUnit } from "~/bindings/UiUnit"
+import { sameMac } from "~/lib/clients"
 import { unitTitle } from "~/lib/format"
 
 /** The first item of the list. It stands for the whole network. */
@@ -21,7 +22,7 @@ export function unitsSummary(snap: UiSnapshot): string {
 /** The name of the Deco that this one is connected through. Empty when nobody knows. */
 export function connectedThrough(unit: UiUnit, units: UiUnit[]): string {
   if (unit.main) return "Internet"
-  const parent = units.find((it) => it !== unit && it.mac !== "" && it.mac === unit.parent_mac)
+  const parent = units.find((it) => it !== unit && it.mac !== "" && sameMac(it.mac, unit.parent_mac))
   return parent ? unitTitle(parent.nickname, parent.main) : ""
 }
 
@@ -41,5 +42,5 @@ export function firmwareLabel(it: UiFirmwareInfo): string {
 /** Online clients on one Deco. Empty when the router did not report clients. */
 export function clientCount(snap: UiSnapshot, unit: UiUnit): string {
   if (!snap.clients_reported) return ""
-  return String(snap.clients.filter((client) => client.online && client.unit_mac === unit.mac).length)
+  return String(snap.clients.filter((client) => client.online && sameMac(client.unit_mac, unit.mac)).length)
 }

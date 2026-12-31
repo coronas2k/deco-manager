@@ -2,6 +2,13 @@ import type { UiSnapshot } from "~/bindings/UiSnapshot"
 
 export function emptySnapshot(): UiSnapshot {
   return {
+    connection: {
+      state: "",
+      retry_at_unix: null,
+      old_fingerprint: "",
+      new_fingerprint: "",
+      login_not_saved: false,
+    },
     status: "disconnected",
     host: "",
     error: "",

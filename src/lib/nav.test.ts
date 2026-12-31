@@ -1,5 +1,5 @@
 import { expect, it } from "vitest"
-import { backTrail, currentTab, placeLabel, SCREENS, trailTo, type Trail, visiblePlace, withItem } from "./nav"
+import { backTrail, currentTab, placeLabel, SCREENS, trailTo, trailToItem, type Trail, visiblePlace } from "./nav"
 
 it("has ten screens in shortcut order", () => {
   expect(SCREENS.map((screen) => screen.label)).toEqual([
@@ -43,12 +43,12 @@ it("marks the tab of the screen", () => {
   expect(currentTab([{ screen: "overview" }, { screen: "clients", item: "a" }])).toBe("clients")
 })
 
-it("keeps the list on the way when an item is chosen beside it", () => {
-  const first = withItem(trailTo("units"), "a")
-  expect(first).toEqual([{ screen: "more" }, { screen: "units" }, { screen: "units", item: "a" }])
-  expect(withItem(first, "b")).toEqual([{ screen: "more" }, { screen: "units" }, { screen: "units", item: "b" }])
-  expect(withItem([{ screen: "overview" }, { screen: "units", item: "a" }], "b")).toEqual([
+it("keeps one chosen item, so that a narrow window shows it with a way back", () => {
+  const chosen = trailToItem(trailTo("clients"), "a")
+  expect(chosen).toEqual([{ screen: "clients" }, { screen: "clients", item: "a" }])
+  expect(trailToItem(chosen, "b")).toEqual([{ screen: "clients" }, { screen: "clients", item: "b" }])
+  expect(trailToItem([{ screen: "overview" }, { screen: "clients", item: "a" }], "b")).toEqual([
     { screen: "overview" },
-    { screen: "units", item: "b" },
+    { screen: "clients", item: "b" },
   ])
 })

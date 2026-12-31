@@ -1,100 +1,67 @@
 import type { JSX } from "@solidjs/web"
-import { type Accessor, For, Show } from "solid-js"
+import { createEffect, Show } from "solid-js"
 import { ScrollRegion } from "~/components/scroll-region"
 import { useDeco } from "~/state"
 
-/** A list and the details of the chosen item. A phone shows one of them at a time. */
-export function SplitView(props: { list: JSX.Element; detail: JSX.Element }) {
+/**
+ * A list and the detail of its chosen item: next to each other, or in a narrow
+ * window below each other. Both scroll on their own. A phone shows one of them.
+ */
+export function SplitView(props: {
+  /** Names the detail for screen readers. */
+  label: string
+  /** The detail starts at its top when this changes. */
+  item: string | undefined
+  list: JSX.Element
+  detail: JSX.Element
+}) {
   const deco = useDeco()
   return (
     <Show
-      when={deco.phone()}
+      when={!deco.phone()}
       fallback={
-        <div class="split-view">
-          <div>{props.list}</div>
-          <ScrollRegion label="Details">{props.detail}</ScrollRegion>
-        </div>
+        <Show when={deco.place().item !== undefined} fallback={props.list}>
+          {props.detail}
+        </Show>
       }
     >
-      <Show when={deco.place().item === undefined} fallback={props.detail}>
+      <Panes {...props} />
+    </Show>
+  )
+}
+
+function Panes(props: Parameters<typeof SplitView>[0]) {
+  const deco = useDeco()
+  let detail: HTMLElement | undefined
+  createEffect(
+    () => props.item,
+    () => detail?.scrollTo(0, 0),
+  )
+  return (
+    <div
+      data-split
+      class={[
+        "grid h-full min-h-0",
+        deco.rail()
+          ? "grid-cols-1 grid-rows-2"
+          : "grid-cols-[19.5rem_minmax(0,1fr)] pane:grid-cols-[21.25rem_minmax(0,1fr)] wide:grid-cols-[26rem_minmax(0,1fr)]",
+      ]}
+    >
+      <div
+        class={[
+          "scroll-area min-h-0 min-w-0 scroll-pt-12 border-border pb-4 pl-3",
+          deco.rail() ? "border-b pr-3" : "border-r pr-1",
+        ]}
+      >
         {props.list}
-      </Show>
-    </Show>
-  )
-}
-
-type ChoiceListProps<T> = {
-  label: string
-  items: T[]
-  itemKey: (item: T) => string
-  /** The key of the item whose details are shown. */
-  chosen: string | undefined
-  children: (item: Accessor<T>) => JSX.Element
-}
-
-/** The items of a split view. Rows hold no buttons of their own. */
-export function ChoiceList<T>(props: ChoiceListProps<T>) {
-  const deco = useDeco()
-  return (
-    <Show when={deco.phone()} fallback={<Options {...props} />}>
-      <ul aria-label={props.label}>
-        <For each={props.items} keyed={props.itemKey}>
-          {(item) => (
-            <li class="border-b border-border last:border-b-0">
-              <button
-                type="button"
-                data-opener={props.itemKey(item())}
-                onClick={() => deco.choose(props.itemKey(item()))}
-                class="flex min-h-13 w-full items-center gap-3 py-1.5 text-left hover:bg-accent focus-visible:-outline-offset-2 active:bg-accent"
-              >
-                {props.children(item)}
-              </button>
-            </li>
-          )}
-        </For>
-      </ul>
-    </Show>
-  )
-}
-
-/** One stop for Tab. The arrow keys, Home and End move and choose at once. */
-function Options<T>(props: ChoiceListProps<T>) {
-  const deco = useDeco()
-  let list!: HTMLDivElement
-  const keys = () => props.items.map(props.itemKey)
-  const tabStop = () => (props.chosen !== undefined && keys().includes(props.chosen) ? props.chosen : keys()[0])
-  const onKeyDown = (event: KeyboardEvent) => {
-    if (event.ctrlKey || event.metaKey || event.altKey) return
-    const at = [...list.children].indexOf(document.activeElement!)
-    const last = keys().length - 1
-    const to = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: last, Enter: at, " ": at }[event.key]
-    if (at < 0 || to === undefined) return
-    event.preventDefault()
-    const next = Math.min(Math.max(to, 0), last)
-    deco.choose(keys()[next])
-    ;(list.children[next] as HTMLElement).focus()
-  }
-  return (
-    <div ref={list} role="listbox" aria-label={props.label} onKeyDown={onKeyDown}>
-      <For each={props.items} keyed={props.itemKey}>
-        {(item) => {
-          const key = () => props.itemKey(item())
-          return (
-            <div
-              role="option"
-              aria-selected={key() === props.chosen ? "true" : "false"}
-              tabindex={key() === tabStop() ? 0 : -1}
-              onClick={() => deco.choose(key())}
-              class={[
-                "choice group flex min-h-13 cursor-default items-center gap-3 px-3 py-1.5 select-none focus-visible:-outline-offset-2",
-                key() === props.chosen && "marker before:inset-y-2 before:left-0 before:w-0.75",
-              ]}
-            >
-              {props.children(item)}
-            </div>
-          )
-        }}
-      </For>
+      </div>
+      <ScrollRegion
+        ref={(it) => (detail = it)}
+        label={props.label}
+        class="scroll-area min-h-0 min-w-0 px-6 pt-5 pb-8 wide:px-8 wide:pt-6"
+      >
+        <div class="max-w-[44rem]">{props.detail}</div>
+      </ScrollRegion>
     </div>
   )
 }

@@ -143,7 +143,7 @@ test.describe("Deco units", () => {
   test("tells no units from units that were not reported", async ({ page }) => {
     await nothing(page)
     await show(page, "Deco units")
-    const list = main(page).locator(".split-view > :first-child")
+    const list = main(page).locator("[data-split] > :first-child")
     await expect(list.locator("p")).toHaveText("Not reported")
     await expect(details(page).locator("dd").filter({ hasText: /^Not reported$/ })).toHaveCount(5)
     await emit(page, { ...signedOut(), status: "connected", pulled_at_unix: PULLED_AT, units_reported: true })
