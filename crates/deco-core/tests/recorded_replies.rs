@@ -110,10 +110,15 @@ fn every_recorded_reply_is_used() {
 }
 
 /// Compares every field, so a difference names the field that changed.
+/// Intended difference: the archived snapshot has no `connection`.
 #[test]
 fn recorded_replies_give_the_archived_snapshot() {
     let expected = fixture("tmp-parity-snapshot.json");
-    let actual = serde_json::to_value(snapshot()).expect("serialises");
+    let mut actual = serde_json::to_value(snapshot()).expect("serialises");
+    let connection = actual
+        .as_object_mut()
+        .and_then(|all| all.remove("connection"));
+    assert_eq!(connection.expect("connection")["state"], "");
     let (expected, actual) = (
         expected.as_object().expect("object"),
         actual.as_object().expect("object"),
