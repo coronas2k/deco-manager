@@ -35,9 +35,9 @@ export function SectionHeading(props: { title: string; count?: number; action?: 
   return (
     <div class="mb-1 flex items-center justify-between gap-6">
       <h2 class="text-[0.8125rem]/5 font-semibold">
-        {props.title}
+        {props.title}{" "}
         <Show when={props.count !== undefined}>
-          <span class="ml-2 font-normal text-muted-foreground">{props.count}</span>
+          <span class="ml-1 font-normal text-muted-foreground">{props.count}</span>
         </Show>
       </h2>
       {props.action}
