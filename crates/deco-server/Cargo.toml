@@ -1,0 +1,34 @@
+[package]
+name = "deco-server"
+description = "Deco in the browser: serves the interface and shares one router session. For the home network only."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+argon2.workspace = true
+axum.workspace = true
+base64.workspace = true
+deco-core.workspace = true
+deco-session.workspace = true
+futures-util.workspace = true
+hyper.workspace = true
+hyper-util.workspace = true
+pydeco.workspace = true
+rcgen.workspace = true
+ring.workspace = true
+rpassword.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+time.workspace = true
+tokio = { workspace = true, features = ["io-std", "io-util", "macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
+tokio-rustls.workspace = true
+
+[dev-dependencies]
+pydeco = { workspace = true, features = ["simulator"] }
+tokio = { workspace = true, features = ["test-util"] }
+
+[lints]
+workspace = true

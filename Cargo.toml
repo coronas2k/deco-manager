@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/deco-core", "crates/deco-session", "crates/pydeco", "src-tauri"]
+members = ["crates/deco-core", "crates/deco-server", "crates/deco-session", "crates/pydeco", "src-tauri"]
 exclude = ["archive"]
 
 [workspace.package]
@@ -63,6 +63,19 @@ sha1 = "=0.11.0"
 tokio = { version = "=1.55.1", default-features = false }
 tracing = "=0.1.45"
 
+# Only for the web server: never a dependency of the apps.
+argon2 = "=0.6.0"
+axum = { version = "=0.8.9", default-features = false, features = ["tokio"] }
+futures-util = { version = "=0.3.34", default-features = false }
+hyper = { version = "=1.13.1", default-features = false, features = ["http1", "server"] }
+hyper-util = { version = "=0.1.23", default-features = false, features = ["service", "tokio"] }
+rcgen = { version = "=0.14.12", default-features = false, features = ["crypto", "pem", "ring"] }
+ring = "=0.17.14"
+rpassword = "=7.5.5"
+time = { version = "=0.3.55", default-features = false }
+# TLS 1.3 only, and `ring` as for SSH.
+tokio-rustls = { version = "=0.26.6", default-features = false, features = ["ring"] }
+
 # Approved for the connection to the router, not used yet.
 backon = "=1.7.1"
 insta = "=1.49.0"
@@ -78,6 +91,13 @@ unsafe_code = "forbid"
 opt-level = 3
 
 [profile.dev.package.crypto-primes]
+opt-level = 3
+
+# Checking the access password takes seconds without this.
+[profile.dev.package.argon2]
+opt-level = 3
+
+[profile.dev.package.blake2]
 opt-level = 3
 
 [profile.release]

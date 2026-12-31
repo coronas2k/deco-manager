@@ -3,7 +3,7 @@
 
 use std::fs::{self, OpenOptions};
 use std::io::{self, ErrorKind, Write};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use deco_core::session::{Record, RecordStore, StorageError};
 
@@ -22,25 +22,26 @@ impl RecordFile {
     fn folder(&self) -> Result<&PathBuf, StorageError> {
         self.folder.as_ref().ok_or(StorageError)
     }
+}
 
-    /// Writes a new file, waits until it is on the disk, and only then puts it in
-    /// the place of the old one. A crash leaves the old or the new record.
-    fn replace(folder: &PathBuf, text: &[u8]) -> io::Result<()> {
-        fs::create_dir_all(folder)?;
-        let new = folder.join("session.json.new");
-        let mut options = OpenOptions::new();
-        options.write(true).create(true).truncate(true);
-        #[cfg(unix)]
-        std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
-        let mut file = options.open(&new)?;
-        file.write_all(text)?;
-        file.sync_all()?;
-        fs::rename(&new, folder.join(FILE))?;
-        // Windows cannot open a folder as a file, and does not need this step.
-        #[cfg(unix)]
-        fs::File::open(folder)?.sync_all()?;
-        Ok(())
-    }
+/// Writes a new file that only this user can read, waits until it is on the disk,
+/// and only then puts it in the place of the old one. A crash leaves the old or
+/// the new file.
+pub fn write_private(folder: &Path, name: &str, text: &[u8]) -> io::Result<()> {
+    fs::create_dir_all(folder)?;
+    let new = folder.join(format!("{name}.new"));
+    let mut options = OpenOptions::new();
+    options.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+    let mut file = options.open(&new)?;
+    file.write_all(text)?;
+    file.sync_all()?;
+    fs::rename(&new, folder.join(name))?;
+    // Windows cannot open a folder as a file, and does not need this step.
+    #[cfg(unix)]
+    fs::File::open(folder)?.sync_all()?;
+    Ok(())
 }
 
 impl RecordStore for RecordFile {
@@ -56,7 +57,7 @@ impl RecordStore for RecordFile {
 
     fn save(&self, record: &Record) -> Result<(), StorageError> {
         let text = serde_json::to_vec_pretty(record).map_err(|_| StorageError)?;
-        Self::replace(self.folder()?, &text).map_err(|_| StorageError)
+        write_private(self.folder()?, FILE, &text).map_err(|_| StorageError)
     }
 }
 
