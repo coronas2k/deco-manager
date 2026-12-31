@@ -242,7 +242,7 @@ Every value on today's nine screens. "Overview" and so on are the new screens; d
 | Blocked Clients | as in Clients | Security |
 | Messages | `snap.messages[].title`, `snap.messages[].detail`, `snap.messages[].time_unix`, `snap.messages[].read`, `snap.message_count`, `snap.messages_reported` | Messages |
 | Read-only note | static | Messages |
-| Deco address, discovery | `login.host`, `found[].ip`, `found[].ssid` | Connection |
+| Deco address, discovery | `login.host`, `found[].ip`, `found[].model` | Connection |
 | Account email, password entry, "Saved" text | `login.email`, `login.host` | Connection |
 | Connect, Disconnect, Forget saved login | commands | Connection |
 | TMP call log | `snap.log[].when`, `snap.log[].endpoint`, `snap.log[].note`, `snap.log[].ok` | Connection, "TMP call log" |

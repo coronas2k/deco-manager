@@ -137,7 +137,7 @@ No single-letter shortcuts. Show each shortcut in the item's `title`.
 | ID | Criterion |
 |---|---|
 | UI-901 | Without a saved login the app starts here; with one it starts on Overview |
-| UI-902 | Opening the address list starts one `discover`; results show IP and SSID; typing stays possible |
+| UI-902 | Opening the address list starts one `discover`; results show IP and model; typing stays possible |
 | UI-903 | Nothing found, and a discovery error, each show their text and "Search again" |
 | UI-904 | Submitting empty fields shows field errors and calls no command |
 | UI-905 | Blank password is accepted only when address and email equal the saved login |

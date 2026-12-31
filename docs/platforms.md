@@ -67,7 +67,7 @@ Text for the key: "Deco connects to your Deco router on this network to show its
 - Start the first local connection only after the user asked for it, so that the question makes sense.
 - Discovery on iOS and macOS: if the first sweep finds nothing, sweep once more. This sends no password.
 - iOS has no general way to ask whether access was refused, and how a refusal looks to our sockets is untested on both phone systems. When the router does not answer, name both causes: another network, or no local network access.
-- Discovery asks each address by itself with a UDP packet. Do not use multicast or broadcast: on iOS they need an entitlement that Apple must approve.
+- Discovery asks each address by itself with a UDP packet to port 20002. Do not use multicast or broadcast: on iOS they need an entitlement that Apple must approve.
 - Do not assume an interface name such as `en0`. Limit how many addresses are tried at once; start with 64 and adjust after a test on a phone.
 
 ## Background and return

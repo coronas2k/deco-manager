@@ -166,8 +166,7 @@ async fn discover(router: State<'_, Arc<Deco>>) -> Result<Vec<UiFoundDeco>, Stri
     })?;
     let found = found.into_iter().map(|deco| UiFoundDeco {
         ip: deco.address.to_string(),
-        // The answer to the search holds no network name.
-        ssid: String::new(),
+        model: deco.model.unwrap_or_default(),
     });
     Ok(found.collect())
 }
