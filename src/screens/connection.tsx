@@ -287,7 +287,7 @@ function Fingerprint(props: { label: string; value: string }) {
 }
 
 const REFRESH_CHOICES: { value: AutoRefresh; label: string }[] = [
-  { value: "on", label: "On (15 s)" },
+  { value: "on", label: "On (30 s)" },
   { value: "off", label: "Off" },
 ]
 

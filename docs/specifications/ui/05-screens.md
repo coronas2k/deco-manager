@@ -405,7 +405,7 @@ Deco address                            Account            user@example.com
 Account email                           [Disconnect] [Forget saved login]
 [                                ]
 Account password                        Refresh
-[                          (eye) ]      Auto-refresh   (On, every 15 s | Off)
+[                          (eye) ]      Auto-refresh   (On, every 30 s | Off)
 Used only to sign in. Stored in this    
 device's secure storage.                > TMP call log        4 calls
 [ Connect ]
@@ -432,7 +432,7 @@ Validation on submit, shown under the field and linked with `aria-describedby`, 
 | 2 | Session | Account | `login.email` | text; "Not saved" if there is no saved login |
 | 3 | Session | Last update | `snap.pulled_at_unix` | `formatClockTime` |
 | 4 | Session | Disconnect, Forget saved login | commands `disconnect`, `forget_login` | Outline buttons. Disconnect needs no confirmation; it clears the data and keeps the login |
-| 5 | Refresh | Auto-refresh | local | C-02 with text: "On (15 s)", "Off". Caption: "Runs only while Deco is on screen." |
+| 5 | Refresh | Auto-refresh | local | C-02 with text: "On (30 s)", "Off". Caption: "Runs only while Deco is on screen." |
 | 6 | Diagnostics | TMP call log | `snap.log[].when`, `snap.log[].endpoint`, `snap.log[].note`, `snap.log[].ok` | C-18, closed at start |
 | 7 | Diagnostics | Partial read | `snap.sync_summary` | in the banner |
 
@@ -462,7 +462,7 @@ Requirement: UI-951. One column. Works in every state.
 | 1 | Version | `version` of `package.json`, put in when the app is built |
 | 2 | Data source | "TMP channel over SSH" |
 | 3 | Writes | "None" |
-| 4 | Refresh | "On connect, every 15 s (auto-refresh on), and on Refresh data now" or "On connect and on Refresh data now (auto-refresh off)" (local setting) |
+| 4 | Refresh | "On connect, every 30 s (auto-refresh on), and on Refresh data now" or "On connect and on Refresh data now (auto-refresh off)" (local setting) |
 
 Below: "Deco shows information from your router. It cannot change router settings."
 
