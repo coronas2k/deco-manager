@@ -646,3 +646,117 @@ fn real_hardware_shapes_parse_cleanly() {
     assert_eq!(d.firmware.len(), 1);
     assert_eq!(d.firmware[0].new_version, "1.3.6 Build 26111812 Rel. 22591");
 }
+
+// The rules of docs/specifications/protocol/06-normalisation.md.
+
+fn unit_named(unit: Value) -> String {
+    let mut net = NetData::default();
+    net.apply_device_list(&json!({ "device_list": [unit] }));
+    net.units.remove(0).nickname
+}
+
+fn client(client: Value) -> Client {
+    let mut net = NetData::default();
+    net.apply_client_list(&json!({ "client_list": [client] }));
+    net.clients.remove(0)
+}
+
+#[test]
+fn text_is_decoded_only_when_it_is_really_encoded() {
+    for (sent, shown) in [
+        ("S2l0Y2hlbiBUVg==", "Kitchen TV"),
+        ("QUJD", "ABC"),
+        ("AAAA", "AAAA"),
+        ("my-tablet", "my-tablet"),
+        ("S2l0Y2hlbiBUVg", "S2l0Y2hlbiBUVg"),
+        ("/////w==", "/////w=="),
+        ("", ""),
+    ] {
+        assert_eq!(client(json!({ "name": sent })).name, shown, "{sent}");
+    }
+}
+
+#[test]
+fn a_unit_has_its_own_name_only_when_the_location_is_custom() {
+    let own = "TWFpbiBIYWxs";
+    for (unit, shown) in [
+        (json!({ "nickname": "office" }), "Office"),
+        (json!({ "nickname": "master_bedroom" }), "Master Bedroom"),
+        (json!({ "nickname": "bXkgcm9vbQ==" }), "my room"),
+        (
+            json!({ "nickname": "custom", "custom_nickname": own }),
+            "Main Hall",
+        ),
+        (
+            json!({ "nickname": "Y3VzdG9t", "custom_nickname": own }),
+            "Main Hall",
+        ),
+        (
+            json!({ "nickname": "office", "custom_nickname": own }),
+            "Office",
+        ),
+        (json!({ "custom_nickname": own }), "Main Hall"),
+        (json!({}), ""),
+    ] {
+        assert_eq!(unit_named(unit.clone()), shown, "{unit}");
+    }
+}
+
+#[test]
+fn a_client_without_an_online_key_is_offline() {
+    assert!(!client(json!({ "mac": "02-00-5E-10-00-01" })).online);
+    assert!(client(json!({ "online": 1 })).online);
+}
+
+#[test]
+fn an_unknown_client_speed_differs_from_no_traffic() {
+    let mut net = NetData::default();
+    net.apply_client_list(&json!({ "client_list": [
+        { "mac": "02-00-5E-10-00-01", "online": true },
+        { "mac": "02-00-5E-10-00-02", "online": true },
+        { "mac": "02-00-5E-10-00-03", "online": true }
+    ] }));
+    let speeds = |net: &NetData| {
+        net.clients
+            .iter()
+            .map(|c| (c.down_kbps, c.up_kbps))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(speeds(&net), [(-1.0, -1.0); 3]);
+    net.apply_client_list_speed(&json!({ "client_list_speed": [
+        { "mac": "02:00:5e:10:00:01", "down_speed": "18500", "up_speed": 7 },
+        { "mac": "02-00-5E-10-00-02", "down_speed": -1, "up_speed": "none" }
+    ] }));
+    assert_eq!(speeds(&net), [(18500.0, 7.0), (-1.0, -1.0), (0.0, 0.0)]);
+}
+
+#[test]
+fn placeholders_are_not_shown_as_values() {
+    let mut tmp = TmpData::default();
+    let qos = |set| json!({ "has_set_bandwidth": set, "upstream_bandwidth": 100, "downstream_bandwidth": "100" });
+    tmp.apply_qos(&qos(false));
+    assert!(tmp.qos.is_none());
+    tmp.apply_qos(&qos(true));
+    assert_eq!(tmp.qos.expect("set").down_kbps, 100.0);
+
+    let mut tmp = TmpData::default();
+    tmp.apply_speedtest(&json!({ "down_speed": -1, "up_speed": -1 }));
+    assert!(tmp.speedtest_seen && tmp.speedtest.is_none());
+}
+
+#[test]
+fn the_channel_in_use_comes_before_the_setting() {
+    for (band, shown) in [
+        (
+            json!({ "backhaul": { "channel": 44 }, "radio": { "channel": "0" } }),
+            "44",
+        ),
+        (json!({ "radio": { "channel": "36" } }), "36"),
+        (json!({ "radio": { "channel": "0" } }), "Auto"),
+        (json!({}), ""),
+    ] {
+        let mut net = NetData::default();
+        net.apply_tmp_wifi(&json!({ "band5_1": band }));
+        assert_eq!(net.wifi.bands[0].channel, shown);
+    }
+}

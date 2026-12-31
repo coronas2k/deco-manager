@@ -84,7 +84,7 @@ pub struct Client {
     pub kind: String,
     pub mac: String,
     pub ip: String,
-    /// Live rates in Kbps as the unit reports them.
+    /// Live rates in Kbps as the unit reports them; -1 while unknown.
     pub down_kbps: f64,
     pub up_kbps: f64,
     /// interface: band2_4 / band5 / band5_2 / band6 / band6_2 / mlo /
@@ -132,6 +132,8 @@ pub struct WifiBand {
 pub struct WifiInfo {
     pub ssid: String,
     pub guest_on: bool,
+    /// True when the guest network is on in some bands only.
+    pub guest_mixed: bool,
     pub guest_ssid: String,
     /// True when a read included a guest object or guest flag.
     pub guest_seen: bool,
@@ -218,19 +220,17 @@ impl TmpData {
     /// Deco rate field.
     pub fn apply_speedtest(&mut self, v: &Value) {
         self.speedtest_seen = true;
-        let down = v.get("down_speed").and_then(|x| x.as_f64());
-        let up = v.get("up_speed").and_then(|x| x.as_f64());
+        // -1 means that the test never ran.
+        let down = num_field(v, &["down_speed"]).filter(|&d| d >= 0.0);
+        let up = num_field(v, &["up_speed"]).filter(|&u| u >= 0.0);
         if down.is_none() && up.is_none() {
-            return; // never measured (or the unit answered nothing)
+            return;
         }
         self.speedtest = Some(SpeedTest {
             down_kbps: down.unwrap_or(0.0),
             up_kbps: up.unwrap_or(0.0),
-            ping_ms: v.get("ping_time").and_then(|x| x.as_f64()).unwrap_or(0.0),
-            when_unix: v
-                .get("last_speed_test_time")
-                .and_then(|x| x.as_i64())
-                .unwrap_or(0),
+            ping_ms: num_field(v, &["ping_time"]).unwrap_or(0.0),
+            when_unix: int_any(v, &["last_speed_test_time"]),
         });
     }
 
@@ -264,9 +264,10 @@ impl TmpData {
 
     /// 0x4219 result: upstream_bandwidth / downstream_bandwidth (Kbps).
     pub fn apply_qos(&mut self, v: &Value) {
-        let up = v.get("upstream_bandwidth").and_then(|x| x.as_f64());
-        let down = v.get("downstream_bandwidth").and_then(|x| x.as_f64());
-        if up.is_none() && down.is_none() {
+        let up = num_field(v, &["upstream_bandwidth"]);
+        let down = num_field(v, &["downstream_bandwidth"]);
+        // Until the user sets a bandwidth, both rates hold the placeholder 100.
+        if bool_any(v, &["has_set_bandwidth"]) == Some(false) || up.is_none() && down.is_none() {
             return;
         }
         self.qos = Some(Qos {
@@ -376,9 +377,7 @@ impl NetData {
                     mac: str_field(d, "mac"),
                     device_id,
                     model: str_field(d, "device_model"),
-                    nickname: text_field(d, "custom_nickname")
-                        .or_else(|| text_field(d, "nickname"))
-                        .unwrap_or_default(),
+                    nickname: unit_name(d),
                     role,
                     parent_mac,
                     ip: text_field(d, "device_ip")
@@ -490,22 +489,16 @@ impl NetData {
                     .unwrap_or_default();
 
                 Client {
-                    name: text_field(c, "name").unwrap_or_default(),
+                    name: encoded_field(c, "name").unwrap_or_default(),
                     kind: str_field(c, "client_type"),
                     mac: str_field(c, "mac"),
                     ip: str_field(c, "ip"),
-                    down_kbps: c.get("down_speed").and_then(|x| x.as_f64()).unwrap_or(0.0),
-                    up_kbps: c.get("up_speed").and_then(|x| x.as_f64()).unwrap_or(0.0),
+                    down_kbps: num_field(c, &["down_speed"]).unwrap_or(-1.0),
+                    up_kbps: num_field(c, &["up_speed"]).unwrap_or(-1.0),
                     interface,
-                    online: c.get("online").and_then(|o| o.as_bool()).unwrap_or(true),
-                    internet_paused: c
-                        .get("enable_internet")
-                        .map(|e| e.as_bool() == Some(false))
-                        .unwrap_or(false),
-                    enable_priority: c
-                        .get("enable_priority")
-                        .and_then(|e| e.as_bool())
-                        .unwrap_or(false),
+                    online: bool_any(c, &["online"]).unwrap_or(false),
+                    internet_paused: bool_any(c, &["enable_internet"]) == Some(false),
+                    enable_priority: bool_any(c, &["enable_priority"]).unwrap_or(false),
                     unit_mac,
                 }
             })
@@ -514,39 +507,30 @@ impl NetData {
 
     /// 0x4014 result: `client_list_speed` live per-client throughput.
     /// Merges fresher down/up rates onto matching entries in `self.clients` by MAC.
+    /// A client without an entry moves no data: its rate is 0, not unknown.
     pub fn apply_client_list_speed(&mut self, v: &Value) {
         let Some(list) = v.get("client_list_speed").and_then(|a| a.as_array()) else {
             return;
         };
+        for client in &mut self.clients {
+            client.down_kbps = client.down_kbps.max(0.0);
+            client.up_kbps = client.up_kbps.max(0.0);
+        }
         for entry in list {
             let raw_mac = str_any(entry, &["mac", "client_mac"]);
             let key = normalize_mac(&raw_mac);
             if key.is_empty() {
                 continue;
             }
-            let down = entry
-                .get("down_speed")
-                .or_else(|| entry.get("download_speed"))
-                .and_then(Value::as_f64);
-            let up = entry
-                .get("up_speed")
-                .or_else(|| entry.get("upload_speed"))
-                .and_then(Value::as_f64);
+            let down = num_field(entry, &["down_speed", "download_speed"]);
+            let up = num_field(entry, &["up_speed", "upload_speed"]);
             if let Some(client) = self
                 .clients
                 .iter_mut()
                 .find(|c| normalize_mac(&c.mac) == key)
             {
-                if let Some(d) = down
-                    && d >= 0.0
-                {
-                    client.down_kbps = d;
-                }
-                if let Some(u) = up
-                    && u >= 0.0
-                {
-                    client.up_kbps = u;
-                }
+                client.down_kbps = down.filter(|&d| d >= 0.0).unwrap_or(-1.0);
+                client.up_kbps = up.filter(|&u| u >= 0.0).unwrap_or(-1.0);
             }
         }
     }
@@ -785,16 +769,8 @@ impl NetData {
             if id.is_empty() && mac.is_empty() {
                 continue;
             }
-            let down = entry
-                .get("down_speed")
-                .or_else(|| entry.get("download_speed"))
-                .and_then(Value::as_f64)
-                .filter(|&d| d >= 0.0);
-            let up = entry
-                .get("up_speed")
-                .or_else(|| entry.get("upload_speed"))
-                .and_then(Value::as_f64)
-                .filter(|&u| u >= 0.0);
+            let down = num_field(entry, &["down_speed", "download_speed"]).filter(|&d| d >= 0.0);
+            let up = num_field(entry, &["up_speed", "upload_speed"]).filter(|&u| u >= 0.0);
             if let Some(unit) = self.units.iter_mut().find(|u| {
                 (!id.is_empty() && u.device_id.eq_ignore_ascii_case(&id))
                     || (!mac.is_empty() && normalize_mac(&u.mac) == mac)
@@ -942,9 +918,23 @@ fn parse_wifi_bands(v: &Value) -> Vec<WifiBand> {
             let node = v.get(*id).filter(|n| n.is_object())?;
             let host = node.get("host").filter(|n| n.is_object()).unwrap_or(node);
             let guest = node.get("guest").filter(|n| n.is_object());
-            let channel = channel_text(host)
-                .or_else(|| channel_text(node))
-                .unwrap_or_default();
+            // The backhaul holds the channel in use, the radio only the setting,
+            // where 0 means automatic.
+            let channels: Vec<String> = [
+                object_field(node, "backhaul"),
+                Some(host),
+                Some(node),
+                object_field(node, "radio"),
+            ]
+            .into_iter()
+            .flatten()
+            .filter_map(channel_text)
+            .collect();
+            let channel = match channels.iter().find(|c| *c != "0") {
+                Some(channel) => channel.clone(),
+                None if channels.is_empty() => String::new(),
+                None => "Auto".into(),
+            };
             let width = text_field(host, "channel_width")
                 .or_else(|| text_field(node, "channel_width"))
                 .unwrap_or_default();
@@ -1089,7 +1079,7 @@ fn refresh_wifi_summary(wifi: &mut WifiInfo) {
         && let Some(band) = wifi
             .bands
             .iter()
-            .find(|b| b.id == "band2_4" && !b.ssid.is_empty())
+            .find(|b| b.id.starts_with("band5") && !b.ssid.is_empty())
             .or_else(|| wifi.bands.iter().find(|b| !b.ssid.is_empty()))
     {
         wifi.ssid = band.ssid.clone();
@@ -1110,6 +1100,8 @@ fn refresh_wifi_summary(wifi: &mut WifiInfo) {
     } else if wifi.bands.iter().any(|b| b.guest_enabled == Some(true)) {
         wifi.guest_on = true;
     }
+    let guest_is = |state| wifi.bands.iter().any(|b| b.guest_enabled == Some(state));
+    wifi.guest_mixed = guest_is(true) && guest_is(false);
     wifi.channels = wifi
         .bands
         .iter()
