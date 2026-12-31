@@ -91,7 +91,6 @@ impl Link for RecordedLink {
         result
     }
 
-    #[cfg(feature = "safe-writes")]
     async fn change(&mut self, _: &pydeco::Change) -> Result<(), ReadError> {
         Err(ReadError::NotPresent)
     }

@@ -1,4 +1,4 @@
-// Serves dist/, or the folder in DECO_DIST, with the content security policy of the real app.
+// Serves dist/ with the content security policy of the real app.
 import { readFile } from "node:fs/promises"
 import { createServer } from "node:http"
 import { extname, join, normalize } from "node:path"
@@ -21,7 +21,7 @@ createServer(async (request, response) => {
   const path = normalize(new URL(request.url ?? "/", "http://localhost").pathname)
   const file = path === normalize("/") ? "index.html" : path
   try {
-    const body = await readFile(join(root, process.env.DECO_DIST ?? "dist", file))
+    const body = await readFile(join(root, "dist", file))
     response.writeHead(200, {
       "Content-Type": TYPES[extname(file)] ?? "application/octet-stream",
       "Content-Security-Policy": policy,

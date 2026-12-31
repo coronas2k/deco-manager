@@ -25,10 +25,8 @@ export const pauseSession = (background: boolean) => call<void>("pause_session",
 export const resumeSession = () => call<void>("resume_session")
 export const trustHostKey = (fingerprint: string) => call<void>("trust_host_key", { fingerprint })
 
-// The rest is for the trial build only.
+/** The status light and its change. Asks the Deco nothing. */
 export const lightState = () => call<LightState>("light_state")
-/** The switch for changes. It is off at every start. */
-export const allowChanges = (allowed: boolean) => call<void>("allow_changes", { allowed })
 /** `seen` is the answer on the screen. Fails when nothing was sent; the result is in `lightState`. */
 export const setNightMode = (on: boolean, seen: string) => call<void>("set_night_mode", { on, seen })
 /** The user has looked at the unclear change with this time. */

@@ -271,7 +271,6 @@ async fn a_closed_port_is_no_failed_login() {
 }
 
 /// The real sockets, SSH and file under one change, its undo and a lost answer.
-#[cfg(feature = "safe-writes")]
 #[tokio::test]
 async fn night_mode_goes_off_and_on_again() {
     use crate::{LightStage, LightState};
@@ -297,34 +296,13 @@ async fn night_mode_goes_off_and_on_again() {
 
     let router = simulator().await;
     let folder = TestFolder::new("night-mode");
-    // The answer of a real BE63, and a mesh of such units.
-    let answer = serde_json::json!({
-        "enable": true,
-        "enable_night_mode": true,
-        "led_individual_control": false,
-        "schedule": [],
-        "time_begin": 1320,
-        "time_end": 420,
-    });
-    router.set_reply(Read::LedSchedule, answer.clone());
-    let mut units = router.reply(Read::DeviceList);
-    for unit in units["device_list"].as_array_mut().expect("units") {
-        unit["device_model"] = "BE63".into();
-    }
-    router.set_reply(Read::DeviceList, units);
-    router.set_firmware(None, "1.3.5 Build 26071712 Rel. 18941");
+    let answer = router.reply(Read::LedSchedule);
 
     let mut app = App::start(&router, &folder);
     app.connect(login(&router)).await.expect("accepted");
     let shown = app.until(|s| !s.led_schedule.is_empty()).await;
     assert_eq!(shown.led_schedule, "On · Night mode 22:00–07:00");
     assert_eq!(light(&app).await.night_mode, Some(true));
-    assert!(press(&app, false).await.is_err(), "the switch is off");
-    app.session
-        .send(Command::AllowChanges(true))
-        .await
-        .expect("on");
-
     assert_eq!(press(&app, false).await, Ok(()));
     let after = light(&app).await;
     assert_eq!(after.night_mode, Some(false));

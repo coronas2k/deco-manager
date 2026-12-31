@@ -219,6 +219,8 @@ Same split as Clients. The list has one listbox: "All Decos" first (selected at 
 | 5 | Maintenance | Scheduled reboot | `snap.reboot_schedule` | text |
 | 6 | Firmware | one row per entry | `snap.firmware_list[].model`, `snap.firmware_list[].hardware` as label; `snap.firmware_list[].current_version`, `snap.firmware_list[].need_upgrade`, `snap.firmware_list[].new_version` as value | "BE63 · 1.0": "1.3.4 …", then "Update …", "Update available" or "Up to date"; version missing "—"; model missing "Deco" |
 
+**Status light** stands between Mesh and Maintenance once the light was read. It comes from the command `light_state`, not from the snapshot. "Night mode" with a caption and one button at the right, "Turn night mode off" or "Turn night mode on". One press sends the change, without a question. Below it stands the result. After an unclear result the button is off until the user presses "I have checked the light". If the light cannot be changed, the reason stands in place of the button.
+
 **Empty**: `snap.units_reported` false: "Not reported" in the list, "All Decos" still works. Reported and none: "No Deco units are connected to this network." `snap.firmware_reported` false or an empty list: "Not reported". The app never sends the read for this list (WCT-170), so with a real Deco it is always "Not reported".
 
 ## Wi-Fi
@@ -461,10 +463,10 @@ Requirement: UI-951. One column. Works in every state.
 |---|---|---|
 | 1 | Version | `version` of `package.json`, put in when the app is built |
 | 2 | Data source | "TMP channel over SSH" |
-| 3 | Writes | "None" |
+| 3 | Writes | "Night mode of the status light" |
 | 4 | Refresh | "On connect, every 30 s (auto-refresh on), and on Refresh data now" or "On connect and on Refresh data now (auto-refresh off)" (local setting) |
 
-Below: "Deco shows information from your router. It cannot change router settings." A build with `safe-writes` names its changes in row 3 and in this sentence instead.
+Below: "Deco shows information from your router. The only router setting it can change is night mode of the status light."
 
 ## Needs new data
 

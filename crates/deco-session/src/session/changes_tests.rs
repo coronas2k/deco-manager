@@ -113,10 +113,6 @@ impl App {
         light.await.expect("an answer")
     }
 
-    async fn allow(&self) {
-        assert_eq!(self.send(Command::AllowChanges(true)).await, Ok(()));
-    }
-
     async fn press(&self, on: bool) -> Answer {
         let seen = light(!on);
         self.send(Command::NightMode { on, seen }).await
@@ -131,17 +127,10 @@ impl App {
     }
 }
 
-/// Connected, and the switch is on.
-async fn ready(world: &Arc<World>) -> App {
-    let app = App::connected(world).await;
-    app.allow().await;
-    app
-}
-
 #[tokio::test(start_paused = true)]
 async fn one_press_sends_once_and_shows_what_the_deco_says() {
     let world = world();
-    let app = ready(&world).await;
+    let app = App::connected(&world).await;
     let before = app.light().await;
     assert_eq!((before.night_mode, before.refusal), (Some(true), None));
     assert_eq!(app.press(false).await, Ok(()));
@@ -161,42 +150,19 @@ async fn one_press_sends_once_and_shows_what_the_deco_says() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn the_switch_is_off_at_every_start() {
-    let world = world();
-    let app = App::connected(&world).await;
-    assert!(!app.light().await.allowed);
-    assert_eq!(app.press(false).await, Err(text::NOT_ALLOWED));
-    app.allow().await;
-    assert!(app.light().await.allowed);
-    app.send(Command::Stop).await.expect("stopped");
-    let app = App::connected(&world).await;
-    assert_eq!(app.press(false).await, Err(text::NOT_ALLOWED));
-    assert_eq!(app.sent(), [] as [Value; 0]);
-}
-
-#[tokio::test(start_paused = true)]
 async fn nothing_is_sent_when_a_check_fails() {
     let world = world();
-    let app = ready(&world).await;
+    let app = App::connected(&world).await;
     let here = &world.changes;
-
-    for units in [
-        vec![],
-        vec![BE63, ("X55Pro", "1.7.6 Build 26101012 Rel. 1")],
-        vec![("BE85", BE63.1)],
-        vec![("BE63", X55.1)],
-    ] {
-        *lock(&here.units) = units;
-        assert_eq!(app.press(false).await, Err(text::FIRMWARE));
-    }
-    assert_eq!(
-        app.light().await.refusal.as_deref(),
-        Some("A Deco has a model or firmware that was not checked for changes.")
-    );
-    *lock(&here.units) = vec![BE63];
 
     lock(&here.light)["time_end"] = 390.into();
     assert_eq!(app.press(false).await, Err(text::CHANGED_SINCE));
+    *lock(&here.light) = light(true);
+
+    lock(&here.light)["enable"] = false.into();
+    let seen = lock(&here.light).clone();
+    let off = app.send(Command::NightMode { on: false, seen }).await;
+    assert_eq!(off, Err(text::LIGHT_OFF));
     *lock(&here.light) = light(true);
 
     here.light_fails.store(true, SeqCst);
@@ -212,11 +178,33 @@ async fn nothing_is_sent_when_a_check_fails() {
     assert_eq!(app.sent().len(), 1);
 }
 
+/// The owner removed the list of tried firmware on 2027-01-01. What still counts is
+/// the form of the answer.
+#[tokio::test(start_paused = true)]
+async fn an_update_of_a_deco_does_not_stop_changes() {
+    let world = world();
+    *lock(&world.changes.units) = vec![("BE85", "9.9.9 Build 1 Rel. 1"), BE63];
+    let app = App::connected(&world).await;
+    assert_eq!(app.light().await.night_mode, Some(true));
+    assert_eq!(app.press(false).await, Ok(()));
+    assert_eq!(app.stage().await, Some(LightStage::Done));
+}
+
+/// Two pages of the web version: the second press was for a value that is gone.
+#[tokio::test(start_paused = true)]
+async fn two_presses_at_once_send_one_change() {
+    let world = world();
+    let app = App::connected(&world).await;
+    let (one, two) = tokio::join!(app.press(false), app.press(false));
+    assert_eq!((one, two), (Ok(()), Err(text::CHANGED_SINCE)));
+    assert_eq!(app.sent().len(), 1);
+}
+
 /// "No sign-in for a change."
 #[tokio::test(start_paused = true)]
 async fn a_change_never_signs_in() {
     let world = world();
-    let app = ready(&world).await;
+    let app = App::connected(&world).await;
     app.wait(300).await;
     assert_eq!(app.open(), 0, "closed after the idle time");
     assert_eq!(app.press(false).await, Err(text::NO_SESSION));
@@ -229,7 +217,7 @@ async fn a_change_never_signs_in() {
 #[tokio::test(start_paused = true)]
 async fn a_refusal_ends_the_change_with_its_number() {
     let world = world();
-    let app = ready(&world).await;
+    let app = App::connected(&world).await;
     let message = pydeco::RouterText::default();
     *lock(&world.changes.answer) = Err(ReadError::ErrorCode { code: -7, message });
     assert_eq!(app.press(false).await, Ok(()));
@@ -242,7 +230,7 @@ async fn a_refusal_ends_the_change_with_its_number() {
 #[tokio::test(start_paused = true)]
 async fn silence_is_read_back_and_not_repeated() {
     let world = world();
-    let app = ready(&world).await;
+    let app = App::connected(&world).await;
     *lock(&world.changes.answer) = Err(ReadError::TimedOut);
     assert_eq!(app.press(false).await, Ok(()));
     assert_eq!(app.stage().await, Some(LightStage::Done));
@@ -252,7 +240,7 @@ async fn silence_is_read_back_and_not_repeated() {
 #[tokio::test(start_paused = true)]
 async fn a_late_result_is_waited_for() {
     let world = world();
-    let app = ready(&world).await;
+    let app = App::connected(&world).await;
     // The first one is the read before the change.
     world.changes.late.store(3, SeqCst);
     assert_eq!(app.press(false).await, Ok(()));
@@ -267,7 +255,7 @@ async fn an_unclear_result_blocks_until_the_user_clears_it() {
     other["time_end"] = 1.into();
     for (becomes, says) in [(light(true), text::NOT_APPLIED), (other, text::DIFFERENT)] {
         let world = world();
-        let app = ready(&world).await;
+        let app = App::connected(&world).await;
         *lock(&world.changes.becomes) = Some(becomes);
         assert_eq!(app.press(false).await, Ok(()));
         let change = app.light().await.change.expect("a change");
@@ -275,7 +263,7 @@ async fn an_unclear_result_blocks_until_the_user_clears_it() {
         assert_eq!(app.press(false).await, Err(text::WAITS));
 
         app.send(Command::Stop).await.expect("stopped");
-        let app = ready(&world).await;
+        let app = App::connected(&world).await;
         assert_eq!(app.stage().await, Some(LightStage::Unclear));
         assert_eq!(app.press(false).await, Err(text::WAITS));
         let older = Command::ForgiveChange(change.since_ms - 1);
@@ -298,7 +286,7 @@ async fn an_unclear_result_blocks_until_the_user_clears_it() {
 #[tokio::test(start_paused = true)]
 async fn after_a_lost_session_one_sign_in_reads_the_result() {
     let world = world();
-    let app = ready(&world).await;
+    let app = App::connected(&world).await;
     *lock(&world.changes.answer) = Err(LinkLost::Closed.into());
     assert_eq!(app.press(false).await, Ok(()));
     assert_eq!(app.stage().await, Some(LightStage::Checking));
@@ -322,7 +310,7 @@ async fn after_a_lost_session_one_sign_in_reads_the_result() {
 #[tokio::test(start_paused = true)]
 async fn a_port_that_stays_open_is_used_after_25_seconds() {
     let world = world();
-    let app = ready(&world).await;
+    let app = App::connected(&world).await;
     *lock(&world.changes.answer) = Err(LinkLost::Closed.into());
     assert_eq!(app.press(false).await, Ok(()));
     app.wait(23).await;
@@ -336,7 +324,7 @@ async fn a_port_that_stays_open_is_used_after_25_seconds() {
 #[tokio::test(start_paused = true)]
 async fn a_deco_that_stays_away_is_read_at_the_next_connection() {
     let world = world();
-    let app = ready(&world).await;
+    let app = App::connected(&world).await;
     *lock(&world.changes.answer) = Err(LinkLost::Closed.into());
     world.changes.port_closed.store(true, SeqCst);
     assert_eq!(app.press(false).await, Ok(()));
@@ -357,7 +345,7 @@ async fn a_deco_that_stays_away_is_read_at_the_next_connection() {
 #[tokio::test(start_paused = true)]
 async fn a_pause_ends_the_watch() {
     let world = world();
-    let app = ready(&world).await;
+    let app = App::connected(&world).await;
     *lock(&world.changes.answer) = Err(LinkLost::Closed.into());
     assert_eq!(app.press(false).await, Ok(()));
     assert_eq!(app.send(Command::Pause).await, Ok(()));
@@ -375,7 +363,7 @@ async fn a_restart_reads_and_never_sends() {
         (light(true), Some(LightStage::Unclear)),
     ] {
         let world = world();
-        let app = ready(&world).await;
+        let app = App::connected(&world).await;
         app.send(Command::Stop).await.expect("stopped");
         let mut record = lock(&world.record).clone().expect("a record");
         record.change = Some(ChangeNote {
@@ -401,7 +389,7 @@ async fn a_restart_reads_and_never_sends() {
 #[tokio::test(start_paused = true)]
 async fn another_deco_does_not_answer_for_the_first() {
     let world = world();
-    let app = ready(&world).await;
+    let app = App::connected(&world).await;
     app.send(Command::Stop).await.expect("stopped");
     let mut record = lock(&world.record).clone().expect("a record");
     record.change = Some(ChangeNote {

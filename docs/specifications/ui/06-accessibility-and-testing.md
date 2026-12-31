@@ -65,7 +65,7 @@ No single-letter shortcuts. Show each shortcut in the item's `title`.
 | UI-009 | Failed with data keeps the data and shows the danger banner with `snap.error` and the time, on every data screen |
 | UI-010 | Failed without data, connecting without data, and signed out show their own view, never empty rows |
 | UI-011 | A non-empty `snap.sync_summary` shows the partial-read banner on every screen |
-| UI-012 | In every build without `safe-writes`, no rendered page contains `role="switch"`, a checkbox, or an input, select or button for a router setting |
+| UI-012 | Apart from the changes listed in `CLAUDE.md`, rule 1, no rendered page contains `role="switch"`, a checkbox, or an input, select or button for a router setting |
 | UI-013 | All fonts, icons and images come from the bundle; no CSP error in the console |
 | UI-014 | With reduced motion, nothing moves |
 | UI-015 | Empty strings show "Not reported"; "Off" is never used for missing data |
@@ -114,6 +114,7 @@ No single-letter shortcuts. Show each shortcut in the item's `title`.
 | UI-304 | Null CPU, RAM or rates show "—"; the other values still show |
 | UI-305 | "Show clients" opens Clients filtered to that unit |
 | UI-306 | An offline unit has the warn badge and "Satellite · Offline" |
+| UI-307 | Night mode: one press sends one change with the answer on the screen. The button is off while a change waits or its result is unclear. Nothing is shown before the light was read |
 | UI-401 | Networks, bands and radio rows appear in the order and with the text of 05 |
 | UI-402 | Missing bands show one "Not reported" row |
 | UI-403 | The word "password" does not appear on the Wi-Fi screen |

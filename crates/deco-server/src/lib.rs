@@ -42,7 +42,7 @@ const CLOSING_TIME: Duration = Duration::from_secs(4);
 
 /// For the owner, who chose this in the settings (WEB-20).
 const OPEN_TO_ALL: &str = "there is no sign-in: everyone on this network can open the page, \
-     see the data and use its buttons";
+     see the data and use its buttons, also the ones that change the Deco";
 
 /// Waiting times. Tests use shorter ones.
 #[derive(Clone, Copy, Debug)]

@@ -1,6 +1,5 @@
 //! The gate for the changes that rule 1 of `CLAUDE.md` allows
-//! (`docs/specifications/protocol/08-write-safety.md`). Only the build with
-//! `safe-writes` has it.
+//! (`docs/specifications/protocol/08-write-safety.md`).
 //!
 //! One press of a button sends at most one change. A note is on the disk before it
 //! goes out and stays until a read has shown the result, also after a restart.
@@ -12,13 +11,6 @@ use serde_json::Value;
 use super::*;
 use deco_core::session::{ChangeNote, Unclear};
 
-/// The models and versions that a change may go to, word for word. Every Deco of
-/// the mesh has to be here. After an update the app only reads.
-const TRIED: [(&str, &str); 2] = [
-    ("BE63", "1.3.5 Build 26071712 Rel. 18941"),
-    ("X55Pro", "1.7.5 Build 26081412 Rel. 18821"),
-];
-
 /// While the old value is still there, it is read this often, with this pause.
 const LOOKS: usize = 3;
 const LOOK_AGAIN: Duration = Duration::from_secs(5);
@@ -29,12 +21,9 @@ const PORT_STAYS_OPEN: Duration = Duration::from_secs(25);
 const PORT_LIMIT: Duration = Duration::from_secs(150);
 
 pub(super) mod text {
-    pub const NOT_ALLOWED: &str = "Changes are switched off.";
     pub const WAITS: &str = "The last change has no clear result yet. Nothing was sent.";
     pub const NO_SESSION: &str = "Deco is not connected. Nothing was sent.";
     pub const NOT_READ: &str = "The Deco did not tell its settings. Nothing was sent.";
-    pub const FIRMWARE: &str =
-        "A Deco has a model or firmware that was not checked for changes. Nothing was sent.";
     pub const CHANGED_SINCE: &str = "The setting has changed in the meantime. Nothing was sent.";
     pub const UNKNOWN_FORM: &str =
         "The Deco describes its light in a way this app does not know. Nothing was sent.";
@@ -62,8 +51,6 @@ pub struct LightState {
     /// `None` when it cannot be changed. Then `refusal` says why, if there is a reply.
     pub night_mode: Option<bool>,
     pub refusal: Option<String>,
-    /// The switch. Off at every start.
-    pub allowed: bool,
     /// The last change, if its result is not clear or it was made in this run.
     pub change: Option<LightChange>,
 }
@@ -93,7 +80,6 @@ pub enum LightStage {
 
 #[derive(Default)]
 pub(super) struct Changes {
-    allowed: bool,
     /// The last change of this run that ended clearly.
     last: Option<LightChange>,
     /// When the change without a result went out, if that was in this run.
@@ -107,10 +93,6 @@ struct PortWatch {
 }
 
 impl Changes {
-    pub fn allow(&mut self, allowed: bool) {
-        self.allowed = allowed;
-    }
-
     pub fn next_look(&self) -> Option<Instant> {
         self.port.as_ref().map(|port| port.next)
     }
@@ -126,9 +108,6 @@ impl<C: Connector, S: RecordStore + Send + 'static, U: Shell> Task<C, S, U> {
     /// `seen` is the answer that the user had on the screen. An error means that
     /// nothing was sent. `Ok` says nothing about the result: see [`LightState`].
     pub(super) async fn set_night_mode(&mut self, on: bool, seen: &Value) -> Answer {
-        if !self.changes.allowed {
-            return Err(text::NOT_ALLOWED);
-        }
         if self.rules.change().is_some() {
             return Err(text::WAITS);
         }
@@ -189,14 +168,8 @@ impl<C: Connector, S: RecordStore + Send + 'static, U: Shell> Task<C, S, U> {
         Ok(())
     }
 
-    /// Fresh reads, and the change that fits them.
+    /// A fresh read, and the change that fits it.
     async fn night_mode_change(&mut self, on: bool, seen: &Value) -> Result<Change, &'static str> {
-        if !self.fetch(Read::DeviceList).await {
-            return Err(text::NOT_READ);
-        }
-        if !self.tried_firmware() {
-            return Err(text::FIRMWARE);
-        }
         if !self.fetch(Read::LedSchedule).await {
             return Err(text::NOT_READ);
         }
@@ -206,12 +179,6 @@ impl<C: Connector, S: RecordStore + Send + 'static, U: Shell> Task<C, S, U> {
             return Err(text::CHANGED_SINCE);
         }
         Change::night_mode(reply, on).map_err(no_change)
-    }
-
-    fn tried_firmware(&self) -> bool {
-        let units = self.cache.net().units;
-        let mut names = units.iter().map(|it| (&*it.model, &*it.software_ver));
-        !units.is_empty() && names.all(|unit| TRIED.contains(&unit))
     }
 
     /// Whether a change waits for its result and the link can tell it.
@@ -315,9 +282,6 @@ impl<C: Connector, S: RecordStore + Send + 'static, U: Shell> Task<C, S, U> {
         let reply = self.cache.reply(Read::LedSchedule.name());
         let now_on = reply.and_then(|reply| reply["enable_night_mode"].as_bool());
         let possible = reply.map(|reply| -> Result<bool, &'static str> {
-            if !self.tried_firmware() {
-                return Err(text::FIRMWARE);
-            }
             let on = now_on.ok_or(text::UNKNOWN_FORM)?;
             Change::night_mode(reply, !on).map_err(no_change)?;
             Ok(on)
@@ -335,7 +299,6 @@ impl<C: Connector, S: RecordStore + Send + 'static, U: Shell> Task<C, S, U> {
             night_mode: possible.and_then(Result::ok),
             // Nobody has tried to send anything yet.
             refusal: refusal.map(|text| text.replace(" Nothing was sent.", "")),
-            allowed: self.changes.allowed,
             change: waiting.or_else(|| self.changes.last.clone()),
         }
     }

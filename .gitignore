@@ -3,7 +3,6 @@
 .superpowers/
 /target/
 /dist/
-/dist-trial/
 node_modules/
 /test-results/
 /playwright-report/

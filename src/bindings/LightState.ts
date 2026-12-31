@@ -14,10 +14,6 @@ reply: string | null,
  */
 night_mode: boolean | null, refusal: string | null, 
 /**
- * The switch. Off at every start.
- */
-allowed: boolean, 
-/**
  * The last change, if its result is not clear or it was made in this run.
  */
 change: LightChange | null, };

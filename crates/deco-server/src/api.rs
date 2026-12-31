@@ -11,11 +11,11 @@ use axum::http::header::CONTENT_TYPE;
 use axum::http::{HeaderMap, HeaderName, HeaderValue, StatusCode};
 use axum::response::sse::{Event, KeepAlive, Sse};
 use axum::response::{IntoResponse, Response};
-use deco_session::{Command, SavedLoginView, arguments, connect_command};
+use deco_session::{Command, SavedLoginView, arguments, connect_command, text};
 use futures_util::stream;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
-use tokio::sync::mpsc;
+use tokio::sync::{mpsc, oneshot};
 use tokio::time::{sleep, timeout};
 
 use crate::Server;
@@ -74,6 +74,19 @@ struct Pause {
 #[serde(deny_unknown_fields)]
 struct Trust {
     fingerprint: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct NightMode {
+    on: bool,
+    seen: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct ClearChange {
+    since_ms: u64,
 }
 
 pub async fn command(
@@ -147,6 +160,23 @@ async fn run(
         "trust_host_key" => {
             let Trust { fingerprint } = parse(headers, body).await?;
             Command::Trust(arguments::fingerprint(fingerprint).map_err(refused)?)
+        }
+        "light_state" => {
+            let Nothing {} = parse(headers, body).await?;
+            let (sender, light) = oneshot::channel();
+            let sent = server.session.send(Command::Light(sender)).await;
+            sent.map_err(refused)?;
+            let light = light.await.map_err(|_| refused(text::CLOSING))?;
+            return Ok(json(&light));
+        }
+        "set_night_mode" => {
+            let NightMode { on, seen } = parse(headers, body).await?;
+            let seen = arguments::light_reply(&seen).map_err(refused)?;
+            Command::NightMode { on, seen }
+        }
+        "clear_change" => {
+            let ClearChange { since_ms } = parse(headers, body).await?;
+            Command::ForgiveChange(since_ms)
         }
         _ => return Err(refusal(StatusCode::NOT_FOUND, NO_COMMAND)),
     };

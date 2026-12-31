@@ -22,6 +22,9 @@ fn commands() -> Vec<(&'static str, Value)> {
         ("trust_host_key", json!({ "fingerprint": "SHA256:abc" })),
         ("saved_login", json!({})),
         ("forget_login", json!({})),
+        ("light_state", json!({})),
+        ("set_night_mode", json!({ "on": false, "seen": "{}" })),
+        ("clear_change", json!({ "sinceMs": 1 })),
     ]
 }
 

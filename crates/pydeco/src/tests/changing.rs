@@ -1,4 +1,4 @@
-//! The one change of the build with `safe-writes`. Expected bodies come from
+//! The one change this crate can send. Expected bodies come from
 //! WCT-001, WCT-123 and the answer of a real BE63 with firmware 1.3.5.
 
 use serde_json::{Value, json};

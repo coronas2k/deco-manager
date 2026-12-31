@@ -166,7 +166,6 @@ pub trait Link: Send + 'static {
     /// router accepted it, not that it did it: only a read shows that. After any
     /// error but `ErrorCode` nobody knows whether it was applied. Never send it a
     /// second time.
-    #[cfg(feature = "safe-writes")]
     fn change(
         &mut self,
         change: &crate::Change,

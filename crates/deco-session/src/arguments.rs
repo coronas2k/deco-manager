@@ -4,9 +4,7 @@
 pub const BAD_ADDRESS: &str = "Enter the IP address or name of the Deco.";
 pub const BAD_EMAIL: &str = "Enter the email address of the TP-Link account.";
 pub const BAD_PASSWORD: &str = "Enter the password of the TP-Link account.";
-#[cfg(feature = "safe-writes")]
 const BAD_REPLY: &str = "This is not an answer of the Deco.";
-#[cfg(feature = "safe-writes")]
 const LONGEST_REPLY: usize = 4096;
 pub const BAD_FINGERPRINT: &str = "This is not a fingerprint.";
 
@@ -68,7 +66,6 @@ pub fn fingerprint(text: String) -> Result<String, &'static str> {
 
 /// The answer about the light that the page showed. It is only compared with a
 /// fresh one, never sent.
-#[cfg(feature = "safe-writes")]
 pub fn light_reply(text: &str) -> Result<serde_json::Value, &'static str> {
     if text.len() > LONGEST_REPLY {
         return Err(BAD_REPLY);
@@ -127,7 +124,6 @@ mod tests {
         assert_eq!(password("x".repeat(1025)), Err(BAD_PASSWORD));
     }
 
-    #[cfg(feature = "safe-writes")]
     #[test]
     fn light_replies() {
         let reply = light_reply(r#"{ "enable": true }"#);

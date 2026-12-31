@@ -36,9 +36,8 @@ pub struct Record {
     pub login_started_ms: Option<u64>,
     /// The trusted host key of each router address.
     pub trusted_keys: BTreeMap<String, String>,
-    /// A change of the router whose result is not known or not clear. Only a build
-    /// with `safe-writes` makes one, but every build keeps it: an app without that
-    /// feature uses the same file.
+    /// A change of the router whose result is not known or not clear. It
+    /// blocks every other change.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub change: Option<ChangeNote>,
 }

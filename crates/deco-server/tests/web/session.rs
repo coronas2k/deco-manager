@@ -237,6 +237,40 @@ async fn no_password_goes_out_when_the_lock_cannot_be_saved() {
     assert_eq!(server.attempts(), 0);
 }
 
+/// WEB-03: any page can change the light, and the others see the result.
+#[tokio::test]
+async fn a_page_switches_night_mode_once_for_everybody() {
+    let server = Running::new().await;
+    let one = server.browser();
+    let two = server.browser();
+    // Without a session nothing is sent, and nobody signs in for it.
+    let early = json!({ "on": false, "seen": "{}" });
+    let refused = one.send("set_night_mode", &early).await;
+    assert_eq!(refused.status, 409);
+    assert_eq!(server.attempts(), 0);
+
+    let mut page = connected(&server, &one).await;
+    page.until("the light", |s| s["led_schedule"] != "").await;
+    let mut other = two.page().await;
+    let light = one.send("light_state", &json!({})).await.json();
+    assert_eq!(light["night_mode"], true);
+    let press = json!({ "on": false, "seen": light["reply"] });
+    let answer = one.send("set_night_mode", &press).await;
+    assert_eq!(answer.status, 200, "{}", answer.body);
+    other
+        .until("the change", |s| s["led_schedule"] == "On")
+        .await;
+    let light = two.send("light_state", &json!({})).await.json();
+    assert_eq!(light["night_mode"], false);
+    assert_eq!(light["change"]["stage"], "done");
+    // The same press again was for a value that is gone.
+    assert_eq!(two.send("set_night_mode", &press).await.status, 409);
+
+    let requests = server.router.counts().requests;
+    let changes = requests.iter().filter(|it| it.opcode == 0x401B);
+    assert_eq!((changes.count(), server.attempts()), (1, 1));
+}
+
 /// WEB-14.
 #[tokio::test]
 async fn a_stop_frees_the_router_at_once() {

@@ -14,9 +14,6 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 [features]
 # Shows the recorded replies instead of a router. For development only.
 recorded-replies = []
-# The build for the safe changes of rule 1 in CLAUDE.md, desktop only. Use it
-# through tauri.trial.conf.json, which also allows its commands.
-safe-writes = ["deco-session/safe-writes", "pydeco/safe-writes"]
 
 [build-dependencies]
 tauri-build.workspace = true

@@ -13,7 +13,6 @@ use tokio::time::sleep;
 use super::*;
 use crate::lock;
 
-#[cfg(feature = "safe-writes")]
 #[path = "session/changes_tests.rs"]
 mod changes_tests;
 
@@ -60,7 +59,6 @@ struct World {
     reads: Mutex<Vec<&'static str>>,
     failing_read: Mutex<Option<(&'static str, ReadError)>>,
     lost: Mutex<Option<LinkLost>>,
-    #[cfg(feature = "safe-writes")]
     changes: changes_tests::Light,
     open: AtomicUsize,
 
@@ -90,12 +88,6 @@ impl Connector for FakeRouter {
         unreachable!("sign_in does this")
     }
 
-    #[cfg(not(feature = "safe-writes"))]
-    async fn check_port(&self, _: &str) -> Result<(), PortCheckError> {
-        unreachable!("sign_in does this")
-    }
-
-    #[cfg(feature = "safe-writes")]
     async fn check_port(&self, _: &str) -> Result<(), PortCheckError> {
         self.0.changes.check_port()
     }
@@ -161,7 +153,6 @@ impl Link for FakeLink {
         {
             return Err(error.clone());
         }
-        #[cfg(feature = "safe-writes")]
         if let Some(reply) = self.0.changes.reply(read) {
             return reply;
         }
@@ -174,7 +165,6 @@ impl Link for FakeLink {
         })
     }
 
-    #[cfg(feature = "safe-writes")]
     async fn change(&mut self, change: &pydeco::Change) -> Result<(), ReadError> {
         sleep(READ_TIME).await;
         // The note has to be on the disk by now.

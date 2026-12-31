@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright"
 import { expect, type Page, test as base } from "@playwright/test"
 import { readFileSync } from "node:fs"
+import type { LightState } from "../src/bindings/LightState.ts"
 import type { SavedLoginView } from "../src/bindings/SavedLoginView.ts"
 import type { UiClient } from "../src/bindings/UiClient.ts"
 import type { UiConnection } from "../src/bindings/UiConnection.ts"
@@ -68,7 +69,7 @@ declare global {
 export async function open(page: Page, start: Start): Promise<void> {
   await page.clock.install({ time: (PULLED_AT + 5) * 1000 })
   await page.addInitScript(
-    ({ snapshot, login, nextPull, appearance, found, refuse, answers, empty }: Start & { empty: UiSnapshot }) => {
+    ({ snapshot, login, nextPull, appearance, found, refuse, answers, light, empty }: Start & { light: LightState; empty: UiSnapshot }) => {
       if (appearance) localStorage.setItem("deco-appearance", appearance)
       const callbacks = new Map<number, (payload: unknown) => void>()
       const listeners = new Map<number, number>()
@@ -125,7 +126,7 @@ export async function open(page: Page, start: Start): Promise<void> {
             return window.__ANSWERS__[cmd] ?? null
         }
       }
-      window.__ANSWERS__ = answers ?? {}
+      window.__ANSWERS__ = { light_state: light, ...answers }
       Object.assign(window, {
         __TAURI_INTERNALS__: {
           invoke,
@@ -139,11 +140,20 @@ export async function open(page: Page, start: Start): Promise<void> {
         __TAURI_EVENT_PLUGIN_INTERNALS__: { unregisterListener: (_: string, id: number) => listeners.delete(id) },
       })
     },
-    { ...start, empty: emptySnapshot() },
+    { ...start, light: light(), empty: emptySnapshot() },
   )
   await page.goto("/")
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible()
 }
+
+/** What the Rust side says about the light of the recorded Deco. */
+export const light = (changes: Partial<LightState> = {}): LightState => ({
+  reply: '{\n  "enable": true,\n  "enable_night_mode": true,\n  "time_begin": 1320,\n  "time_end": 420\n}',
+  night_mode: true,
+  refusal: null,
+  change: null,
+  ...changes,
+})
 
 export const LOGIN: SavedLoginView = { host: "192.168.68.1", email: "home@example.com" }
 

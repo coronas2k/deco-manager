@@ -14,7 +14,7 @@ import {
   ValueRow,
   Values,
 } from "~/components/parts"
-import { LightTrial } from "~/components/light-trial"
+import { NightMode } from "~/components/night-mode"
 import { SplitView } from "~/components/split-view"
 import { Badge } from "~/components/ui/badge"
 import { Button } from "~/components/ui/button"
@@ -29,7 +29,6 @@ import {
   unitsSummary,
   updateLabel,
 } from "~/lib/units"
-import { trialBuild } from "~/lib/platform"
 import { useDeco } from "~/state"
 
 export function Units() {
@@ -192,11 +191,11 @@ function AllDetail() {
         <ValueRow label="Unit LEDs" value={snap().led_schedule} />
         <ValueRow label="System time" value={snap().timezone} />
       </Values>
+      <NightMode />
       <Values title="Maintenance">
         <ValueRow label="Auto-update" value={snap().auto_update} />
         <ValueRow label="Scheduled reboot" value={snap().reboot_schedule} />
       </Values>
-      {trialBuild && <LightTrial />}
       <section class="min-w-0">
         <SectionHeading title="Firmware" />
         <Show

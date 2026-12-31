@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Deco is a monitor for TP-Link Deco mesh Wi-Fi, for macOS, Windows, Linux, Android and iOS, and in a browser through a small server on the home network. It talks to the router on the local network only. It only reads, except for the safe changes of rule 1 in a trial build of the desktop app.
+Deco is a monitor for TP-Link Deco mesh Wi-Fi, for macOS, Windows, Linux, Android and iOS, and in a browser through a small server on the home network. It talks to the router on the local network only. It reads, and every version can also send the changes of rule 1.
 
 **Status: in development.** It signed in to a real Deco for the first time on 2026-12-31, as the web version. It uses Tauri 2, SolidJS 2, Solid UI and a Rust core. Everything marked *planned* does not exist yet. Whoever builds it removes the mark in the same commit.
 
@@ -26,9 +26,9 @@ The new connection code is written from the protocol specification, not from the
 
 | Path | Holds |
 |---|---|
-| `crates/pydeco/` | All contact with the router: the list of reads, search, discovery, in-process SSH and framing. `Router` is the entry point; `Connector` and `Link` are the traits to test against. The feature `simulator` adds a simulated router on loopback, for tests only: never switch it on in a release build. The feature `safe-writes` adds `change.rs`, the complete list of changes |
+| `crates/pydeco/` | All contact with the router: the list of reads, search, discovery, in-process SSH and framing. `Router` is the entry point; `Connector` and `Link` are the traits to test against. The feature `simulator` adds a simulated router on loopback, for tests only: never switch it on in a release build. `change.rs` is the complete list of changes |
 | `crates/deco-core/` | Parsing, formatting, the snapshot type, the session rules (`session.rs`: lock, trusted keys, back-off, pause), and the read plan with its cache (`reads.rs`). No Tauri, no network |
-| `crates/deco-session/` | What every version does with the router: the one task that owns the link (`session.rs`; the gate for changes is `session/changes.rs`, only with `safe-writes`; `Shell` is what it needs around it, and `Shell::shared` is true where several pages share the link), the check of every argument (`arguments.rs`), the file with the lock and the trusted keys (`record.rs`), and the login type. No Tauri, no login store |
+| `crates/deco-session/` | What every version does with the router: the one task that owns the link (`session.rs`; the gate for changes is `session/changes.rs`; `Shell` is what it needs around it, and `Shell::shared` is true where several pages share the link), the check of every argument (`arguments.rs`), the file with the lock and the trusted keys (`record.rs`), and the login type. No Tauri, no login store |
 | `crates/deco-server/` | The web version: HTTP and HTTPS, who may use it (`access.rs`, `gate.rs`), the commands (`api.rs`), which pages are visible (`pages.rs`), settings (`config.rs`). It embeds `dist/`. Its packages never get into the apps. `examples/simulated.rs` is the server with a simulated router |
 | `src-tauri/` | Thin shell: window, commands, events, saved login (`credentials.rs`). `gen/android` is committed; `gen/apple` is *planned*, because `tauri ios init` needs a Mac |
 | `src/` | SolidJS app: `components/ui/` (Solid UI files, owned by us), `screens/`, `lib/` (rules without a screen), `state.ts` (everything the screens share), `bindings/` (generated, never edited by hand). |
@@ -50,14 +50,12 @@ Run from the repository root.
 | Type check and build | `npm run build` |
 | Browser tests and screenshots | `npm run build && npm run test:e2e`, in the image `mcr.microsoft.com/playwright:v1.65.0-noble` |
 | Browser tests with the real server and a simulated router | `npm run build && cargo build -p deco-server --example simulated && npm run test:server`, in the same image. `DECO_TEST_SERVER` names the program if it was built elsewhere |
-| Desktop app with `safe-writes` (rule 1), the trial build. It can switch night mode of the status light, under Deco units, All Decos | `npm run tauri build -- --debug --config src-tauri/tauri.trial.conf.json`. The file sets the feature, the page (`dist-trial/`) and the permission of its commands |
-| Browser tests of the trial build's page | `npm run build:trial && npm run test:trial`, in the same image |
 | Build and check the server's container | `e2e/container.sh`. It needs Docker, uses loopback and a network that leads nowhere, and removes what it started |
 | Desktop app with the recorded replies instead of a router | `npm run tauri dev -- --features recorded-replies` |
 | The real window with the simulated router, for looking at it by hand | See `src-tauri/src/window_test.rs`. Only in a container without a network |
 | Android debug app | `npm run tauri android build -- --debug --apk --target aarch64` |
 
-Run `npm ci` first, and `npm run build` before any Cargo command: the app embeds `dist/`. Lint and test once more with `--features deco/recorded-replies`, and once with `--features deco/safe-writes`.
+Run `npm ci` first, and `npm run build` before any Cargo command: the app embeds `dist/`. Lint and test once more with `--features deco/recorded-replies`.
 
 The reference images come from that Playwright image, which has the same version as `@playwright/test`. Other systems draw text differently, so compare and update them (`-- --update-snapshots`) only there.
 
@@ -65,7 +63,7 @@ Linux needs the packages from Tauri's [prerequisites](https://v2.tauri.app/start
 
 ## Rules
 
-1. **Read-only, except for safe changes.** `crates/pydeco` sends only opcodes listed as reads, and in the build described below also the changes in this table. It refuses every other number. No screen offers any other change, not even as a disabled control. Do not call the router's web interface.
+1. **Only listed changes.** `crates/pydeco` sends only opcodes listed as reads, and the changes in this table. It refuses every other number. No screen offers any other change, not even as a disabled control. Do not call the router's web interface.
 
    A change is safe when all of this is true in `09-write-catalogue.md`: it cuts no connection, it has an undo, this exact body was seen working on a real Deco, it needs no confirmation word, it opens nothing to the internet, and its number is neither guarded nor on the never-send list. These pass, except the guest network, which the owner added although it interrupts Wi-Fi. Only the status light is built; the others are *planned*:
 
@@ -80,8 +78,9 @@ Linux needs the packages from Tauri's [prerequisites](https://v2.tauri.app/start
    | Guest network | `0x4008` | on or off: only `guest.enable`, the same on every band sent | no |
 
    - Another change enters this table only if it passes the same test, or if the owner names it.
-   - **Desktop app only, off by default.** The code is behind the Cargo feature `safe-writes`, which no normal build has and which does not compile for phones. In a build that has it, a switch allows changes; it is off at every start. The server refuses every change: it has no sign-in.
-   - **Models.** The specification proved its bodies on one other model, and proof does not carry over (WSF-023). The first use of each body on a model and firmware is a trial: the owner is present and presses the button. Then update the last column. Send a change only when the firmware of every Deco is on the built-in list, per model (`TRIED` in `session/changes.rs`). After an update, only read.
+   - **Every version can write** (the owner's decision, 2027-01-01): desktop, phones and the web version, with the same commands and the same screens. There is no switch for changes, no special build and no list of allowed firmware. The web version has no sign-in, so everyone who can open the page can send these changes.
+   - **One press.** A change needs no question before it is sent, except the guest network, which interrupts Wi-Fi.
+   - **Untried changes** may be released. The specification proved its bodies on one other model, and proof does not carry over (WSF-023). So the last column says what was seen on our Decos, and whoever releases an untried change says so to the owner. What protects a Deco with another firmware is the form: if a reply has a field, a type or a value that the code does not know, nothing is sent.
    - **One way out.** Every change goes through one gate (`08-write-safety.md`): fresh read, exact body with nothing invented, send once, read back. Success is what the read shows, never the answer to the change.
    - **Never send twice.** A note is written to disk before sending; if that fails, nothing is sent. After a lost answer or a restart, only read. An unclear result blocks further changes until the user clears it.
    - **Nothing by itself.** Every send follows one press of a button, also an undo. This replaces the automatic repair of WSF-087.
@@ -101,7 +100,7 @@ Linux needs the packages from Tauri's [prerequisites](https://v2.tauri.app/start
 4. **No leaked secrets.** Passwords never appear in data sent to the UI, events, logs, call records, `Debug` output or error text. Turn keychain and SSH errors into fixed messages. The UI gets only the saved address and email.
 5. **Small permission surface.**
    - Capabilities: `core:default`, `opener:default` and the app's own commands, nothing else. No shell permission. Use plugins from Rust, so that they need no entry. The same list applies on phones.
-   - Commands: `connect`, `disconnect`, `discover`, `pause_session`, `resume_session`, `trust_host_key`, `pull`, `current_snapshot`, `saved_login`, `forget_login`. `trust_host_key` must send the fingerprint the user saw. Every argument is checked in `arguments.rs`. There is no command for the client filter: it is local to the Clients screen. A build with `safe-writes` adds commands for the changes of rule 1, in `src-tauri/tauri.trial.conf.json`, for desktop only. Name each one here in the commit that builds it. So far: `light_state` (sends nothing), `allow_changes` (the switch), `set_night_mode` (one change at most; it must carry the answer that the user saw) and `clear_change` (the user has checked an unclear result).
+   - Commands: `connect`, `disconnect`, `discover`, `pause_session`, `resume_session`, `trust_host_key`, `pull`, `current_snapshot`, `saved_login`, `forget_login`. `trust_host_key` must send the fingerprint the user saw. Every argument is checked in `arguments.rs`. There is no command for the client filter: it is local to the Clients screen. For the changes of rule 1: `light_state` (sends nothing), `set_night_mode` (one change at most; it must carry the answer that the user saw) and `clear_change` (the user has checked an unclear result).
    - Content security policy: `default-src 'self'`, `connect-src ipc: http://ipc.localhost`, `object-src 'none'`, `frame-ancestors 'none'`. `style-src` is `'self'`, without `'unsafe-inline'`: set styles from script or CSS, never with a `style` attribute in HTML. The development server is the only exception.
 6. **Formatting is our own code.** Rates divide by 1000 and use kbps, Mbps and Gbps as in `docs/MECHANICS.md`. Exception: speed-test values use the same rate format (`942 Mbps`), not two decimals. Zero stays `--`. The accent colour is `#1BCFEB`.
 7. **Say what is unknown.** "Not reported", "off" and an empty list are different states in the data and on screen. An optional read that fails must not fail the whole refresh.
@@ -112,7 +111,7 @@ Linux needs the packages from Tauri's [prerequisites](https://v2.tauri.app/start
    - All browsers share the one router session, one lock and one snapshot. While that session is open, nothing a browser does, such as reloading or opening a second tab, causes a password attempt. After the last page has gone, the session ends, and the next visible page reconnects once for everybody, as on a phone.
    - The server listens on this computer only, unless the owner sets another address. There it needs HTTPS, so the router password never crosses the network unencrypted.
    - There is no sign-in to the server (the owner's decision): everyone on that network can use the page. What keeps other web pages away is the check of the host name and the origin of every `/api` request, also of the stream and of reads. Never weaken it.
-   - A browser shows what the desktop app shows, no more and no less, except that it never offers a change (rule 1). `docs/specifications/ui/07-web.md` lists the other few differences.
+   - A browser shows what the desktop app shows, no more and no less, also the changes of rule 1. `docs/specifications/ui/07-web.md` lists the few differences.
    - It never writes the router password to disk. Details: `docs/platforms.md`, section "Web".
 
 ## Dependencies
@@ -144,5 +143,5 @@ Linux needs the packages from Tauri's [prerequisites](https://v2.tauri.app/start
 - Show that the recorded replies still produce the snapshot in `fixtures/`. List intended differences.
 - CI builds all five systems on pull requests and on pushes to `main`, `feat/scaffold-cross-platform-app` and `feat/safe-writes`: iOS for the simulator on a macOS runner, without signing. The job `server` opens the web version in browsers and checks its container. It creates `gen/apple` on each run until that is committed. Compare screenshots on one system only.
 - Check layout changes at phone and desktop sizes.
-- State what was not tried on a real Deco or a real device. Proven on one real Deco, with the web version: signing in, and the reads of both tiers, except that it answered network quality (`0x4265`) with error 1. Proven with the trial build on a Mac: night mode of the status light, off and on again, each read back from the Deco, and the lights were dark at night afterwards. Not proven yet: every value on screen against the TP-Link app, a refused password, whether reading messages (`0x4028`) marks them as read, the apps on Linux with a real Deco, and anything on Android, iOS or Windows.
+- State what was not tried on a real Deco or a real device. Proven on one real Deco, with the web version: signing in, and the reads of both tiers, except that it answered network quality (`0x4265`) with error 1. Proven with an earlier build on a Mac: night mode of the status light, off and on again, each read back from the Deco, and the lights were dark at night afterwards. Not proven yet: every value on screen against the TP-Link app, a refused password, whether reading messages (`0x4028`) marks them as read, the apps on Linux with a real Deco, a change sent from the web version, and anything on Android, iOS or Windows.
 - Update this file and `README.md` in the commit that makes them out of date.

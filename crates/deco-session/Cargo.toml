@@ -7,10 +7,6 @@ rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 
-[features]
-# The build for the safe changes of rule 1 in CLAUDE.md. Never in a normal build.
-safe-writes = ["pydeco/safe-writes"]
-
 [dependencies]
 deco-core.workspace = true
 pydeco.workspace = true

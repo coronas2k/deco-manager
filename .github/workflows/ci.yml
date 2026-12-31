@@ -27,8 +27,6 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: npm run test:e2e
-      - run: npm run build:trial
-      - run: npm run test:trial
       - uses: actions/upload-artifact@v7
         if: ${{ failure() }}
         with:
@@ -64,14 +62,6 @@ jobs:
         run: |
           cargo tree --locked -p deco --target all -e normal,build --prefix none > app-packages.txt
           ! grep -E '^(deco-server|axum|rcgen|tokio-rustls) ' app-packages.txt
-      - name: Check that the server cannot have the feature safe-writes
-        run: |
-          list() { cargo tree --locked -e normal,build --prefix none -f '{p} [{f}]' --all-features -p "$1"; }
-          list deco > app-features.txt
-          list deco-server > server-features.txt
-          # The app shows that the search finds the feature where it is.
-          grep -q '^deco-session .*safe-writes' app-features.txt
-          ! grep safe-writes server-features.txt
       - name: Open the server in browsers, without a network
         run: >
           docker run --rm --ipc=host --network none -e CI -v "$PWD:/w" -w /w
@@ -121,10 +111,8 @@ jobs:
       - run: cargo fmt --all --check
       - run: cargo clippy --locked --workspace --all-targets -- -D warnings
       - run: cargo clippy --locked --workspace --all-targets --features deco/recorded-replies -- -D warnings
-      - run: cargo clippy --locked --workspace --all-targets --features deco/safe-writes -- -D warnings
       - run: cargo test --locked --workspace
       - run: cargo test --locked -p deco --features recorded-replies
-      - run: cargo test --locked -p deco -p deco-session -p pydeco --features deco/safe-writes
       - name: Check that the generated types are committed
         if: runner.os == 'Linux'
         run: test -z "$(git status --porcelain src/bindings)"
@@ -174,26 +162,6 @@ jobs:
           if-no-files-found: error
 
       # The build for the safe changes of rule 1 in CLAUDE.md. A person uses it by hand.
-      - name: Build the trial app
-        shell: bash
-        env:
-          APPLE_SIGNING_IDENTITY: "-"
-        run: |
-          rm -rf target/debug/bundle
-          case "$RUNNER_OS" in Linux) kind=deb ;; macOS) kind=app ;; Windows) kind=nsis ;; esac
-          npm run tauri build -- --debug --config src-tauri/tauri.trial.conf.json --bundles "$kind" --ci
-          mkdir trial
-          case "$RUNNER_OS" in
-            Linux) mv target/debug/bundle/deb/*.deb trial/ ;;
-            macOS) ditto -c -k --sequesterRsrc --keepParent target/debug/bundle/macos/Deco.app trial/Deco-trial.app.zip ;;
-            Windows) mv target/debug/bundle/nsis/*-setup.exe trial/ ;;
-          esac
-      - uses: actions/upload-artifact@v7
-        with:
-          name: deco-trial-${{ runner.os }}
-          path: trial/
-          retention-days: 14
-          if-no-files-found: error
 
   android:
     name: Android

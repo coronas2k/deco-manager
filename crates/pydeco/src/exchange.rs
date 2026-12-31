@@ -24,7 +24,6 @@ use crate::{LinkLost, Read, ReadError};
 enum Request {
     Token,
     Read(Read),
-    #[cfg(feature = "safe-writes")]
     Change(u16),
 }
 
@@ -33,7 +32,6 @@ impl Request {
         match self {
             Self::Token => 1,
             Self::Read(read) => read.code(),
-            #[cfg(feature = "safe-writes")]
             Self::Change(code) => code,
         }
     }
@@ -66,7 +64,6 @@ type Asked = (Order, oneshot::Sender<Reply>);
 
 enum Order {
     Read(Read),
-    #[cfg(feature = "safe-writes")]
     Change(crate::Change),
 }
 
@@ -76,7 +73,6 @@ impl Requests {
     }
 
     /// Sent once at most, whatever happens.
-    #[cfg(feature = "safe-writes")]
     pub async fn change(&self, change: &crate::Change) -> Reply {
         self.order(Order::Change(change.clone())).await
     }
@@ -154,7 +150,6 @@ async fn serve<S: AsyncRead + AsyncWrite + Unpin>(
         }
         let reply = match order {
             Order::Read(read) => channel.read(read).await,
-            #[cfg(feature = "safe-writes")]
             Order::Change(change) => channel.change(&change).await,
         };
         let cause = match &reply {
@@ -209,7 +204,6 @@ impl<S: AsyncRead + AsyncWrite + Unpin> Channel<S> {
         Ok((parse(&document)?, document.len()))
     }
 
-    #[cfg(feature = "safe-writes")]
     async fn change(&mut self, change: &crate::Change) -> Reply {
         let request = Request::Change(change.opcode());
         let document = self.exchange(request, change.body().as_bytes()).await?;

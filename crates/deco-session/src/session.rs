@@ -20,7 +20,6 @@ use tokio::sync::{mpsc, oneshot};
 
 use crate::login::SavedLogin;
 
-#[cfg(feature = "safe-writes")]
 pub mod changes;
 
 /// While slow reads arrive, the screens get news about this often.
@@ -99,19 +98,13 @@ pub enum Command {
     Resume,
     Trust(String),
     /// What is known about the status light and its change. Sends nothing.
-    #[cfg(feature = "safe-writes")]
     Light(oneshot::Sender<changes::LightState>),
-    /// The switch for changes.
-    #[cfg(feature = "safe-writes")]
-    AllowChanges(bool),
     /// One press of the button. `seen` is the answer on the user's screen.
-    #[cfg(feature = "safe-writes")]
     NightMode {
         on: bool,
         seen: serde_json::Value,
     },
     /// The user has looked at an unclear change: the one with this time.
-    #[cfg(feature = "safe-writes")]
     ForgiveChange(u64),
     LoginSaved(bool),
     Stop,
@@ -172,7 +165,6 @@ pub fn session<C: Connector, S: RecordStore, U: Shell>(
         shown_at: now(),
         error: None,
         log: VecDeque::new(),
-        #[cfg(feature = "safe-writes")]
         changes: changes::Changes::default(),
     };
     (handle, task)
@@ -211,7 +203,6 @@ pub struct Task<C: Connector, S, U> {
     shown_at: Instant,
     error: Option<&'static str>,
     log: VecDeque<UiLogLine>,
-    #[cfg(feature = "safe-writes")]
     changes: changes::Changes,
 }
 
@@ -301,23 +292,17 @@ impl<C: Connector, S: RecordStore + Send + 'static, U: Shell> Task<C, S, U> {
                 Err(TrustError::NotThisKey) => Err(text::NOT_THIS_KEY),
                 Err(TrustError::Storage) => Err(text::NOT_STORED),
             },
-            #[cfg(feature = "safe-writes")]
             Command::Light(answer) => {
                 let _ = answer.send(self.light());
                 Ok(())
             }
-            #[cfg(feature = "safe-writes")]
-            Command::AllowChanges(allowed) => {
-                self.changes.allow(allowed);
-                Ok(())
-            }
-            #[cfg(feature = "safe-writes")]
             Command::NightMode { on, seen } => self.set_night_mode(on, &seen).await,
-            #[cfg(feature = "safe-writes")]
-            Command::ForgiveChange(since_ms) => self
-                .rules
-                .forgive_change(since_ms)
-                .map_err(|_| text::NOT_STORED),
+            Command::ForgiveChange(since_ms) => {
+                let forgiven = self.rules.forgive_change(since_ms);
+                // Other pages of the web version learn it from the snapshot.
+                self.show();
+                forgiven.map_err(|_| text::NOT_STORED)
+            }
             Command::LoginSaved(saved) => {
                 self.login_not_saved = !saved;
                 self.show();
@@ -463,7 +448,6 @@ impl<C: Connector, S: RecordStore + Send + 'static, U: Shell> Task<C, S, U> {
         if self.link.is_none() {
             return false;
         }
-        #[cfg(feature = "safe-writes")]
         if self.result_due() {
             self.read_result().await;
             self.show();
@@ -493,14 +477,8 @@ impl<C: Connector, S: RecordStore + Send + 'static, U: Shell> Task<C, S, U> {
             .min()
     }
 
-    #[cfg(feature = "safe-writes")]
     fn next_look(&self) -> Option<Instant> {
         self.changes.next_look()
-    }
-
-    #[cfg(not(feature = "safe-writes"))]
-    fn next_look(&self) -> Option<Instant> {
-        None
     }
 
     /// After a change the port is watched, and no refresh signs in.
@@ -509,7 +487,6 @@ impl<C: Connector, S: RecordStore + Send + 'static, U: Shell> Task<C, S, U> {
     }
 
     async fn on_time(&mut self) {
-        #[cfg(feature = "safe-writes")]
         self.look_at_port().await;
         let now = now();
         if self.retry_at.is_some_and(|at| at <= now) {
@@ -539,7 +516,6 @@ impl<C: Connector, S: RecordStore + Send + 'static, U: Shell> Task<C, S, U> {
 
     async fn sign_in(&mut self, asked: Asked) {
         self.wanted = None;
-        #[cfg(feature = "safe-writes")]
         self.changes.stop_watching();
         let Some(login) = self.login.clone() else {
             return;
@@ -732,7 +708,6 @@ impl<C: Connector, S: RecordStore + Send + 'static, U: Shell> Task<C, S, U> {
     /// Ends the session in an orderly way, so that another app can have it.
     async fn close_link(&mut self) {
         self.wanted = None;
-        #[cfg(feature = "safe-writes")]
         self.changes.stop_watching();
         self.queue.clear();
         self.settling = false;

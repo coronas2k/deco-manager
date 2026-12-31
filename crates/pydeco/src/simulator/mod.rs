@@ -97,7 +97,6 @@ pub struct Behaviour {
     /// Before each part comes a heartbeat.
     pub heartbeats: bool,
     pub faults: HashMap<Read, Fault>,
-    #[cfg(feature = "safe-writes")]
     pub change: ChangeAnswer,
 }
 
@@ -121,7 +120,6 @@ impl Default for Behaviour {
             stray_packets: false,
             heartbeats: false,
             faults: HashMap::new(),
-            #[cfg(feature = "safe-writes")]
             change: ChangeAnswer::Apply,
         }
     }
@@ -149,7 +147,6 @@ pub enum SessionAnswer {
 }
 
 /// What the router does with the change `0x401B`.
-#[cfg(feature = "safe-writes")]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ChangeAnswer {
     #[default]

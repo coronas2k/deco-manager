@@ -129,7 +129,6 @@ impl<S: AsyncRead + AsyncWrite + Unpin> Host<'_, S> {
         });
         sleep(now.delay).await;
 
-        #[cfg(feature = "safe-writes")]
         if packet.opcode == 0x401B {
             return self.change(packet, now);
         }
@@ -208,7 +207,6 @@ impl<S: AsyncRead + AsyncWrite + Unpin> Host<'_, S> {
     }
 
     /// The one change this router knows. It takes over exactly what the body says.
-    #[cfg(feature = "safe-writes")]
     fn change(&mut self, packet: &Packet<'_>, now: &Behaviour) -> Result<(), End> {
         use super::ChangeAnswer as Does;
         let body: serde_json::Value = serde_json::from_slice(packet.slice).unwrap_or_default();
