@@ -54,9 +54,11 @@ npm run tauri dev -- --features recorded-replies
 
 ## In a browser
 
-A small server runs on one computer in your home network, such as a home server, and shows the same ten screens to every browser at home. Everybody shares its one connection to the Deco. It is made for one household: do not open it to the internet.
+A small server runs on one computer in your home network, such as a home server, and shows the same ten screens to every browser at home. Everybody shares its one connection to the Deco.
 
-Two passwords, two purposes: the **access password** is one you choose, at least 12 characters, and lets a browser open the server. The **TP-Link password** connects the server to the Deco. The server keeps it in memory only, so after a restart somebody types it again (or see `DECO_LOGIN_FILE`). The two must be different.
+**There is no sign-in.** Everyone on your home network can open the page, see all the data and use its buttons. That includes disconnecting, and connecting again with the TP-Link login that the server knows. Never make it reachable from the internet, also not through a proxy without a sign-in of its own.
+
+The server keeps the TP-Link password in memory only, so after a restart somebody types it again (or see `DECO_LOGIN_FILE`).
 
 ### As a container
 
@@ -65,14 +67,13 @@ You need Linux with Docker. In a copy of this repository, with the address of th
 ```bash
 echo 'DECO_LISTEN=192.0.2.10:8470' > .env
 docker compose build
-docker compose run --rm deco set-password
 docker compose up -d
 docker compose logs deco
 ```
 
 Then open `https://192.0.2.10:8470`. No image is published; you build it yourself.
 
-The container uses the network of the computer itself. With a published port instead, the search for Decos finds nothing (type the address), `DECO_LISTEN` is `0.0.0.0:8470`, `DECO_HOSTS` must name the address that browsers use, and all browsers may share one count of wrong passwords.
+The container uses the network of the computer itself. With a published port instead, the search for Decos finds nothing (type the address), `DECO_LISTEN` is `0.0.0.0:8470`, and `DECO_HOSTS` must name the address that browsers use.
 
 ### As a plain program
 
@@ -80,11 +81,10 @@ The container uses the network of the computer itself. With a published port ins
 npm ci
 npm run build
 cargo build --release -p deco-server
-target/release/deco-server set-password
 target/release/deco-server
 ```
 
-Without settings only browsers on the same computer can open it, at `http://127.0.0.1:8470`. Set `DECO_LISTEN` for the others. It needs neither root nor a window system.
+Without settings only this computer can open it, at `http://127.0.0.1:8470`. Set `DECO_LISTEN` for the others. It needs neither root nor a window system.
 
 ### The warning about the certificate
 
@@ -92,18 +92,14 @@ Every address but the computer's own uses HTTPS. Without a certificate of yours 
 
 ### Behind a reverse proxy
 
-Let the server listen on loopback and name the proxy and the name that browsers use:
+The proxy needs a sign-in of its own if anybody outside your home network can reach it. Let the server listen on loopback and name the proxy and the name that browsers use:
 
 ```bash
 DECO_PROXY=127.0.0.1
 DECO_HOSTS=deco.example.com
 ```
 
-The proxy must serve HTTPS, keep the `Host` header, and set `X-Forwarded-Proto` and `X-Forwarded-For`. With Caddy, `reverse_proxy 127.0.0.1:8470` does all of that. A proxy on another computer reaches the server over HTTPS, and `DECO_PROXY` is the address of that computer. The server answers only to the proxies you name.
-
-### Forgotten access password
-
-Set a new one with the same `set-password` command as at the start, then restart the server (`docker compose restart`). That signs every browser out. The old one cannot be shown: only a hash of it is kept.
+The proxy must serve HTTPS, keep the `Host` header, and set `X-Forwarded-Proto`. With Caddy, `reverse_proxy 127.0.0.1:8470` does all of that. A proxy on another computer reaches the server over HTTPS, and `DECO_PROXY` is the address of that computer. The server answers only to the proxies you name.
 
 ### Settings
 
@@ -114,9 +110,8 @@ All are environment variables. For the container, `compose.yaml` passes the firs
 | `DECO_LISTEN` | Address and port. `127.0.0.1:8470` if not set |
 | `DECO_HOSTS` | Names and addresses that browsers use, separated by commas, without a port. The address in `DECO_LISTEN` is known already |
 | `DECO_PROXY` | IP addresses of your reverse proxy |
-| `DECO_DATA` | Folder for the login lock, the trusted Decos, the hash of the access password and the certificate. `/data` in the container, else `~/.local/share/deco-server` |
+| `DECO_DATA` | Folder for the login lock, the trusted Decos and the certificate. `/data` in the container, else `~/.local/share/deco-server` |
 | `DECO_TLS_CERT`, `DECO_TLS_KEY` | Your certificate chain and key, as PEM files |
-| `DECO_ACCESS_PASSWORD_FILE` | A file with the access password in its first line, for example a container secret. It replaces `set-password` |
 | `DECO_LOGIN_FILE` | A file with the TP-Link login: `{"host": "192.168.68.1", "email": "…", "password": "…"}`. The server reads it at start and signs in once. A refused password locks it, also after a restart |
 
 ## Sign in

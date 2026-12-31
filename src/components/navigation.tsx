@@ -22,9 +22,8 @@ import { StatusDot } from "~/components/parts"
 import { Segments } from "~/components/segments"
 import { Tooltip, TooltipContent, TooltipTrigger } from "~/components/ui/tooltip"
 import { NAV, SCREENS, type ScreenId, type Tab } from "~/lib/nav"
-import type { Appearance } from "~/appearance"
 import { onWeb } from "~/lib/platform"
-import { type Deco, useDeco } from "~/state"
+import { type Appearance, type Deco, useDeco } from "~/state"
 
 const ICONS: Record<ScreenId, Icon> = {
   overview: IconOverview,

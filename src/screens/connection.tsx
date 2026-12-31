@@ -12,13 +12,13 @@ import { isSavedLogin } from "~/lib/connection"
 import { onWeb } from "~/lib/platform"
 import { type AutoRefresh, useDeco } from "~/state"
 
-/** What happens to the login of the Deco. On the web, everybody shares what the server knows. */
+/** Where the login is kept. In a browser that is not this device. */
 const TEXT = onWeb
   ? {
-      saved: "The server still knows this login. Leave the password blank to use it.",
-      typed: "Used only to sign in to the Deco. The server keeps it in memory and never saves it.",
+      saved: "Kept on the server. Leave the password blank to use it.",
+      typed: "Used only to sign in. Kept in the server's memory, never saved.",
       forget:
-        "The server forgets the address, email and password, for everybody who uses it. You will need the password to connect again.",
+        "The address, email and password are removed from the server. You will need the password to connect again.",
     }
   : {
       saved: "Saved on this device. Leave the password blank to use it.",
@@ -34,21 +34,18 @@ export function Connection() {
   const hasSession = () => ["connected", "refreshing", "stale", "paused", "waiting"].includes(state())
   return (
     <Sections>
-      <Switch fallback={<SignIn />}>
-        <Match when={state() === "server_gone"}>
-          <ServerGone />
-        </Match>
-        <Match when={state() === "host_key_changed"}>
-          <Identity />
-        </Match>
-        <Match when={hasSession()}>
-          <Session />
-        </Match>
-      </Switch>
-      <Refresh />
-      <Show when={onWeb && state() !== "server_gone"}>
-        <ThisServer />
+      {/* Without the server nobody knows which of them is right, and none would work. */}
+      <Show when={state() !== "server_gone"}>
+        <Switch fallback={<SignIn />}>
+          <Match when={state() === "host_key_changed"}>
+            <Identity />
+          </Match>
+          <Match when={hasSession()}>
+            <Session />
+          </Match>
+        </Switch>
       </Show>
+      <Refresh />
       <CallLog />
     </Sections>
   )
@@ -148,7 +145,6 @@ function SignIn() {
         <EmailField
           ref={(it) => (inputs.email = it)}
           label="Account email"
-          autocomplete={onWeb ? "email" : undefined}
           value={deco.email()}
           onInput={change("email", deco.setEmail)}
           error={errors().email}
@@ -162,8 +158,6 @@ function SignIn() {
           error={errors().password}
           readOnly={busy()}
           focusFirst={locked()}
-          // The password that a browser remembers for this page opens the server, not the Deco.
-          autocomplete={onWeb ? "new-password" : undefined}
         />
         <p class="text-[0.8125rem]/[1.125rem] text-muted-foreground">{help()}</p>
         <div class="flex flex-wrap gap-2">
@@ -252,37 +246,6 @@ function Session() {
         </Show>
         <ForgetLogin />
       </div>
-      <Show when={onWeb}>
-        <p class="text-[0.8125rem]/[1.125rem] text-muted-foreground">
-          Everybody who uses this server shares this connection. These buttons work for all of them.
-        </p>
-      </Show>
-    </section>
-  )
-}
-
-function ServerGone() {
-  return (
-    <section class="grid gap-2">
-      <Heading text="Server not reachable" />
-      <p>
-        The server that shows this page does not answer. Check that it runs, and that this device is in your home
-        network.
-      </p>
-    </section>
-  )
-}
-
-/** The sign-in to the server is not the connection to the Deco. */
-function ThisServer() {
-  const deco = useDeco()
-  return (
-    <section class="grid justify-items-start gap-2">
-      <SectionHeading title="This server" />
-      <p>You are signed in to the server that shows this page. Signing out does not disconnect the Deco.</p>
-      <Button variant="outline" onClick={() => void deco.signOut()}>
-        Sign out of this server
-      </Button>
     </section>
   )
 }

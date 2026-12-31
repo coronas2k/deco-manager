@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { emptySnapshot } from "./empty-snapshot"
-import { post, receiveSnapshots, signOut, whenSignedOut } from "./server"
+import { post, receiveSnapshots } from "./server"
 
 class Stream {
   static all: Stream[] = []
@@ -28,7 +28,7 @@ const turn = (state: "visible" | "hidden") => {
 
 let answer: () => Promise<Response>
 const asked: string[] = []
-const seen = { shown: 0, reachable: [] as boolean[], signedOut: 0 }
+const seen = { shown: 0, reachable: [] as boolean[] }
 let stop = () => {}
 const start = () => {
   stop = receiveSnapshots(
@@ -41,7 +41,7 @@ beforeEach(() => {
   vi.useFakeTimers()
   Stream.all = []
   asked.length = 0
-  Object.assign(seen, { shown: 0, reachable: [], signedOut: 0 })
+  Object.assign(seen, { shown: 0, reachable: [] })
   page.visibilityState = "visible"
   answer = async () => Response.json(emptySnapshot())
   vi.stubGlobal("EventSource", Stream)
@@ -50,7 +50,6 @@ beforeEach(() => {
     asked.push(url)
     return answer()
   })
-  whenSignedOut(() => seen.signedOut++)
 })
 afterEach(() => {
   stop()
@@ -105,16 +104,8 @@ it("says that the server is gone, and goes on trying", async () => {
   await vi.advanceTimersByTimeAsync(3000)
   deliver()
   expect(seen.reachable.at(-1)).toBe(true)
-  // Only reads: coming back never asks for a sign-in to the Deco.
+  // Only reads: coming back never causes a password attempt.
   expect(new Set(asked)).toEqual(new Set(["/api/current_snapshot"]))
-})
-
-it("notices that the sign-in has ended", async () => {
-  start()
-  answer = async () => Response.json("Sign in to this server first.", { status: 401 })
-  last().onerror?.()
-  await vi.advanceTimersByTimeAsync(0)
-  expect(seen.signedOut).toBe(1)
 })
 
 it("stays quiet when the page is hidden while it asks", async () => {
@@ -134,8 +125,4 @@ it("passes on what the server says, and nothing a proxy says", async () => {
   await expect(post("connect")).rejects.toBe("A sign-in is already running.")
   answer = async () => new Response("<html>Bad gateway</html>", { status: 502 })
   await expect(post("connect")).rejects.toBe("The server does not answer.")
-  expect(seen.signedOut).toBe(0)
-  answer = async () => Response.json(null)
-  await signOut()
-  expect(seen.signedOut).toBe(1)
 })

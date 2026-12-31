@@ -9,7 +9,7 @@ use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use deco_server::{Config, Times, serve, set_password};
+use deco_server::{Config, Times, serve};
 use pydeco::simulator::{Simulator, short_times};
 use serde_json::{Value, json};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -20,7 +20,6 @@ use tokio::time::timeout;
 
 use crate::home::Home;
 
-pub const ACCESS: &str = "synthetic access";
 /// Everything the servers of one test program said.
 pub static LOG: Mutex<String> = Mutex::new(String::new());
 
@@ -127,7 +126,7 @@ pub async fn start_with(
 }
 
 impl Running {
-    /// With an access password, a new router and nothing else.
+    /// With a new router and nothing else.
     pub async fn new() -> Self {
         Self::with(times(), &[]).await
     }
@@ -135,7 +134,6 @@ impl Running {
     pub async fn with(times: Times, settings: &[(&str, &str)]) -> Self {
         let router = Arc::new(Simulator::start().await.unwrap());
         let folder = Arc::new(Folder::new());
-        set_password(&folder.0.join("data"), ACCESS).unwrap();
         start_with(&router, &folder, times, settings).await.unwrap()
     }
 
@@ -159,12 +157,8 @@ impl Running {
         until(what, || done(self)).await;
     }
 
-    /// A browser that signed in to the server.
-    pub async fn browser(&self) -> Browser {
-        let mut browser = Browser::new(self.address);
-        let answer = browser.sign_in(ACCESS).await;
-        assert_eq!(answer.status, 200, "{}", answer.body);
-        browser
+    pub fn browser(&self) -> Browser {
+        Browser::new(self.address)
     }
 
     pub fn login(&self) -> Value {
@@ -220,7 +214,6 @@ pub struct Browser {
     pub address: SocketAddr,
     pub host: String,
     pub scheme: &'static str,
-    pub cookie: String,
 }
 
 impl Browser {
@@ -229,30 +222,17 @@ impl Browser {
             address,
             host: address.to_string(),
             scheme: "http",
-            cookie: String::new(),
         }
     }
 
     /// The headers of a page that this server sent.
     pub fn own_headers(&self) -> Vec<(String, String)> {
-        let mut headers = vec![
+        vec![
             ("Host".into(), self.host.clone()),
             ("Origin".into(), format!("{}://{}", self.scheme, self.host)),
             ("Sec-Fetch-Site".into(), "same-origin".into()),
             ("Content-Type".into(), "application/json".into()),
-        ];
-        if !self.cookie.is_empty() {
-            headers.push(("Cookie".into(), self.cookie.clone()));
-        }
-        headers
-    }
-
-    pub async fn sign_in(&mut self, password: &str) -> Answer {
-        let answer = self.send("sign_in", &json!({ "password": password })).await;
-        if let Some(cookie) = answer.header("set-cookie") {
-            self.cookie = cookie.split(';').next().unwrap().into();
-        }
-        answer
+        ]
     }
 
     pub async fn send(&self, command: &str, arguments: &Value) -> Answer {
@@ -286,7 +266,11 @@ impl Browser {
 
     /// Opens the stream, as a visible page does.
     pub async fn page(&self) -> Page {
-        let text = request_text("GET", "/api/snapshots", &self.own_headers(), "");
+        self.page_with(&self.own_headers()).await
+    }
+
+    pub async fn page_with(&self, headers: &[(String, String)]) -> Page {
+        let text = request_text("GET", "/api/snapshots", headers, "");
         let mut stream = TcpStream::connect(self.address).await.unwrap();
         stream.write_all(text.as_bytes()).await.unwrap();
         let mut page = Page {
@@ -374,9 +358,5 @@ impl Page {
     pub async fn until_state(&mut self, state: &str) -> Value {
         self.until(state, |s| s["connection"]["state"] == state)
             .await
-    }
-
-    pub async fn until_closed(&mut self) {
-        while self.more().await {}
     }
 }

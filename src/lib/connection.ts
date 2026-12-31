@@ -2,7 +2,6 @@ import type { SavedLoginView } from "~/bindings/SavedLoginView"
 import type { UiConnectionState } from "~/bindings/UiConnectionState"
 import type { UiSnapshot } from "~/bindings/UiSnapshot"
 import { readTime } from "~/lib/format"
-import { onWeb } from "~/lib/platform"
 
 export type Tone = "ok" | "warn" | "destructive" | "idle"
 /** Why the app stays away from the router. While one applies, nothing else decides what is shown. */
@@ -88,9 +87,8 @@ function isOld(snap: UiSnapshot, local: Local, nowUnix: number): boolean {
   return snap.pulled_at_unix !== null && nowUnix - snap.pulled_at_unix > limit
 }
 
-export const UNREACHABLE_ADVICE = onWeb
-  ? "Check that the Deco is on, and that the server is in the same network."
-  : "Connect to your home Wi-Fi and try again. If you are at home, check that Deco may use the local network in the system settings."
+export const UNREACHABLE_ADVICE =
+  "Connect to your home Wi-Fi and try again. If you are at home, check that Deco may use the local network in the system settings."
 
 /** Minutes and seconds until a time. Never below zero. */
 export function countdown(untilUnix: number | null, nowUnix: number): string {

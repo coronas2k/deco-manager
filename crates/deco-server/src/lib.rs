@@ -20,7 +20,6 @@ use tokio::net::TcpListener;
 use tokio::sync::watch;
 use tokio::time::{Instant, timeout};
 
-mod access;
 mod api;
 mod config;
 mod doors;
@@ -31,17 +30,19 @@ mod pages;
 mod signal;
 mod tls;
 
-pub use access::{first_line, set_password};
 pub use config::Config;
 pub use doors::is_healthy;
 pub use signal::stop_signal;
 
-use access::Access;
 use logins::Logins;
 use pages::Pages;
 
 /// Time for the router to say goodbye before the program ends (WEB-14).
 const CLOSING_TIME: Duration = Duration::from_secs(4);
+
+/// For the owner, who chose this in the settings (WEB-20).
+const OPEN_TO_ALL: &str = "there is no sign-in: everyone on this network can open the page, \
+     see the data and use its buttons";
 
 /// Waiting times. Tests use shorter ones.
 #[derive(Clone, Copy, Debug)]
@@ -52,10 +53,6 @@ pub struct Times {
     /// vanished without a word stops counting.
     pub stream: Duration,
     pub keep_alive: Duration,
-    /// Sign-in to this server without a request.
-    pub sign_in_unused: Duration,
-    /// After a few wrong guesses. It doubles with each one after that.
-    pub first_wait: Duration,
 }
 
 impl Default for Times {
@@ -64,8 +61,6 @@ impl Default for Times {
             away_after: Duration::from_secs(60),
             stream: Duration::from_secs(2 * 60),
             keep_alive: Duration::from_secs(15),
-            sign_in_unused: Duration::from_secs(7 * 24 * 60 * 60),
-            first_wait: Duration::from_secs(2),
         }
     }
 }
@@ -80,7 +75,6 @@ struct Server {
     config: Config,
     times: Times,
     log: Log,
-    access: Access,
     logins: Arc<Logins>,
     session: Handle,
     pages: Arc<Pages>,
@@ -140,28 +134,11 @@ pub async fn serve<C: Connector>(
     ready: impl FnOnce(SocketAddr),
 ) -> Result<(), String> {
     let _only_one = claim(&config)?;
-    let access = Access::load(&config, &times)?;
-    if !access.has_password() {
-        if !config.is_loopback() {
-            return Err(
-                "an access password is needed, because other devices can connect. \
-                 Run `deco-server set-password`"
-                    .into(),
-            );
-        }
-        log("there is no access password yet, so nobody can sign in. \
-             Run `deco-server set-password` and start the server again");
-    }
     let https = config
         .uses_https()
         .then(|| tls::https(&config))
         .transpose()?;
     let login = login_file(&config)?;
-    if let Some(login) = &login
-        && access.is_access_password(&login.password).await
-    {
-        return Err("the TP-Link password must not be the access password too".into());
-    }
     let listener = TcpListener::bind(config.listen).await;
     let listener = listener.map_err(|error| {
         let reason = error.kind();
@@ -200,6 +177,9 @@ pub async fn serve<C: Connector>(
     });
     let scheme = if https.is_some() { "https" } else { "http" };
     log(&format!("listening on {scheme}://{address}"));
+    if !config.is_loopback() || !config.proxy.is_empty() {
+        log(OPEN_TO_ALL);
+    }
     if let Some(https) = https.as_ref().filter(|https| https.self_made) {
         log(&format!(
             "browsers warn about the certificate, because this server made it. \
@@ -211,7 +191,6 @@ pub async fn serve<C: Connector>(
         config,
         times,
         log,
-        access,
         logins,
         session: session.clone(),
         pages,
@@ -237,8 +216,6 @@ pub async fn serve<C: Connector>(
 fn routes(server: Arc<Server>) -> Router {
     Router::new()
         .route("/health", get(StatusCode::NO_CONTENT))
-        .route("/api/sign_in", post(api::sign_in))
-        .route("/api/sign_out", post(api::sign_out))
         .route("/api/snapshots", get(api::snapshots))
         .route("/api/{command}", post(api::command))
         .fallback_service(get(files::file))

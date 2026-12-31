@@ -9,15 +9,13 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use deco_server::{Config, Times, serve, set_password, stop_signal};
+use deco_server::{Config, Times, serve, stop_signal};
 use pydeco::simulator::{Simulator, short_times};
 use serde_json::{Value, json};
 use tokio::sync::{mpsc, oneshot};
 
 #[path = "../tests/web/home.rs"]
 mod home;
-
-const ACCESS: &str = "synthetic access";
 
 struct Folder(PathBuf);
 
@@ -53,7 +51,6 @@ async fn main() -> Result<(), String> {
     };
     let folder =
         Folder(std::env::temp_dir().join(format!("deco-simulated-{}", std::process::id())));
-    set_password(&folder.0, ACCESS)?;
     let router = Simulator::start()
         .await
         .map_err(|error| error.to_string())?;
@@ -90,7 +87,6 @@ async fn main() -> Result<(), String> {
         listen = address.to_string();
         say(&json!({
             "url": format!("http://{address}"),
-            "access": ACCESS,
             "host": router.address(),
             "email": router.email(),
             "password": router.password(),

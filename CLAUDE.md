@@ -99,7 +99,9 @@ Run `npm --prefix archive/desktop ci` first. Never regenerate the archive's snap
 
 10. **Web: one server, same rules.** A browser cannot reach the router, so a separate server program does, with the same core, the same session rules and the same screens. The desktop and phone apps never listen on the network.
    - All browsers share the one router session, one lock and one snapshot. While that session is open, nothing a browser does, such as reloading or opening a second tab, causes a password attempt. After the last page has gone, the session ends, and the next visible page reconnects once for everybody, as on a phone.
-   - The server listens on this computer only, unless the owner sets another address. On any other address it needs an access password and HTTPS. The router password never crosses the network unencrypted.
+   - The server listens on this computer only, unless the owner sets another address. There it needs HTTPS, so the router password never crosses the network unencrypted.
+   - There is no sign-in to the server (the owner's decision): everyone on that network can use the page. What keeps other web pages away is the check of the host name and the origin of every `/api` request, also of the stream and of reads. Never weaken it.
+   - A browser shows what the desktop app shows, no more and no less. `docs/specifications/ui/07-web.md` lists the few differences.
    - It never writes the router password to disk. Details: `docs/platforms.md`, section "Web".
 
 ## Dependencies

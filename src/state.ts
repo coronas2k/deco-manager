@@ -1,10 +1,10 @@
-import { createMediaQuery } from "@solid-primitives/media"
+import { createMediaQuery, createPrefersDark } from "@solid-primitives/media"
+import { makePersisted } from "@solid-primitives/storage"
 import { createTimer } from "@solid-primitives/timer"
 import { onBackButtonPress } from "@tauri-apps/api/app"
 import { createContext, createEffect, createMemo, createSignal, flush, onSettled, useContext } from "solid-js"
 import type { SavedLoginView } from "~/bindings/SavedLoginView"
 import type { UiSnapshot } from "~/bindings/UiSnapshot"
-import { type createAppearance, stored } from "~/appearance"
 import { createBrowserBack } from "~/browser-back"
 import { createClients } from "~/clients-state"
 import { createDiscovery } from "~/discovery"
@@ -16,13 +16,15 @@ import { emptySnapshot } from "~/lib/empty-snapshot"
 import { unitTitle } from "~/lib/format"
 import { type Place, type ScreenId, type Tab, type Trail, backTrail, currentTab, placeLabel, trailTo, trailToItem, visiblePlace } from "~/lib/nav"
 import { isPhoneSystem, onWeb } from "~/lib/platform"
-import { signOut } from "~/lib/server"
 import { ALL, unitKey } from "~/lib/units"
 
 // How often the interface asks; the session serves from cache within its 30 s
 // window, and asking at 30 s could miss the window and leave data 60 s old.
 const REFRESH_EVERY_MS = 15_000
 const REFRESH_LIMIT_MS = 30_000
+
+const APPEARANCES = ["system", "light", "dark"] as const
+export type Appearance = (typeof APPEARANCES)[number]
 
 const AUTO_REFRESH = ["on", "off"] as const
 export type AutoRefresh = (typeof AUTO_REFRESH)[number]
@@ -31,8 +33,20 @@ export type AutoRefresh = (typeof AUTO_REFRESH)[number]
 const phoneSystem = !onWeb && isPhoneSystem(navigator.userAgent, navigator.maxTouchPoints)
 const unixNow = () => Date.now() / 1000
 
+/** A choice that survives a restart. Anything unknown in the storage counts as `initial`. */
+function stored<T extends string>(name: string, allowed: readonly T[], initial: T) {
+  const [text, setText] = makePersisted(createSignal<string>(initial), {
+    name,
+    storage: localStorage,
+    serialize: (value) => value,
+    deserialize: (value) => value,
+  })
+  const choice = () => allowed.find((value) => value === text()) ?? initial
+  return [choice, (value: string) => void setText(value)] as const
+}
+
 /** Everything the screens share. Call it once, inside the root component. */
-export function createDeco({ appearance, setAppearance }: ReturnType<typeof createAppearance>) {
+export function createDeco() {
   const [snapshot, setSnapshot] = createSignal<UiSnapshot>(emptySnapshot())
   const [login, setLogin] = createSignal<SavedLoginView | null>(null)
   const [refreshing, setRefreshing] = createSignal(false)
@@ -44,6 +58,7 @@ export function createDeco({ appearance, setAppearance }: ReturnType<typeof crea
   /** Only on the web: the server of this page does not answer. */
   const [serverGone, setServerGone] = createSignal(false)
 
+  const [appearance, setAppearance] = stored("deco-appearance", APPEARANCES, "system")
   const [autoRefresh, setAutoRefresh] = stored("deco-auto-refresh", AUTO_REFRESH, "on")
 
   const keyboardOpen = createKeyboardWatch()
@@ -52,6 +67,12 @@ export function createDeco({ appearance, setAppearance }: ReturnType<typeof crea
   const phone = createMemo<boolean>((before) => (keyboardOpen() && before !== undefined ? before : small()))
   const rail = createMediaQuery("(width < 720px)")
   const wide = createMediaQuery("(width >= 1200px)")
+  const prefersDark = createPrefersDark()
+
+  const theme = createMemo(() => (appearance() === "system" ? (prefersDark() ? "dark" : "light") : appearance()))
+  createEffect(theme, (name) => {
+    document.documentElement.className = name
+  })
 
   const view = createMemo(() =>
     connectionView(
@@ -358,7 +379,10 @@ export function createDeco({ appearance, setAppearance }: ReturnType<typeof crea
       if (!saved && !userMoved && snapshot().status === "disconnected") setTrail(trailTo("connection"))
     }
     start()
-      .catch((error: unknown) => console.error("The app could not start:", error))
+      .catch((error: unknown) => {
+        // On the web this is a server that does not answer, and the banner says so.
+        if (!onWeb) console.error("The app could not start:", error)
+      })
       .finally(() => setStarted(true))
     return () => {
       disposed = true
@@ -386,7 +410,6 @@ export function createDeco({ appearance, setAppearance }: ReturnType<typeof crea
     resume: () => act(backend.resumeSession),
     trust: (fingerprint: string) => act(() => backend.trustHostKey(fingerprint)),
     forgetLogin,
-    signOut: () => act(signOut),
     discovery,
     logOpen,
     setLogOpen,

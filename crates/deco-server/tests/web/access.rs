@@ -1,8 +1,7 @@
-//! Who gets in: WEB-21 to WEB-25, WEB-30 and WEB-32.
+//! Who gets in: WEB-03, WEB-22, WEB-24, WEB-25, WEB-30 and WEB-32.
 
 use std::time::Duration;
 
-use deco_server::Times;
 use serde_json::{Value, json};
 
 use crate::common::*;
@@ -23,7 +22,6 @@ fn commands() -> Vec<(&'static str, Value)> {
         ("trust_host_key", json!({ "fingerprint": "SHA256:abc" })),
         ("saved_login", json!({})),
         ("forget_login", json!({})),
-        ("sign_out", json!({})),
     ]
 }
 
@@ -49,51 +47,33 @@ fn with(headers: &[(String, String)], name: &str, value: Option<&str>) -> Vec<(S
     headers
 }
 
-/// WEB-23.
+/// WEB-03: there is no sign-in, no other command, and no other file.
 #[tokio::test]
-async fn nothing_works_without_a_valid_sign_in() {
+async fn every_browser_gets_the_page_and_the_commands_at_once() {
     let server = Running::new().await;
-    let stranger = Browser::new(server.address);
-    all_refused(&stranger, &stranger.own_headers(), 401, "no cookie").await;
-    for cookie in ["deco=", "deco=wrong", "__Host-deco=x", "other=1", "deco"] {
-        let headers = with(&stranger.own_headers(), "Cookie", Some(cookie));
-        all_refused(&stranger, &headers, 401, cookie).await;
-    }
-    let browser = server.browser().await;
-    // A name that does not exist tells nothing to a stranger.
-    assert_eq!(stranger.send("nothing", &json!({})).await.status, 401);
-    assert_eq!(browser.send("nothing", &json!({})).await.status, 404);
-
-    assert_eq!(browser.send("sign_out", &json!({})).await.status, 200);
-    all_refused(&browser, &browser.own_headers(), 401, "signed out").await;
-    assert_eq!(server.router.counts().connections, 0);
-
-    // The page itself has to load, or nobody could sign in.
-    let page = stranger.get("/").await;
+    let browser = server.browser();
+    let page = browser.get("/").await;
     assert_eq!(page.status, 200);
     assert!(page.body.contains("<html"));
-    assert_eq!(stranger.get("/index.html").await.status, 200);
-    assert_eq!(stranger.get("/../Cargo.toml").await.status, 404);
-}
-
-#[tokio::test]
-async fn an_expired_sign_in_is_refused() {
-    let times = Times {
-        sign_in_unused: Duration::from_millis(300),
-        ..times()
-    };
-    let server = Running::with(times, &[]).await;
-    let browser = server.browser().await;
-    assert_eq!(browser.send("saved_login", &json!({})).await.status, 200);
-    tokio::time::sleep(Duration::from_millis(400)).await;
-    all_refused(&browser, &browser.own_headers(), 401, "expired").await;
+    assert_eq!(browser.get("/index.html").await.status, 200);
+    assert_eq!(browser.get("/../Cargo.toml").await.status, 404);
+    for command in ["current_snapshot", "saved_login", "pull"] {
+        let answer = browser.send(command, &json!({})).await;
+        assert_eq!(answer.status, 200, "{command}");
+        assert_eq!(answer.header("set-cookie"), None, "{command}");
+    }
+    browser.page().await;
+    for command in ["nothing", "sign_in", "sign_out", "set"] {
+        let answer = browser.send(command, &json!({})).await;
+        assert_eq!(answer.status, 404, "{command}");
+    }
 }
 
 /// WEB-24.
 #[tokio::test]
-async fn another_page_cannot_send_commands() {
+async fn another_page_cannot_read_or_send_anything() {
     let server = Running::new().await;
-    let browser = server.browser().await;
+    let browser = server.browser();
     let own = browser.own_headers();
     let port = server.address.port();
     for origin in [
@@ -113,20 +93,26 @@ async fn another_page_cannot_send_commands() {
         let headers = with(&own, "Sec-Fetch-Site", Some(site));
         all_refused(&browser, &headers, 403, site).await;
     }
+    // Without a word about where it comes from, nothing works, not even reading.
+    let silent = with(&with(&own, "Origin", None), "Sec-Fetch-Site", None);
+    all_refused(&browser, &silent, 403, "no origin at all").await;
     let without = with(&own, "Origin", None);
-    let answer = browser.request("POST", "/api/pull", &without, "{}").await;
-    assert_eq!(answer.status, 403, "a command needs the origin");
-    let foreign = with(&own, "Origin", Some("http://evil.example"));
-    let body = json!({ "password": ACCESS }).to_string();
-    let answer = browser
-        .request("POST", "/api/sign_in", &foreign, &body)
-        .await;
-    assert_eq!((answer.status, answer.header("set-cookie")), (403, None));
+    for (command, arguments) in commands() {
+        let path = format!("/api/{command}");
+        let body = arguments.to_string();
+        let answer = browser.request("POST", &path, &without, &body).await;
+        assert_eq!(answer.status, 403, "{command} needs the origin");
+        // A form of another page can send this kind without asking.
+        let form = with(&own, "Content-Type", Some("text/plain"));
+        let answer = browser.request("POST", &path, &form, &body).await;
+        assert_eq!(answer.status, 400, "{command}");
+        let answer = browser.request("GET", &path, &own, "").await;
+        assert_eq!(answer.status, 405, "{command}");
+    }
+    assert_eq!(server.router.counts().connections, 0);
 
-    // A form of another page can send this kind without asking.
-    let form = with(&own, "Content-Type", Some("text/plain"));
-    let answer = browser.request("POST", "/api/pull", &form, "{}").await;
-    assert_eq!(answer.status, 400);
+    // Browsers send no origin when a page reads from its own server.
+    browser.page_with(&without).await;
     assert_eq!(browser.send("pull", &json!({})).await.status, 200);
 }
 
@@ -134,7 +120,7 @@ async fn another_page_cannot_send_commands() {
 #[tokio::test]
 async fn only_known_host_names_are_answered() {
     let server = Running::new().await;
-    let mut browser = server.browser().await;
+    let mut browser = server.browser();
     let port = server.address.port();
     for host in [
         "evil.example".to_owned(),
@@ -183,101 +169,28 @@ async fn only_known_host_names_are_answered() {
     for name in ["deco.lan", "192.0.2.10"] {
         let mut browser = Browser::new(server.address);
         browser.host = format!("{name}:{port}");
-        assert_eq!(browser.sign_in(ACCESS).await.status, 200, "{name}");
+        let answer = browser.send("saved_login", &json!({})).await;
+        assert_eq!(answer.status, 200, "{name}");
         browser.page().await;
     }
     let mut browser = Browser::new(server.address);
     browser.host = "evil.example".into();
-    assert_eq!(browser.get("/").await.status, 421);
-}
-
-/// WEB-24.
-#[tokio::test]
-async fn the_cookie_is_out_of_reach() {
-    let server = Running::new().await;
-    let mut browser = Browser::new(server.address);
-    let answer = browser.sign_in(ACCESS).await;
-    let cookie = answer.header("set-cookie").expect("a cookie").to_owned();
-    assert!(cookie.starts_with("deco="), "{cookie}");
-    for part in ["; HttpOnly", "; SameSite=Strict", "; Path=/"] {
-        assert!(cookie.contains(part), "{cookie}");
-    }
-    assert!(!cookie.contains("Secure"), "plain HTTP on this computer");
-    let first = browser.cookie.clone();
-    browser.sign_in(ACCESS).await;
-    assert_ne!(browser.cookie, first);
-    let again = browser.cookie.clone();
-    browser.cookie = first;
-    let answer = browser.send("saved_login", &json!({})).await;
-    assert_eq!(answer.status, 401, "replaced by the new sign-in");
-    // Another program on this host can add a cookie of the same name.
-    browser.cookie = format!("deco=planted; {again}; x=1");
-    let answer = browser.send("saved_login", &json!({})).await;
-    assert_eq!(answer.status, 200);
-}
-
-/// WEB-21. Behind a container network every browser can have the same address.
-#[tokio::test]
-async fn wrong_guesses_wait_and_do_not_disturb_a_valid_sign_in() {
-    let server = Running::new().await;
-    let browser = server.browser().await;
-    let mut page = browser.page().await;
-    let mut guesser = Browser::new(server.address);
-    for _ in 0..5 {
-        let answer = guesser.sign_in("a wrong guess").await;
-        assert_eq!((answer.status, answer.header("set-cookie")), (403, None));
-    }
-    let answer = guesser.sign_in(ACCESS).await;
-    assert_eq!(answer.status, 429, "also with the right password");
-    assert_eq!(answer.header("retry-after"), Some("2"));
-    assert!(answer.json().as_str().unwrap().contains("2 seconds"));
-
-    assert_eq!(browser.send("pull", &json!({})).await.status, 200);
-    let answer = browser.send("connect", &server.login()).await;
-    assert_eq!(answer.status, 200, "{}", answer.body);
-    page.until_status("connected").await;
-    browser.page().await;
-
-    tokio::time::sleep(Duration::from_millis(2100)).await;
-    assert_eq!(guesser.sign_in(ACCESS).await.status, 200);
-}
-
-#[tokio::test]
-async fn guesses_at_the_same_moment_count_one_after_the_other() {
-    let server = Running::new().await;
-    let guesser = Browser::new(server.address);
-    let guesses = (0..12).map(|_| {
-        let mut guesser = guesser.clone();
-        tokio::spawn(async move { guesser.sign_in("a wrong guess").await.status })
-    });
-    let mut wrong = 0;
-    for guess in guesses.collect::<Vec<_>>() {
-        wrong += usize::from(guess.await.unwrap() == 403);
-    }
-    assert_eq!(wrong, 5);
-}
-
-#[tokio::test]
-async fn signing_out_ends_the_stream_of_this_browser_only() {
-    let server = Running::new().await;
-    let (one, other) = (server.browser().await, server.browser().await);
-    let mut page = one.page().await;
-    let mut other_page = other.page().await;
-    assert_eq!(one.send("sign_out", &json!({})).await.status, 200);
-    page.until_closed().await;
-    other.send("pull", &json!({})).await;
-    other_page.until_status("disconnected").await;
-    assert_eq!(other.send("saved_login", &json!({})).await.status, 200);
+    all_refused(&browser, &browser.own_headers(), 421, "still unknown").await;
 }
 
 /// WEB-22: only the named proxy may speak for others.
 #[tokio::test]
 async fn a_proxy_has_to_be_named_and_to_use_https() {
     let server = Running::new().await;
-    let mut browser = server.browser().await;
-    let mut headers = browser.own_headers();
-    headers.push(("X-Forwarded-For".into(), "192.0.2.7".into()));
-    all_refused(&browser, &headers, 403, "a proxy without a name").await;
+    let mut browser = server.browser();
+    for (name, value) in [
+        ("X-Forwarded-For", "192.0.2.7"),
+        ("X-Forwarded-Proto", "https"),
+        ("Forwarded", "for=192.0.2.7"),
+    ] {
+        let headers = with(&browser.own_headers(), name, Some(value));
+        all_refused(&browser, &headers, 403, "a proxy without a name").await;
+    }
 
     let hosts = ("DECO_HOSTS", "deco.lan");
     let server = server
@@ -294,46 +207,27 @@ async fn a_proxy_has_to_be_named_and_to_use_https() {
         .await;
     browser.address = server.address;
     browser.scheme = "https";
-    let through = |browser: &Browser, client: &str, proto: &str| {
-        let mut headers = browser.own_headers();
-        headers.push(("X-Forwarded-For".into(), client.into()));
-        headers.push(("X-Forwarded-Proto".into(), proto.into()));
-        headers
-    };
-    all_refused(
-        &browser,
-        &through(&browser, "192.0.2.7", "http"),
-        403,
-        "http",
-    )
-    .await;
+    let through = |proto| with(&browser.own_headers(), "X-Forwarded-Proto", Some(proto));
+    all_refused(&browser, &through("http"), 403, "http").await;
+    // What the browser itself claims comes first and does not count.
+    all_refused(&browser, &through("https, http"), 403, "http last").await;
     all_refused(&browser, &browser.own_headers(), 403, "no word of https").await;
 
-    let sign_in = async |client: &str, password: &str| {
-        let headers = through(&browser, client, "https");
-        let body = json!({ "password": password }).to_string();
-        browser
-            .request("POST", "/api/sign_in", &headers, &body)
-            .await
-    };
-    for _ in 0..5 {
-        // What the browser itself claims comes first and does not count.
-        let answer = sign_in("192.0.2.99, 192.0.2.7", "a wrong guess").await;
-        assert_eq!(answer.status, 403, "{answer:?}");
-    }
-    assert_eq!(sign_in("192.0.2.98, 192.0.2.7", ACCESS).await.status, 429);
-    let answer = sign_in("192.0.2.8", ACCESS).await;
-    assert_eq!(answer.status, 200);
-    let cookie = answer.header("set-cookie").expect("a cookie");
-    assert!(cookie.starts_with("__Host-deco="), "{cookie}");
-    assert!(cookie.contains("; Secure"), "{cookie}");
+    let headers = through("http, https");
+    let answer = browser
+        .request("POST", "/api/saved_login", &headers, "{}")
+        .await;
+    assert_eq!(answer.status, 200, "{}", answer.body);
+    browser.page_with(&headers).await;
+    let foreign = with(&headers, "Origin", Some("https://evil.example"));
+    all_refused(&browser, &foreign, 403, "another page").await;
 }
 
 /// WEB-25.
 #[tokio::test]
 async fn every_answer_carries_the_policy() {
     let server = Running::new().await;
-    let browser = server.browser().await;
+    let browser = server.browser();
     let mut stranger = Browser::new(server.address);
     stranger.host = "evil.example".into();
     let answers = [
@@ -378,16 +272,12 @@ async fn every_answer_carries_the_policy() {
 #[tokio::test]
 async fn no_secret_comes_back_or_reaches_the_log_or_the_disk() {
     let server = Running::new().await;
-    let mut browser = Browser::new(server.address);
+    let browser = server.browser();
     let mut said = String::new();
     let mut add = |answer: Answer| {
-        let shown = answer.headers.lines();
-        let shown = shown.filter(|line| !line.to_lowercase().starts_with("set-cookie"));
-        said.extend(shown);
+        said.push_str(&answer.headers);
         said.push_str(&answer.body);
     };
-    add(browser.sign_in("guess-of-the-access").await);
-    add(browser.sign_in(ACCESS).await);
     add(browser.send("connect", &server.wrong_login()).await);
     let mut page = browser.page().await;
     page.until_state("locked").await;
@@ -412,17 +302,9 @@ async fn no_secret_comes_back_or_reaches_the_log_or_the_disk() {
     assert_eq!(saved, known, "address and email only");
 
     let disk = server.folder.content();
-    assert!(disk.contains("$argon2id$"));
+    assert!(disk.contains("trusted_keys"), "{disk}");
     let log = LOG.lock().unwrap().clone();
-    assert!(log.contains("wrong access password"), "{log}");
-    let cookie = browser.cookie.strip_prefix("deco=").unwrap();
-    let secrets = [
-        ACCESS,
-        "guess-of-the-access",
-        "not the password",
-        server.router.password().trim(),
-        cookie,
-    ];
+    let secrets = ["not the password", server.router.password().trim()];
     for secret in secrets {
         for (place, text) in [("answer", &said), ("log", &log), ("disk", &disk)] {
             assert!(!text.contains(secret), "a secret in the {place}");
@@ -430,31 +312,4 @@ async fn no_secret_comes_back_or_reaches_the_log_or_the_disk() {
     }
     assert!(!disk.contains(server.router.email()));
     assert!(!log.contains(server.router.email()));
-}
-
-/// People have two passwords here, and password managers mix them up.
-#[tokio::test]
-async fn the_access_password_never_goes_to_the_router() {
-    let server = Running::new().await;
-    let browser = server.browser().await;
-    let mut login = server.login();
-    login["password"] = json!(ACCESS);
-    let answer = browser.send("connect", &login).await;
-    assert_eq!(answer.status, 409);
-    assert!(answer.json().as_str().unwrap().contains("access password"));
-    assert_eq!(server.router.counts().connections, 0);
-}
-
-#[tokio::test]
-async fn without_an_access_password_nobody_gets_in() {
-    let router = pydeco::simulator::Simulator::start().await.unwrap().into();
-    let folder = Folder::new().into();
-    let server = start_with(&router, &folder, times(), &[]).await.unwrap();
-    let mut browser = Browser::new(server.address);
-    for guess in ["", ACCESS] {
-        let answer = browser.sign_in(guess).await;
-        assert_eq!((answer.status, answer.header("set-cookie")), (503, None));
-        assert!(answer.body.contains("set-password"), "{}", answer.body);
-    }
-    all_refused(&browser, &browser.own_headers(), 401, "no password").await;
 }

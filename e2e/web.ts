@@ -9,7 +9,6 @@ type Start = {
   snapshot: UiSnapshot
   login?: SavedLoginView | null
   appearance?: string
-  signedIn?: boolean
   gone?: boolean
   /** Commands that are refused. */
   refuse?: Record<string, Refusal>
@@ -19,7 +18,6 @@ declare global {
   interface Window {
     __SERVER__: {
       calls: { cmd: string; args: unknown }[]
-      signedIn: boolean
       gone: boolean
       refuse: Record<string, Refusal>
       streams: number
@@ -34,7 +32,7 @@ declare global {
 export async function openWeb(page: Page, start: Start): Promise<void> {
   await page.clock.install({ time: (PULLED_AT + 5) * 1000 })
   await page.addInitScript(
-    ({ snapshot, login, appearance, signedIn = true, gone = false, refuse = {}, empty }: Start & { empty: UiSnapshot }) => {
+    ({ snapshot, login, appearance, gone = false, refuse = {}, empty }: Start & { empty: UiSnapshot }) => {
       if (appearance) localStorage.setItem("deco-appearance", appearance)
       let current = snapshot
       const open = new Set<Stream>()
@@ -43,7 +41,7 @@ export async function openWeb(page: Page, start: Start): Promise<void> {
         onerror?: () => void
         constructor() {
           setTimeout(() => {
-            if (server.gone || !server.signedIn) return this.onerror?.()
+            if (server.gone) return this.onerror?.()
             open.add(this)
             server.streams = open.size
             this.onmessage?.({ data: JSON.stringify(current) })
@@ -56,7 +54,6 @@ export async function openWeb(page: Page, start: Start): Promise<void> {
       }
       const server: Window["__SERVER__"] = {
         calls: [],
-        signedIn,
         gone,
         refuse,
         streams: 0,
@@ -72,10 +69,7 @@ export async function openWeb(page: Page, start: Start): Promise<void> {
       const run = (cmd: string): [number, unknown] => {
         const refusal = server.refuse[cmd]
         if (refusal) return refusal
-        if (cmd === "sign_in") server.signedIn = true
-        else if (!server.signedIn) return [401, "Sign in to this server first."]
-        else if (cmd === "sign_out") server.signedIn = false
-        else if (cmd === "current_snapshot") return [200, current]
+        if (cmd === "current_snapshot") return [200, current]
         else if (cmd === "saved_login") return [200, login ?? null]
         else if (cmd === "forget_login") login = null
         else if (cmd === "disconnect") server.emit(empty)

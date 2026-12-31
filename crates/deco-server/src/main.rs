@@ -1,15 +1,13 @@
-use std::io::{IsTerminal, stdin};
 use std::process::ExitCode;
 use std::sync::Arc;
 
-use deco_server::{Config, Times, first_line, is_healthy, serve, set_password, stop_signal};
+use deco_server::{Config, Times, is_healthy, serve, stop_signal};
 
 const HELP: &str = "\
 Deco in the browser, for the home network.
 
-  deco-server               start the server
-  deco-server set-password  set the access password that browsers ask for
-  deco-server health        succeed if the server on this computer answers
+  deco-server         start the server
+  deco-server health  succeed if the server on this computer answers
 
 The settings are environment variables. README.md lists them.";
 
@@ -18,7 +16,6 @@ fn main() -> ExitCode {
     let arguments: Vec<_> = arguments.iter().map(String::as_str).collect();
     let result = match arguments[..] {
         [] => run(),
-        ["set-password"] => new_password(),
         ["health"] => health(),
         ["help" | "--help" | "-h"] => {
             println!("{HELP}");
@@ -59,28 +56,6 @@ fn run() -> Result<(), String> {
         let stop = stop_signal()?;
         serve(config, Times::default(), log, router, stop, |_| {}).await
     })
-}
-
-/// Asks for the password without showing it, or takes one line from a program.
-fn new_password() -> Result<(), String> {
-    let config = config()?;
-    let password = if stdin().is_terminal() {
-        let ask =
-            |text| rpassword::prompt_password(text).map_err(|_| "the password could not be read");
-        let password = ask("New access password: ")?;
-        if ask("The same again: ")? != password {
-            return Err("the two are not the same. Nothing has changed".into());
-        }
-        password
-    } else {
-        let mut line = String::new();
-        let read = stdin().read_line(&mut line);
-        read.map_err(|_| "the password could not be read")?;
-        first_line(&line).to_owned()
-    };
-    set_password(&config.data, &password)?;
-    log("the access password is set. Restart the server if it runs: that also signs everybody out");
-    Ok(())
 }
 
 fn health() -> Result<(), String> {

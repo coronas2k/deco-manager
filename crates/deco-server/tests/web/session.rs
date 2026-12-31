@@ -32,12 +32,12 @@ async fn connected(server: &Running, browser: &Browser) -> Page {
 #[tokio::test]
 async fn all_pages_show_one_session() {
     let server = Running::new().await;
-    let one = server.browser().await;
+    let one = server.browser();
     let mut page = connected(&server, &one).await;
     let mut first = page.until("units", |s| s["units"] != json!([])).await;
 
     // A second browser, a second tab, reloads and lost connections.
-    let two = server.browser().await;
+    let two = server.browser();
     for _ in 0..5 {
         drop(two.page().await);
         drop(one.page().await);
@@ -75,7 +75,7 @@ async fn all_pages_show_one_session() {
 #[tokio::test]
 async fn a_page_can_search_the_network_of_the_server() {
     let server = Running::new().await;
-    let browser = server.browser().await;
+    let browser = server.browser();
     let found = browser.send("discover", &json!({})).await;
     assert_eq!(found.status, 200);
     assert_eq!(found.json(), json!([{ "ip": "127.0.0.1", "model": "X00" }]));
@@ -85,7 +85,7 @@ async fn a_page_can_search_the_network_of_the_server() {
 #[tokio::test]
 async fn two_presses_at_once_make_one_attempt() {
     let server = Running::new().await;
-    let (one, two) = (server.browser().await, server.browser().await);
+    let (one, two) = (server.browser(), server.browser());
     let (mut page, mut other) = (one.page().await, two.page().await);
     let login = server.login();
     let (a, b) = tokio::join!(one.send("connect", &login), two.send("connect", &login));
@@ -101,7 +101,7 @@ async fn two_presses_at_once_make_one_attempt() {
 #[tokio::test]
 async fn a_wrong_password_locks_every_page_and_survives_a_restart() {
     let server = Running::new().await;
-    let (one, two) = (server.browser().await, server.browser().await);
+    let (one, two) = (server.browser(), server.browser());
     let (mut page, mut other) = (one.page().await, two.page().await);
     one.send("connect", &server.wrong_login()).await;
     page.until_state("locked").await;
@@ -109,7 +109,7 @@ async fn a_wrong_password_locks_every_page_and_survives_a_restart() {
     drop((page, other));
 
     let server = server.restart(times(), &[]).await;
-    let (one, two) = (server.browser().await, server.browser().await);
+    let (one, two) = (server.browser(), server.browser());
     for browser in [&one, &two] {
         browser.page().await.until_state("locked").await;
         let mut saved = server.login();
@@ -133,7 +133,7 @@ async fn a_wrong_password_locks_every_page_and_survives_a_restart() {
 #[tokio::test]
 async fn the_session_ends_after_the_last_page_and_comes_back_once() {
     let server = Running::new().await;
-    let (one, two) = (server.browser().await, server.browser().await);
+    let (one, two) = (server.browser(), server.browser());
     let page = connected(&server, &one).await;
     let other = two.page().await;
     drop(page);
@@ -171,7 +171,7 @@ async fn a_page_that_vanished_stops_counting() {
         ..times()
     };
     let server = Running::with(times, &[]).await;
-    let browser = server.browser().await;
+    let browser = server.browser();
     // Nobody reads from this one, and nobody closes it.
     let _vanished = connected(&server, &browser).await;
     server.until("the session is free", is_free).await;
@@ -182,7 +182,7 @@ async fn a_page_that_vanished_stops_counting() {
 #[tokio::test]
 async fn a_return_changes_nothing_while_paused_or_waiting() {
     let server = Running::new().await;
-    let browser = server.browser().await;
+    let browser = server.browser();
     let mut page = connected(&server, &browser).await;
     let pause = json!({ "background": false });
     assert_eq!(browser.send("pause_session", &pause).await.status, 200);
@@ -215,7 +215,7 @@ async fn a_return_changes_nothing_while_paused_or_waiting() {
 #[tokio::test]
 async fn a_page_cannot_say_that_nobody_is_there() {
     let server = Running::new().await;
-    let browser = server.browser().await;
+    let browser = server.browser();
     let _page = connected(&server, &browser).await;
     let away = json!({ "background": true });
     assert_eq!(browser.send("pause_session", &away).await.status, 409);
@@ -229,7 +229,7 @@ async fn no_password_goes_out_when_the_lock_cannot_be_saved() {
     let server = Running::new().await;
     // A folder in the place of the file stops every write, also for root.
     std::fs::create_dir(server.folder.0.join("data/session.json.new")).unwrap();
-    let browser = server.browser().await;
+    let browser = server.browser();
     let mut page = browser.page().await;
     browser.send("connect", &server.login()).await;
     let snapshot = page.until_status("failed").await;
@@ -241,7 +241,7 @@ async fn no_password_goes_out_when_the_lock_cannot_be_saved() {
 #[tokio::test]
 async fn a_stop_frees_the_router_at_once() {
     let server = Running::new().await;
-    let browser = server.browser().await;
+    let browser = server.browser();
     let _page = connected(&server, &browser).await;
     assert!(!is_free(&server));
     let started = Instant::now();
@@ -272,7 +272,7 @@ async fn a_login_file_connects_once_and_lets_go_without_a_page() {
     sleep(SPACING).await;
     assert_eq!(server.attempts(), 1);
 
-    let browser = server.browser().await;
+    let browser = server.browser();
     let mut page = browser.page().await;
     page.until_status("connected").await;
     assert_eq!(server.attempts(), 2);
@@ -295,7 +295,7 @@ async fn a_wrong_login_file_costs_one_attempt_however_often_the_server_starts() 
     server.until("signed in", |s| s.attempts() == 1).await;
     for _ in 0..4 {
         server = server.restart(times(), &settings).await;
-        let browser = server.browser().await;
+        let browser = server.browser();
         browser.page().await.until_state("locked").await;
         sleep(Duration::from_millis(300)).await;
     }
@@ -307,7 +307,7 @@ async fn a_wrong_login_file_costs_one_attempt_however_often_the_server_starts() 
 async fn a_start_after_a_crash_is_locked() {
     let router = Arc::new(Simulator::start().await.unwrap());
     let folder = Arc::new(Folder::new());
-    deco_server::set_password(&folder.0.join("data"), ACCESS).unwrap();
+    std::fs::create_dir(folder.0.join("data")).unwrap();
     let marker = json!({ "lock": null, "login_started_ms": 5, "trusted_keys": {} });
     std::fs::write(folder.0.join("data/session.json"), marker.to_string()).unwrap();
     let file = write_login(&folder, &router, router.password());
@@ -315,7 +315,7 @@ async fn a_start_after_a_crash_is_locked() {
     let server = start_with(&router, &folder, times(), &settings)
         .await
         .unwrap();
-    let browser = server.browser().await;
+    let browser = server.browser();
     browser.page().await.until_state("locked").await;
     sleep(Duration::from_millis(300)).await;
     assert_eq!(server.attempts(), 0);

@@ -1,60 +1,50 @@
 // The interface in a browser instead of an app. The real server is in e2e/server/.
 import type { Page } from "@playwright/test"
 import type { UiSnapshot } from "../src/bindings/UiSnapshot.ts"
-import { away, expect, expectAccessible, LOGIN, recordedSnapshot, signedOut, smallTargets, test } from "./fixtures.ts"
+import { away, expect, expectAccessible, LOGIN, open, recordedSnapshot, signedOut, test } from "./fixtures.ts"
 import { main, nav, SCREENS, show, title } from "./pages.ts"
 import { commands, emitWeb, openWeb, setGone } from "./web.ts"
 
 const connected = (page: Page, changes: Partial<UiSnapshot> = {}) =>
   openWeb(page, { snapshot: recordedSnapshot(changes), login: LOGIN })
-const access = (page: Page) => page.getByLabel("Access password", { exact: true })
 
-test("asks for the access password first, and shows nothing else", async ({ page }) => {
-  await openWeb(page, { snapshot: recordedSnapshot(), login: LOGIN, signedIn: false })
-  await expect(title(page)).toHaveText("Sign in to this server")
-  await expect(access(page)).toBeFocused()
-  await expect(page.getByRole("navigation")).toHaveCount(0)
-  await expect(page.getByText(LOGIN.host)).toHaveCount(0)
-  await expectAccessible(page)
-
-  await page.keyboard.press("Enter")
-  await expect(page.getByText("Enter the access password.")).toBeVisible()
-  expect(await commands(page, "sign_in")).toEqual([])
-
-  await access(page).fill("synthetic access")
-  await page.keyboard.press("Enter")
-  await expect(title(page)).toHaveText("Overview")
-  expect(await commands(page, "sign_in")).toEqual([{ password: "synthetic access" }])
-  expect(await commands(page, "connect")).toEqual([])
-})
-
-test("a refused access password can be typed again", async ({ page }) => {
-  const text = "This is not the access password of this server."
-  await openWeb(page, { snapshot: recordedSnapshot(), signedIn: false, refuse: { sign_in: [403, text] } })
-  await access(page).fill("wrong")
-  await page.getByRole("button", { name: "Sign in" }).click()
-  await expect(page.getByText(text)).toBeVisible()
-  await expect(access(page)).toHaveValue("")
-  await expect(access(page)).toBeFocused()
-  await expect(access(page)).toHaveAccessibleDescription(text)
-  await expectAccessible(page)
-})
-
-test("signs out of the server, and leaves the Deco connected", async ({ page }) => {
-  await connected(page)
-  await show(page, "Connection")
-  await page.getByRole("button", { name: "Sign out of this server" }).click()
-  await expect(title(page)).toHaveText("Sign in to this server")
-  await expect(page.getByText(LOGIN.host)).toHaveCount(0)
-  expect(await commands(page, "disconnect")).toEqual([])
-})
-
-test("a sign-in that has ended leads to the sign-in page", async ({ page }) => {
+test("opens on the same screens as the app, with the same controls and texts", async ({ page, context }) => {
+  // The app first, then the same data in a browser.
+  const app = await context.newPage()
+  await open(app, { snapshot: recordedSnapshot(), login: LOGIN })
   await connected(page)
   await expect(title(page)).toHaveText("Overview")
-  await page.evaluate(() => (window.__SERVER__.signedIn = false))
-  await page.getByRole("button", { name: "Refresh data now" }).click()
-  await expect(title(page)).toHaveText("Sign in to this server")
+  const seen = async (it: Page) => ({
+    text: await it.locator("body").innerText(),
+    controls: await it.locator("a, button, input, select").evaluateAll((all) =>
+      // The shortcuts in the tooltips are a known difference.
+      all.map((one) => [one.tagName, one.getAttribute("aria-label"), one.textContent, one.getAttribute("autocomplete")].join("|")),
+    ),
+  })
+  for (const name of SCREENS) {
+    await show(app, name)
+    await show(page, name)
+    expect(await seen(page), name).toEqual(await seen(app))
+  }
+})
+
+test("the form differs from the app only in where the login is kept", async ({ page, context }) => {
+  const app = await context.newPage()
+  await open(app, { snapshot: signedOut(), login: null })
+  await openWeb(page, { snapshot: signedOut(), login: null })
+  await expect(title(page)).toHaveText("Connection")
+  await expect(title(app)).toHaveText("Connection")
+  const inApp = await app.locator("body").innerText()
+  const help = "Used only to sign in. Stored in this device's secure storage."
+  expect(inApp).toContain(help)
+  expect(await page.locator("body").innerText()).toBe(
+    inApp.replace(help, "Used only to sign in. Kept in the server's memory, never saved."),
+  )
+  await expect(page.getByText(/this device|secure storage/)).toHaveCount(0)
+  for (const label of ["Account email", "Account password"]) {
+    const kind = await app.getByLabel(label, { exact: true }).getAttribute("autocomplete")
+    await expect(page.getByLabel(label, { exact: true })).toHaveAttribute("autocomplete", kind ?? "")
+  }
 })
 
 test("says that the server is gone, keeps the data and comes back by itself", async ({ page }) => {
@@ -68,8 +58,11 @@ test("says that the server is gone, keeps the data and comes back by itself", as
   await expect(page.getByRole("button", { name: "Refresh data now" })).toBeDisabled()
   await expectAccessible(page)
   await show(page, "Connection")
-  await expect(main(page).getByRole("heading", { name: "Server not reachable" })).toBeVisible()
-  await expect(main(page).getByRole("button", { name: /Disconnect|Sign out/ })).toHaveCount(0)
+  // Neither a form nor the buttons of a session: none of them would work.
+  await expect(main(page).getByRole("button", { name: /Connect|Disconnect|Forget/ })).toHaveCount(0)
+  await expect(main(page).getByLabel("Account password")).toHaveCount(0)
+  await expect(main(page).getByRole("heading", { name: "Refresh" })).toBeVisible()
+  await expectAccessible(page)
 
   await setGone(page, false)
   await page.clock.runFor(7000)
@@ -79,11 +72,16 @@ test("says that the server is gone, keeps the data and comes back by itself", as
 
 test("starts while the server is gone", async ({ page }) => {
   await openWeb(page, { snapshot: recordedSnapshot(), login: LOGIN, gone: true })
-  await expect(title(page)).toHaveText("Server not reachable")
+  await expect(title(page)).toHaveText("Overview")
+  await page.clock.runFor(100)
+  await expect(page.getByText("This page tries again by itself.")).toBeVisible()
+  await expect(page.getByTestId("connection-status")).toContainText("Server not reachable")
   await expectAccessible(page)
   await setGone(page, false)
   await page.clock.runFor(10_000)
-  await expect(title(page)).toHaveText("Overview")
+  await expect(page.getByTestId("connection-status")).toContainText("Connected")
+  await show(page, "Connection")
+  await expect(main(page).getByText(LOGIN.email)).toBeVisible()
 })
 
 test("only a visible page has a stream, and leaving pauses nothing", async ({ page }) => {
@@ -103,29 +101,14 @@ test("only a visible page has a stream, and leaving pauses nothing", async ({ pa
   for (const cmd of ["pause_session", "resume_session"]) expect(await commands(page, cmd)).toEqual([])
 })
 
-test("says where the password of the Deco goes", async ({ page }) => {
-  await openWeb(page, { snapshot: signedOut(), login: null })
-  await expect(title(page)).toHaveText("Connection")
-  await expect(page.getByText("The server keeps it in memory and never saves it.")).toBeVisible()
-  await expect(page.getByText(/this device|secure storage/)).toHaveCount(0)
-  // The browser must not offer the password of the server for the Deco.
-  await expect(page.getByLabel("Account password")).toHaveAttribute("autocomplete", "new-password")
-})
-
 test("knows the login that the server keeps", async ({ page }) => {
   await openWeb(page, { snapshot: signedOut(), login: LOGIN })
   await show(page, "Connection")
-  await expect(page.getByText("The server still knows this login.")).toBeVisible()
+  await expect(page.getByText("Kept on the server.")).toBeVisible()
   await page.getByRole("button", { name: "Forget saved login" }).click()
-  await expect(page.getByText("for everybody who uses it")).toBeVisible()
+  await expect(page.getByText("are removed from the server")).toBeVisible()
   await page.getByRole("button", { name: "Forget login" }).click()
-  await expect(page.getByText("The server still knows this login.")).toHaveCount(0)
-})
-
-test("says that the connection is shared", async ({ page }) => {
-  await connected(page)
-  await show(page, "Connection")
-  await expect(page.getByText("Everybody who uses this server shares this connection.")).toBeVisible()
+  await expect(page.getByText("Kept on the server.")).toHaveCount(0)
 })
 
 test("another browser can sign in to the Deco", async ({ page }) => {
@@ -165,14 +148,6 @@ test.describe("on a phone", () => {
     await expect(title(page)).toHaveText("Overview")
   })
 
-  test("the sign-in page fits and has large targets", async ({ page }) => {
-    await openWeb(page, { snapshot: signedOut(), signedIn: false })
-    await expect(access(page)).toBeVisible()
-    expect(await smallTargets(page)).toEqual([])
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
-    await expectAccessible(page)
-  })
-
   test("all screens fit", async ({ page }) => {
     await connected(page)
     for (const name of SCREENS) {
@@ -186,6 +161,6 @@ test("a locked sign-in stays locked for every page", async ({ page }) => {
   await openWeb(page, { snapshot: away({ state: "locked" }), login: LOGIN })
   await show(page, "Connection")
   await expect(page.getByText("Nothing is sent until you press Connect.")).toBeVisible()
-  await expect(page.getByText("The server still knows this login.")).toHaveCount(0)
+  await expect(page.getByText("Kept on the server.")).toHaveCount(0)
   expect(await commands(page, "connect")).toEqual([])
 })

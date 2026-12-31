@@ -1,14 +1,13 @@
 //! When the server starts, on which address, and how it is reached: WEB-20 to
 //! WEB-22, and the program itself.
 
-use std::io::{BufRead, BufReader, Write};
+use std::io::{BufRead, BufReader};
 use std::process::{Command, Stdio};
 use std::sync::Arc;
 use std::time::Duration;
 
-use deco_server::{is_healthy, set_password};
+use deco_server::is_healthy;
 use pydeco::simulator::Simulator;
-use serde_json::json;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
 use tokio::time::timeout;
@@ -30,25 +29,9 @@ async fn refused(folder: &Arc<Folder>, settings: &[(&str, &str)]) -> String {
     }
 }
 
-/// WEB-21. The address does not exist here: the refusal comes before it is used.
-#[tokio::test]
-async fn other_devices_need_an_access_password() {
-    let folder = Arc::new(Folder::new());
-    for listen in ["192.0.2.10:8470", "0.0.0.0:0", "[::]:0"] {
-        let error = refused(&folder, &[("DECO_LISTEN", listen)]).await;
-        assert!(error.contains("set-password"), "{error}");
-    }
-    let short = folder.write("short", "elevenchars\n");
-    let error = refused(&folder, &[("DECO_ACCESS_PASSWORD_FILE", &short)]).await;
-    assert!(error.contains("12") && !error.contains("eleven"), "{error}");
-    let error = refused(&folder, &[("DECO_ACCESS_PASSWORD_FILE", "/nowhere")]).await;
-    assert!(error.contains("DECO_ACCESS_PASSWORD_FILE"), "{error}");
-}
-
 #[tokio::test]
 async fn mistakes_in_files_stop_the_start_and_tell_no_content() {
     let folder = Arc::new(Folder::new());
-    set_password(&folder.0.join("data"), ACCESS).unwrap();
     for text in [
         "synthetic-secret",
         r#"{"host":"127.0.0.1","email":"synthetic-secret","password":"synthetic-secret"}"#,
@@ -59,10 +42,6 @@ async fn mistakes_in_files_stop_the_start_and_tell_no_content() {
         assert!(error.contains("DECO_LOGIN_FILE"), "{error}");
         assert!(!error.contains("synthetic"), "{error}");
     }
-    let login = json!({ "host": "127.0.0.1", "email": "a@example.com", "password": ACCESS });
-    let file = folder.write("login.json", &login.to_string());
-    let error = refused(&folder, &[("DECO_LOGIN_FILE", &file)]).await;
-    assert!(error.contains("must not be"), "{error}");
     let bad = folder.write("bad.pem", "synthetic-secret");
     let own = [("DECO_TLS_CERT", bad.as_str()), ("DECO_TLS_KEY", &bad)];
     let error = refused(&folder, &own).await;
@@ -117,7 +96,8 @@ async fn https(server: &Running, name: &'static str, request: &str) -> Answer {
     parse(&answer)
 }
 
-/// WEB-20 to WEB-22 on an address that other devices can reach.
+/// WEB-20 and WEB-22 on an address that other devices can reach. The owner chose it,
+/// so the server starts, without a password.
 #[tokio::test]
 async fn other_addresses_get_https_only() {
     let settings = [
@@ -128,7 +108,7 @@ async fn other_addresses_get_https_only() {
     let port = server.address.port();
     let mut browser = Browser::new(([127, 0, 0, 1], port).into());
 
-    // Without TLS there is no page and no form.
+    // Without TLS there is no page, no form and no data.
     for path in ["/", "/api/snapshots"] {
         let answer = browser.get(path).await;
         assert_eq!(answer.status, 400);
@@ -137,22 +117,32 @@ async fn other_addresses_get_https_only() {
         assert_eq!(answer.header("content-length"), Some("62"));
         assert_eq!(answer.body.len(), 62);
     }
-    let answer = browser.sign_in(ACCESS).await;
-    assert_eq!((answer.status, answer.header("set-cookie")), (400, None));
+    for command in ["connect", "current_snapshot"] {
+        let answer = browser.send(command, &server.login()).await;
+        assert_eq!(answer.status, 400);
+        assert!(answer.body.ends_with("https:// there."), "{answer:?}");
+    }
+    assert_eq!(server.router.counts().connections, 0);
     let health = browser.get("/health").await;
     assert_eq!((health.status, health.body.as_str()), (204, ""));
     assert!(is_healthy(server.address).await);
 
     browser.scheme = "https";
-    let body = json!({ "password": ACCESS }).to_string();
     for name in ["deco.lan", "192.0.2.20", "localhost", "127.0.0.1"] {
         browser.host = format!("{name}:{port}");
         let headers = browser.own_headers();
-        let request = request_text("POST", "/api/sign_in", &headers, &body);
+        let request = request_text("POST", "/api/saved_login", &headers, "{}");
         let answer = https(&server, name, &request).await;
-        assert_eq!(answer.status, 200, "{name}");
-        let cookie = answer.header("set-cookie").expect("a cookie");
-        assert!(cookie.starts_with("__Host-deco=") && cookie.contains("; Secure"));
+        assert_eq!(
+            (answer.status, answer.body.as_str()),
+            (200, "null"),
+            "{name}"
+        );
+        let mut headers = headers;
+        headers.retain(|(name, _)| name != "Origin");
+        headers.push(("Origin".into(), "https://evil.example".into()));
+        let request = request_text("POST", "/api/saved_login", &headers, "{}");
+        assert_eq!(https(&server, name, &request).await.status, 403, "{name}");
     }
     // The certificate stays the same after a restart.
     let before = std::fs::read(server.folder.0.join("data/certificate.json")).unwrap();
@@ -160,7 +150,9 @@ async fn other_addresses_get_https_only() {
     let server = server.restart(times(), &settings).await;
     let after = std::fs::read(folder.0.join("data/certificate.json")).unwrap();
     assert!(before == after);
-    assert!(LOG.lock().unwrap().contains("fingerprint"));
+    let log = LOG.lock().unwrap().clone();
+    assert!(log.contains("fingerprint"));
+    assert!(log.contains("everyone on this network"), "{log}");
     let settings = [("DECO_LISTEN", "0.0.0.0:0"), ("DECO_PROXY", "192.0.2.1")];
     let server = server.restart(times(), &settings).await;
     let browser = Browser::new(([127, 0, 0, 1], server.address.port()).into());
@@ -179,23 +171,11 @@ fn the_program() {
             .env_clear()
             .env("DECO_DATA", &data)
             .env("DECO_LISTEN", listen)
-            .stdin(Stdio::piped())
+            .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
         command
     };
-    let set = |password: &str| {
-        let mut child = program(&["set-password"], "127.0.0.1:0").spawn().unwrap();
-        let mut input = child.stdin.take().unwrap();
-        writeln!(input, "{password}").unwrap();
-        drop(input);
-        let output = child.wait_with_output().unwrap();
-        let said = String::from_utf8(output.stderr).unwrap();
-        assert!(!said.contains(password), "{said}");
-        output.status.success()
-    };
-    assert!(!set("short"));
-    assert!(set(ACCESS));
     let output = program(&["a-secret"], "127.0.0.1:0").output().unwrap();
     let said = String::from_utf8(output.stderr).unwrap();
     assert!(!output.status.success() && !said.contains("a-secret"));
@@ -206,7 +186,6 @@ fn the_program() {
     let address = line.strip_prefix("deco-server: listening on http://");
     let address = address.unwrap_or_else(|| panic!("{line}")).to_owned();
     assert!(program(&["health"], &address).status().unwrap().success());
-
     #[cfg(unix)]
     {
         let started = std::time::Instant::now();
@@ -217,6 +196,7 @@ fn the_program() {
         assert!(told.unwrap().success());
         assert!(server.wait().unwrap().success(), "a stop is no failure");
         assert!(started.elapsed() < Duration::from_secs(5));
+        // Nothing in between: on loopback there is no warning about the network.
         assert_eq!(lines.next().unwrap().unwrap(), "deco-server: stopped");
         assert!(!program(&["health"], &address).status().unwrap().success());
     }

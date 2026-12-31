@@ -1,4 +1,6 @@
 # Deco in the browser, on a Linux computer at home. README.md, "In a browser", has the steps.
+# There is no sign-in: everyone who can reach DECO_LISTEN can use the page. Never make it
+# reachable from the internet.
 services:
   deco:
     build: .

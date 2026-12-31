@@ -99,7 +99,7 @@ A browser cannot open the SSH connection to the router. So a small server progra
 |---|---|
 | WEB-01 | It is a separate program. The desktop and phone apps do not contain it and never listen on the network |
 | WEB-02 | It uses the same router crate, core, session rules and screens as the apps. All ten screens show the same data. There is no second copy of the session rules |
-| WEB-03 | It offers the same commands as the app (`CLAUDE.md`, rule 5) and pushes new snapshots to open pages. It has no command that the app does not have, apart from signing in to and out of the server itself |
+| WEB-03 | It offers the same commands as the app (`CLAUDE.md`, rule 5) and pushes new snapshots to open pages. It has no command that the app does not have |
 | WEB-04 | It runs on Linux, as a plain program and as a container. The container does not run as root |
 | WEB-05 | The pages load nothing from the internet |
 
@@ -109,7 +109,7 @@ A browser cannot open the SSH connection to the router. So a small server progra
 |---|---|
 | WEB-10 | One task in the server owns the router session. All browsers share it, with one lock, one cache and one snapshot |
 | WEB-11 | While the session is open, or a sign-in is running, loading, reloading, a second tab, a lost connection to the server, or several people pressing a button at once never adds a password attempt. One press of Connect makes at most one attempt |
-| WEB-12 | The router is read only while at least one signed-in page is visible. A page that is hidden or closed does not end the session while another one is visible. When the last one goes, the session ends after about a minute, so that a reload does not cause a new sign-in. The next visible page then reconnects once, for everybody, by the rules for a phone app that returns: never while locked, paused or waiting |
+| WEB-12 | The router is read only while at least one page is visible. A page that is hidden or closed does not end the session while another one is visible. When the last one goes, the session ends after about a minute, so that a reload does not cause a new sign-in. The next visible page then reconnects once, for everybody, by the rules for a phone app that returns: never while locked, paused or waiting |
 | WEB-13 | The login lock, the marker "a password is on its way" and the trusted host keys are kept in the server's data folder and survive a restart. A server that restarts again and again makes no further attempt. If the folder cannot be written, no password is sent |
 | WEB-14 | On a stop signal the server ends the router session before it exits, within 5 seconds |
 
@@ -117,11 +117,11 @@ A browser cannot open the SSH connection to the router. So a small server progra
 
 | Number | Requirement |
 |---|---|
-| WEB-20 | Without configuration it listens on loopback only |
-| WEB-21 | On any other address it starts only with an access password. It keeps a slow, salted hash of it, never the text. Wrong guesses are slowed down. The access password is not the router password |
+| WEB-20 | Without configuration it listens on loopback only. The owner can choose another address. There is no sign-in, so the server then writes one line to its log: everyone on that network can open the page and use it |
+| WEB-21 | *Removed by the owner on 2026-12-31.* It asked for an access password |
 | WEB-22 | On any other address it uses HTTPS: with the owner's certificate, or with one it makes itself at the first start. A reverse proxy that handles HTTPS is possible, but the owner has to name it. There is no setting that sends passwords over plain HTTP between two devices |
-| WEB-23 | Every request apart from the sign-in page and its files needs a valid sign-in, checked on the server. When in doubt it refuses |
-| WEB-24 | The sign-in cookie is `HttpOnly`, `SameSite=Strict`, and `Secure` with HTTPS. Requests that change something check the origin. The server answers only to host names and addresses it knows, against DNS rebinding |
+| WEB-23 | *Removed by the owner on 2026-12-31.* It asked for a sign-in with every request |
+| WEB-24 | Every request under `/api`, also one that only reads, must come from the server's own page: a wrong origin is refused, and so is a request that says nothing about where it comes from. The server answers only to host names and addresses it knows, against DNS rebinding. *The sign-in cookie was removed by the owner on 2026-12-31* |
 | WEB-25 | The content security policy is as strict as the app's, with `connect-src 'self'` |
 
 **Router login**
@@ -130,7 +130,7 @@ A browser cannot open the SSH connection to the router. So a small server progra
 |---|---|
 | WEB-30 | The router password typed in a browser stays in the server's memory. The server never writes it to disk, and never sends it back to a browser. The screens say so instead of "stored in this device's secure storage" |
 | WEB-31 | The owner can provide the login in a file that the server only reads, such as a container secret. It counts as the saved login: one sign-in at start, never while locked |
-| WEB-32 | No password, cookie or access token appears in logs, errors, addresses or command-line arguments |
+| WEB-32 | No password appears in answers, logs, errors, addresses or command-line arguments |
 
 Searching for Decos uses the network of the server. In a container without the host's network it finds nothing; the address can always be typed.
 
@@ -139,18 +139,17 @@ Searching for Decos uses the network of the server. In a container without the h
 | Topic | Decision |
 |---|---|
 | Transport | Each command is `POST /api/<command>`. Snapshots come as server-sent events from `/api/snapshots`. A page holds that stream only while it is visible, so open streams are the visible pages. The server ends a stream after two minutes and the page opens a new one: a page that vanished without a word stops counting then |
-| Sign-ins | Random, kept in memory as hashes, over after 30 days or 7 days without use. A restart signs everybody out |
-| Wrong guesses | Five are free for each address, then waits that double up to five minutes |
-| Access password | At least 12 characters, kept as an Argon2id hash. It is needed on loopback too: other people may use the same computer |
+| Origin | `POST` needs an `Origin` that is exactly the server's own. `GET` needs that or `Sec-Fetch-Site: same-origin`, because browsers leave the origin out there. A `Sec-Fetch-Site` with another value is always refused |
 | Certificate | Made with every name in `DECO_HOSTS` and the listening address, valid for 800 days, renewed at a start in the last 90 days or when the names change. TLS 1.3 only |
-| Data folder | `session.json` (below), `access-password`, `certificate.json` and the lock file `in-use`. One server for each folder |
+| Data folder | `session.json` (below), `certificate.json` and the lock file `in-use`. One server for each folder |
 | Settings | Environment variables only; `README.md` lists them. An unknown `DECO_` variable stops the start |
 
 **Limits that stay**
 
-- Cookies are shared by all ports of one host name. Another program on the same name could read the sign-in cookie, so give the server a name of its own when others run beside it.
+- Everyone who can reach the address can open the page, see all data and use every button: disconnect, pause, connect with the login that the server knows, trust a new host key, forget the login. The checks of host name and origin stop other web pages, not people or programs on the network.
+- On loopback that means every user and every program of that computer.
+- It must never be reachable from the internet, also not through a proxy that has no sign-in of its own.
 - Whoever controls the computer of the server controls everything it knows.
-- Behind a router or a published container port that hides addresses, all browsers share one count of wrong guesses.
 
 ## Files
 

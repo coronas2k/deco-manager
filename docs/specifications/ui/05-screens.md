@@ -395,7 +395,7 @@ Order as received. Rows are an `<ul>`, not clickable; reading here does not mark
 
 ## Connection
 
-Requirements: UI-901 to UI-912. In a browser, [07](07-web.md#connection-screen) changes some texts and adds a section. One column, form 416 wide, rows 704 maximum.
+Requirements: UI-901 to UI-912. In a browser, [07](07-web.md#connection-screen) changes three texts. One column, form 416 wide, rows 704 maximum.
 
 ```
 Signed out                              Connected

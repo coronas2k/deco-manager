@@ -4,11 +4,11 @@ import { type ChildProcess, spawn } from "node:child_process"
 import { once } from "node:events"
 import { createInterface } from "node:readline"
 import { test as base, type BrowserContext, expect, type Page } from "@playwright/test"
-import { main, SCREENS, show, title } from "./pages.ts"
+import { main, SCREENS, show } from "./pages.ts"
 
 const PROGRAM = process.env.DECO_TEST_SERVER ?? "target/debug/examples/simulated"
 
-type Facts = { url: string; access: string; host: string; email: string; password: string }
+type Facts = { url: string; host: string; email: string; password: string }
 type Counts = { attempts: number; sessions: number; requests: number }
 
 class Server {
@@ -64,7 +64,7 @@ const test = base.extend<{ away: number; server: Server; quiet: void }>({
     const server = await Server.start(away)
     await use(server)
     await server.end()
-    for (const secret of [server.facts.access, server.facts.password, server.facts.email]) {
+    for (const secret of [server.facts.password, server.facts.email]) {
       expect(server.log).not.toContain(secret)
     }
   },
@@ -88,10 +88,9 @@ const test = base.extend<{ away: number; server: Server; quiet: void }>({
 
 const status = (page: Page) => page.getByTestId("connection-status")
 
-async function signIn(page: Page, server: Server): Promise<void> {
+/** The address leads straight to the screens. */
+async function visit(page: Page, server: Server): Promise<void> {
   await page.goto(server.facts.url)
-  await page.getByLabel("Access password", { exact: true }).fill(server.facts.access)
-  await page.keyboard.press("Enter")
   await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible()
 }
 
@@ -104,15 +103,15 @@ async function fillLogin(page: Page, server: Server, password = server.facts.pas
 
 const connect = (page: Page) => page.getByRole("button", { name: "Connect", exact: true }).click()
 
-/** One page that is signed in to the server and connected the Deco. */
+/** One page that connected the Deco. */
 async function connected(page: Page, server: Server): Promise<void> {
-  await signIn(page, server)
+  await visit(page, server)
   await fillLogin(page, server)
   await connect(page)
   await expect(status(page)).toContainText("Connected")
 }
 
-/** Another tab of the same browser, which is signed in already. */
+/** Another tab of the same browser. */
 async function secondTab(context: BrowserContext, server: Server): Promise<Page> {
   const page = await context.newPage()
   await page.goto(server.facts.url)
@@ -131,7 +130,7 @@ test("two browsers show the same data on all ten screens, with one attempt", asy
   await connected(page, server)
   const elsewhere = await browser.newContext()
   const other = await elsewhere.newPage()
-  await signIn(other, server)
+  await visit(other, server)
   await expect(status(other)).toContainText("Connected")
   for (const name of SCREENS) {
     await show(page, name)
@@ -160,8 +159,8 @@ test("reloading and a second tab add no attempt and no second session", async ({
 test("two people who press Connect at once make one attempt", async ({ page, browser, server }) => {
   const elsewhere = await browser.newContext()
   const other = await elsewhere.newPage()
-  await signIn(page, server)
-  await signIn(other, server)
+  await visit(page, server)
+  await visit(other, server)
   await fillLogin(page, server)
   await fillLogin(other, server)
   await Promise.all([connect(page), connect(other)])
@@ -171,7 +170,7 @@ test("two people who press Connect at once make one attempt", async ({ page, bro
 })
 
 test("a wrong password locks every page, also after a restart", async ({ page, context, server }) => {
-  await signIn(page, server)
+  await visit(page, server)
   await fillLogin(page, server, "not the password")
   await connect(page)
   await expect(status(page)).toContainText("Sign-in stopped")
@@ -179,10 +178,10 @@ test("a wrong password locks every page, also after a restart", async ({ page, c
   await expect(status(tab)).toContainText("Sign-in stopped")
 
   await server.restart()
-  // A restart signs everybody out, but the lock stays.
-  for (const it of [page, tab]) await expect(title(it)).toHaveText("Sign in to this server")
-  await signIn(page, server)
+  // The pages come back by themselves, and the lock is still there.
+  await expect(page.getByText("This page tries again by itself.")).toHaveCount(0)
   for (const it of [page, tab]) {
+    await expect(status(it)).toContainText("Sign-in stopped")
     await it.reload()
     await expect(status(it)).toContainText("Sign-in stopped")
   }
@@ -221,7 +220,7 @@ test.describe("when pages leave", () => {
   })
 
   test("a page that comes back never opens a lock", async ({ page, server }) => {
-    await signIn(page, server)
+    await visit(page, server)
     await fillLogin(page, server, "not the password")
     await connect(page)
     await expect(status(page)).toContainText("Sign-in stopped")
@@ -245,47 +244,45 @@ test("a stop signal frees the router, and the page says that the server is gone"
   await expect(page.getByText("This page tries again by itself.")).toBeVisible()
 })
 
-test("signing out closes the page to this browser, not the session", async ({ page, context, browser, server }) => {
+test("nothing secret stays in the page, and there is no cookie", async ({ page, context, server }) => {
   await connected(page, server)
+  expect(await context.cookies()).toEqual([])
+  const stored = await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }))
+  expect(stored + (await page.content())).not.toContain(server.facts.password)
+})
+
+test("a page from elsewhere can neither read nor send anything", async ({ page, browser, server }) => {
+  await connected(page, server)
+  const before = await server.counts()
+  // An empty page has an origin of its own. Browsers report what they block as errors, so it is apart.
   const elsewhere = await browser.newContext()
-  const other = await elsewhere.newPage()
-  await signIn(other, server)
-  const tab = await secondTab(context, server)
-  await expect(status(tab)).toContainText("Connected")
-  await show(page, "Connection")
-  await page.getByRole("button", { name: "Sign out of this server" }).click()
-  // The other tab has the same sign-in.
-  for (const it of [page, tab]) await expect(title(it)).toHaveText("Sign in to this server")
-  await expect(status(other)).toContainText("Connected")
-  await page.reload()
-  await expect(title(page)).toHaveText("Sign in to this server")
-  expect(await server.counts()).toMatchObject({ attempts: 1, sessions: 1 })
+  const evil = await elsewhere.newPage()
+  await evil.goto("about:blank")
+  const got = await evil.evaluate(async (url) => {
+    const read = async (path: string, init?: RequestInit) => {
+      try {
+        return (await fetch(url + path, init)).status
+      } catch {
+        return "blocked"
+      }
+    }
+    const stream = await new Promise((resolve) => {
+      const source = new EventSource(`${url}/api/snapshots`)
+      source.onmessage = () => resolve("read")
+      source.onerror = () => resolve("blocked")
+    })
+    const json = { "Content-Type": "application/json" }
+    return [
+      stream,
+      await read("/api/snapshots"),
+      await read("/api/current_snapshot", { method: "POST", headers: json, body: "{}" }),
+      // These go out without a question first. The answer is hidden: the state of the Deco below tells.
+      await read("/api/disconnect", { method: "POST", mode: "no-cors", body: "{}" }),
+      await read("/api/snapshots", { mode: "no-cors" }),
+    ]
+  }, server.facts.url)
+  expect(got.slice(0, 3)).toEqual(["blocked", "blocked", "blocked"])
+  await expect(status(page)).toContainText("Connected")
+  expect(await server.counts()).toMatchObject({ attempts: before.attempts, sessions: 1 })
   await elsewhere.close()
-})
-
-test("the cookie is out of reach of scripts, and nothing secret stays in the page", async ({ page, context, server }) => {
-  await connected(page, server)
-  const [cookie, ...others] = await context.cookies()
-  expect(others).toEqual([])
-  expect(cookie).toMatchObject({ httpOnly: true, sameSite: "Strict" })
-  const seen = await page.evaluate(() => [document.cookie, JSON.stringify({ ...localStorage, ...sessionStorage })].join())
-  const all = seen + (await page.content())
-  for (const secret of [cookie?.value ?? "", server.facts.access, server.facts.password]) {
-    expect(secret).not.toBe("")
-    expect(all).not.toContain(secret)
-  }
-})
-
-test("a wrong access password is refused, and guessing gets slow", async ({ page, server }) => {
-  await page.goto(server.facts.url)
-  const field = page.getByLabel("Access password", { exact: true })
-  for (let i = 0; i < 12; i++) {
-    await field.fill(`guess ${i}`)
-    await page.keyboard.press("Enter")
-    await expect(field).toHaveAttribute("aria-invalid", "true")
-    await expect(page.getByRole("button", { name: "Sign in" })).toBeEnabled()
-    if (await page.getByText(/Try again in/).isVisible()) break
-  }
-  await expect(page.getByText(/Try again in/)).toBeVisible()
-  await expect(title(page)).toHaveText("Sign in to this server")
 })

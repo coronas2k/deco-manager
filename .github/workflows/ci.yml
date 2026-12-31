@@ -61,7 +61,7 @@ jobs:
       - name: Check that the apps have no package of the server
         run: |
           cargo tree --locked -p deco --target all -e normal,build --prefix none > app-packages.txt
-          ! grep -E '^(deco-server|axum|argon2|rcgen|rpassword|tokio-rustls) ' app-packages.txt
+          ! grep -E '^(deco-server|axum|rcgen|tokio-rustls) ' app-packages.txt
       - name: Open the server in browsers, without a network
         run: >
           docker run --rm --ipc=host --network none -e CI -v "$PWD:/w" -w /w

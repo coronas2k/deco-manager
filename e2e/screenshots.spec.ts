@@ -2,7 +2,7 @@ import type { SavedLoginView } from "../src/bindings/SavedLoginView.ts"
 import type { UiFoundDeco } from "../src/bindings/UiFoundDeco.ts"
 import type { UiSnapshot } from "../src/bindings/UiSnapshot.ts"
 import { away, client, expect, LOGIN, open, PULLED_AT, recordedSnapshot, signedOut, test, unit } from "./fixtures.ts"
-import { main, show, title } from "./pages.ts"
+import { main, show } from "./pages.ts"
 import { openWeb, setGone } from "./web.ts"
 
 type Shot = {
@@ -169,36 +169,23 @@ const WEB: {
   name: string
   size?: [number, number]
   appearance?: string
-  refused?: string
-  screen?: string
+  screen: string
   snapshot?: UiSnapshot
   gone?: boolean
 }[] = [
-  { name: "web-sign-in-light" },
-  { name: "web-sign-in-refused-dark", appearance: "dark", refused: "This is not the access password of this server." },
-  { name: "phone-web-sign-in-dark", size: [390, 844], appearance: "dark" },
-  { name: "web-connection-dark", appearance: "dark", screen: "Connection" },
-  { name: "phone-web-connection-light", size: [390, 844], screen: "Connection" },
   { name: "web-connection-signed-out-light", screen: "Connection", snapshot: signedOut() },
   { name: "web-server-gone-light", screen: "Overview", gone: true },
   { name: "web-connection-gone-dark", appearance: "dark", screen: "Connection", gone: true },
 ]
 
-for (const { name, size = [960, 640], appearance = "light", refused, screen, gone, ...shot } of WEB) {
+for (const { name, size = [960, 640], appearance = "light", screen, gone, ...shot } of WEB) {
   test.describe(() => {
     test.use({ viewport: { width: size[0], height: size[1] }, hasTouch: size[0] < 600 })
 
     test(name, async ({ page }) => {
-      const refuse: Record<string, [number, string]> = refused ? { sign_in: [403, refused] } : {}
       const { snapshot = recordedSnapshot() } = shot
-      await openWeb(page, { snapshot, login: LOGIN, appearance, signedIn: screen !== undefined, refuse })
-      await expect(title(page)).toBeVisible()
-      if (refused) {
-        await page.getByLabel("Access password", { exact: true }).fill("x")
-        await page.keyboard.press("Enter")
-        await expect(page.getByText(refused)).toBeVisible()
-      }
-      if (screen) await show(page, screen)
+      await openWeb(page, { snapshot, login: LOGIN, appearance })
+      await show(page, screen)
       if (gone) {
         await setGone(page, true)
         await page.clock.runFor(4000)

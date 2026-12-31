@@ -1,6 +1,5 @@
 import type { JSX } from "@solidjs/web"
 import { Match, onSettled, Show, Switch } from "solid-js"
-import { createAppearance } from "~/appearance"
 import { Banners } from "~/components/banners"
 import { BottomBar, MoreList, Sidebar } from "~/components/navigation"
 import { PageBar } from "~/components/page-bar"
@@ -16,24 +15,13 @@ import { LocalNetwork } from "~/screens/local-network"
 import { Messages } from "~/screens/messages"
 import { Overview } from "~/screens/overview"
 import { Security } from "~/screens/security"
-import { ServerAccess } from "~/screens/server-access"
 import { Units } from "~/screens/units"
 import { Wifi } from "~/screens/wifi"
 import { createDeco, DecoContext, useDeco } from "~/state"
 
 export function App() {
-  const look = createAppearance()
-  if (!onWeb) return <Main look={look} />
   return (
-    <ServerAccess>
-      <Main look={look} />
-    </ServerAccess>
-  )
-}
-
-function Main(props: { look: ReturnType<typeof createAppearance> }) {
-  return (
-    <DecoContext value={createDeco(props.look)}>
+    <DecoContext value={createDeco()}>
       <Shell />
     </DecoContext>
   )

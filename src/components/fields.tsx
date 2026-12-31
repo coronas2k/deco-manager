@@ -35,7 +35,7 @@ type TextFieldProps = {
   ref?: (input: HTMLInputElement) => void
 }
 
-export function EmailField(props: TextFieldProps & { autocomplete?: "username" | "email" }) {
+export function EmailField(props: TextFieldProps) {
   const id = createUniqueId()
   return (
     <Field label={props.label} for={id} errorId={`${id}-error`} error={props.error}>
@@ -43,7 +43,7 @@ export function EmailField(props: TextFieldProps & { autocomplete?: "username" |
         ref={(it) => props.ref?.(it)}
         id={id}
         type="email"
-        autocomplete={props.autocomplete ?? "username"}
+        autocomplete="username"
         spellcheck="false"
         value={props.value}
         readonly={props.readOnly}
@@ -56,9 +56,7 @@ export function EmailField(props: TextFieldProps & { autocomplete?: "username" |
   )
 }
 
-export function PasswordField(
-  props: TextFieldProps & { focusFirst: boolean; autocomplete?: "off" | "current-password" | "new-password" },
-) {
+export function PasswordField(props: TextFieldProps & { focusFirst: boolean }) {
   const id = createUniqueId()
   const [visible, setVisible] = createSignal(false)
   // After Connect the field is empty, and the next password starts hidden again.
@@ -75,7 +73,7 @@ export function PasswordField(
           ref={(it) => props.ref?.(it)}
           id={id}
           type={visible() ? "text" : "password"}
-          autocomplete={props.autocomplete ?? "off"}
+          autocomplete="off"
           autocapitalize="off"
           spellcheck="false"
           value={props.value}

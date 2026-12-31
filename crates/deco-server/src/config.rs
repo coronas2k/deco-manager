@@ -14,13 +14,12 @@ const PORT: u16 = 8470;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Config {
     pub listen: SocketAddr,
-    /// For the lock, the trusted keys, the access password and the certificate.
+    /// For the lock, the trusted keys and the certificate.
     pub data: PathBuf,
     /// Names and addresses under which browsers open the server, without a port.
     pub hosts: Vec<String>,
     /// The only computers that may connect, when a reverse proxy is in front.
     pub proxy: Vec<IpAddr>,
-    pub access_password_file: Option<PathBuf>,
     pub login_file: Option<PathBuf>,
     /// The owner's certificate and key.
     pub certificate: Option<(PathBuf, PathBuf)>,
@@ -35,7 +34,6 @@ impl Config {
             data: PathBuf::new(),
             hosts: Vec::new(),
             proxy: Vec::new(),
-            access_password_file: None,
             login_file: None,
             certificate: None,
         };
@@ -76,7 +74,6 @@ impl Config {
                         format!("{name} must be the IP addresses of the proxy, separated by commas")
                     })?;
                 }
-                "DECO_ACCESS_PASSWORD_FILE" => config.access_password_file = Some(path()),
                 "DECO_LOGIN_FILE" => config.login_file = Some(path()),
                 "DECO_TLS_CERT" => certificate = Some(path()),
                 "DECO_TLS_KEY" => key = Some(path()),
@@ -177,7 +174,8 @@ mod tests {
     #[test]
     fn a_mistake_is_an_error_that_repeats_no_value() {
         for (name, value) in [
-            ("DECO_ACCESS_PASSWORD", "secret-value"),
+            ("DECO_PASSWORD", "secret-value"),
+            ("DECO_ACCESS_PASSWORD_FILE", "secret-value"),
             ("DECO_HOST", "secret-value"),
             ("DECO_LISTEN", "secret-value"),
             ("DECO_LISTEN", "198.51.100.7"),
