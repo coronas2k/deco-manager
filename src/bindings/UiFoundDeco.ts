@@ -5,6 +5,6 @@
  */
 export type UiFoundDeco = { ip: string, 
 /**
- * Empty when the Deco did not name its network.
+ * Empty when the Deco did not report its model.
  */
-ssid: string, };
+model: string, };

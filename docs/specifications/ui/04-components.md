@@ -254,7 +254,7 @@ Text input for the Deco address with a suggestion list. Follow the ARIA combobox
 
 - Input 36px high; button at the right named "Toggle suggestions" (kept from today).
 - Opening the list starts `discover` once. While it runs: first row "Looking for Decos…", not selectable, `role="status"`.
-- Result rows 40px: `found[].ip`, then `found[].ssid` in muted text. Without SSID, the IP alone.
+- Result rows 40px: `found[].ip`, then `found[].model` in muted text. Without a model, the IP alone.
 - Nothing found: "No Decos found on this network. Type the address instead." with a "Search again" button after the list, not inside it.
 - Discovery error: show the returned text in the same place, in `--destructive`.
 - Typing is always possible, also during discovery. Closing the list does not cancel discovery; opening it again does not start a second one.

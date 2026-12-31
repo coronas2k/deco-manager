@@ -85,6 +85,9 @@ pub enum Command {
     /// sign-in goes on.
     #[cfg_attr(not(target_os = "android"), allow(dead_code))]
     Suspended,
+    /// The end of `Suspended`. The page may not have noticed either of them.
+    #[cfg_attr(not(target_os = "android"), allow(dead_code))]
+    Resumed,
     Resume,
     Trust(String),
     LoginSaved(bool),
@@ -140,6 +143,7 @@ pub fn session<C: Connector, S: RecordStore, U: Shell>(
         cache: ReadCache::default(),
         queue: VecDeque::new(),
         away: false,
+        page_left: false,
         retry_at: None,
         owed: false,
         shown_at: now(),
@@ -172,6 +176,8 @@ pub struct Task<C: Connector, S, U> {
     queue: VecDeque<Read>,
     /// A phone app that is not on the screen.
     away: bool,
+    /// The page said that it left the screen, so its next `Resume` is the return.
+    page_left: bool,
     /// End of the back-off, when one try is made.
     retry_at: Option<Instant>,
     /// Somebody waits for the snapshot after the fast reads.
@@ -217,7 +223,7 @@ impl<C: Connector, S: RecordStore + Send + 'static, U: Shell> Task<C, S, U> {
             Command::Start(login) => {
                 self.rules.aim_at(&login.host);
                 self.login = Some(login);
-                self.resume()
+                self.reconnect()
             }
             Command::Connect { login, save } => self.connect(login, save).await,
             Command::Disconnect => {
@@ -244,9 +250,17 @@ impl<C: Connector, S: RecordStore + Send + 'static, U: Shell> Task<C, S, U> {
             }
             // Nobody sees the app, so nothing is shown. The next snapshot belongs
             // to the return.
-            Command::Leave | Command::Suspended => {
+            command @ (Command::Leave | Command::Suspended) => {
                 self.away = true;
+                self.page_left |= matches!(command, Command::Leave);
                 self.close_link().await;
+                Ok(())
+            }
+            Command::Resumed if !self.away => Ok(()),
+            Command::Resumed => {
+                self.away = false;
+                // The snapshot says why, if this is refused.
+                let _ = self.reconnect();
                 Ok(())
             }
             Command::Resume => self.resume(),
@@ -282,6 +296,7 @@ impl<C: Connector, S: RecordStore + Send + 'static, U: Shell> Task<C, S, U> {
         // Pressing Connect ends the user's own pause, and nothing else.
         self.rules.resume();
         self.away = false;
+        self.page_left = false;
         self.rules.aim_at(&login.host);
         if let Err(refusal) = self.allowed_soon(asked) {
             let current = self.login.as_ref().map_or("", |login| &login.host);
@@ -328,10 +343,23 @@ impl<C: Connector, S: RecordStore + Send + 'static, U: Shell> Task<C, S, U> {
     }
 
     fn resume(&mut self) -> Answer {
-        let returned = std::mem::take(&mut self.away);
-        if !returned {
-            self.rules.resume();
+        let was_away = std::mem::take(&mut self.away);
+        if std::mem::take(&mut self.page_left) {
+            if was_away {
+                // The user asked for nothing, so the snapshot is the whole answer.
+                let _ = self.reconnect();
+            } else {
+                // `Resumed` came first and made the one attempt.
+                self.pull();
+            }
+            return Ok(());
         }
+        self.rules.resume();
+        self.reconnect()
+    }
+
+    /// One attempt, unless a rule forbids it. Always shows a snapshot.
+    fn reconnect(&mut self) -> Answer {
         if self.link.is_some() || self.wanted.is_some() {
             self.pull();
             return Ok(());
@@ -344,8 +372,7 @@ impl<C: Connector, S: RecordStore + Send + 'static, U: Shell> Task<C, S, U> {
             self.wanted = Some(Asked::User);
         }
         self.show();
-        // After a return the state says everything: the user asked for nothing.
-        if returned { Ok(()) } else { result }
+        result
     }
 
     /// The time between two attempts is waited out, every other refusal is final.
@@ -469,7 +496,7 @@ impl<C: Connector, S: RecordStore + Send + 'static, U: Shell> Task<C, S, U> {
                             Command::Connect { .. } => {
                                 let _ = message.answer.send(Err(text::BUSY));
                             }
-                            Command::Suspended => {
+                            Command::Suspended | Command::Resumed => {
                                 let _ = message.answer.send(Ok(()));
                             }
                             Command::Pull => {

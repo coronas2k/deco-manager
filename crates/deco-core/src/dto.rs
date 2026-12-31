@@ -7,6 +7,7 @@ use crate::state::{DecoUnit, NetData, TmpData};
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, ts_rs::TS)]
 pub struct UiLogLine {
+    /// Unix seconds, written as text.
     pub when: String,
     pub endpoint: String,
     pub note: String,
@@ -163,8 +164,8 @@ pub struct UiConnection {
 #[ts(export)]
 pub struct UiFoundDeco {
     pub ip: String,
-    /// Empty when the Deco did not name its network.
-    pub ssid: String,
+    /// Empty when the Deco did not report its model.
+    pub model: String,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, ts_rs::TS)]

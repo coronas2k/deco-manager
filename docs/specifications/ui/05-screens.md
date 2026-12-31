@@ -415,7 +415,7 @@ device's secure storage.                > TMP call log        4 calls
 
 | # | Field | Data | Behaviour |
 |---|---|---|---|
-| 1 | Deco address | `login.host` as start value; `found[].ip`, `found[].ssid` | C-19, placeholder "Select or type an address", `autocomplete="off"` |
+| 1 | Deco address | `login.host` as start value; `found[].ip`, `found[].model` | C-19, placeholder "Select or type an address", `autocomplete="off"` |
 | 2 | Account email | `login.email` as start value | `type="email"`, `autocomplete="username"`. Do not block unusual addresses; check only that it is not empty |
 | 3 | Account password | never prefilled, never returned by the backend | `type="password"`, `autocomplete="off"`; button "Show password" / "Hide password" acts only on what the user typed. Cleared from state right after Connect is sent |
 | 4 | Help text | static | With a saved login for this address and email: "Saved on this device. Leave the password blank to use it." Otherwise: "Used only to sign in. Stored in this device's secure storage." If the store is missing or locked: "This device cannot save the password. You will need it again next time." |
