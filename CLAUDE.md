@@ -29,7 +29,7 @@ The new connection code is written from the protocol specification, not from the
 | `crates/pydeco/` | All contact with the router. Holds the list of reads; discovery, SSH and framing are *planned* |
 | `crates/deco-core/` | Parsing, formatting and the snapshot type; session rules are *planned*. No Tauri, no network |
 | `src-tauri/` *planned* | Thin shell: window, commands, events, saved login. `gen/android` and `gen/apple` are committed |
-| `src/` *planned* | SolidJS app: `components/ui/` (Solid UI files, owned by us), `screens/`, `bindings/` (generated, never edited by hand) |
+| `src/` | SolidJS app: `components/ui/` (Solid UI files, owned by us), `screens/`, `lib/` (rules without a screen), `state.ts` (everything the screens share), `bindings/` (generated, never edited by hand). Only Overview is finished; the other nine screens say so and are *planned* |
 | `e2e/` *planned* | Playwright tests and screenshots |
 | `archive/` | The first version. Read and port from it. Never edit it, add features to it or import from it |
 
@@ -45,8 +45,10 @@ Run from the repository root.
 |---|---|
 | Rust format and lint | `cargo fmt --all --check` and `cargo clippy --workspace --all-targets -- -D warnings` |
 | Rust tests, and type generation into `src/bindings/` | `cargo test --workspace` |
+| Interface tests | `npm test` |
+| Type check and build | `npm run build` |
 
-*Planned*: frontend tests, type check and build, browser tests, development run.
+Run `npm ci` first.
 
 ### Archive
 

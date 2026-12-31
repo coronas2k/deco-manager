@@ -1,0 +1,25 @@
+import solid from "@solidjs/vite-plugin"
+import tailwindcss from "@tailwindcss/vite"
+import { defineConfig } from "vitest/config"
+
+// Set by `tauri ios dev` and `tauri android dev`: the address the phone can reach.
+const host = process.env.TAURI_DEV_HOST
+
+export default defineConfig({
+  plugins: [solid(), tailwindcss()],
+  resolve: { alias: { "~": new URL("./src", import.meta.url).pathname } },
+  clearScreen: false,
+  server: {
+    port: 1420,
+    strictPort: true,
+    host: host ?? false,
+    watch: { ignored: ["**/src-tauri/**", "**/crates/**", "**/archive/**"] },
+  },
+  build: {
+    // The oldest engines in docs/platforms.md.
+    target: ["chrome111", "safari16.4"],
+    // An inlined file would become a data: address, which the policy refuses.
+    assetsInlineLimit: 0,
+  },
+  test: { include: ["src/**/*.test.ts"] },
+})

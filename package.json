@@ -1,0 +1,48 @@
+{
+  "name": "deco",
+  "private": true,
+  "version": "0.2.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "scripts": {
+    "dev": "vite",
+    "check": "tsc --noEmit",
+    "build": "tsc --noEmit && vite build",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "tauri": "tauri"
+  },
+  "dependencies": {
+    "@fontsource-variable/geist": "6.0.2",
+    "@lucide/solid": "1.98.0",
+    "@solid-primitives/media": "4.0.1",
+    "@solid-primitives/storage": "5.0.3",
+    "@solid-primitives/timer": "2.0.2",
+    "@solidjs/web": "2.0.6",
+    "@tauri-apps/api": "2.13.0",
+    "@ui-sdk/core": "0.1.0-beta.26",
+    "@ui-sdk/solid": "0.1.0-beta.26",
+    "class-variance-authority": "0.7.1",
+    "clsx": "2.1.1",
+    "solid-js": "2.0.6",
+    "tailwind-merge": "3.7.3",
+    "tw-animate-css": "1.5.0"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.65.0",
+    "@solidjs/vite-plugin": "3.0.1",
+    "@tailwindcss/vite": "4.3.5",
+    "@tauri-apps/cli": "2.13.1",
+    "@types/node": "22.19.1",
+    "tailwindcss": "4.3.5",
+    "typescript": "7.1.2",
+    "vite": "8.4.6",
+    "vitest": "5.1.2"
+  },
+  "overrides": {
+    "playwright-core": "1.65.0"
+  }
+}

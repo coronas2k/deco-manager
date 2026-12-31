@@ -1,0 +1,130 @@
+import type { JSX } from "@solidjs/web"
+import { Match, onSettled, Show, Switch } from "solid-js"
+import { Banners } from "~/components/banners"
+import { BottomBar, MoreList, Sidebar } from "~/components/navigation"
+import { PageBar } from "~/components/page-bar"
+import { EmptyState, LoadingRows } from "~/components/parts"
+import { placeLabel, SCREENS } from "~/lib/nav"
+import { Overview } from "~/screens/overview"
+import { createDeco, DecoContext, useDeco } from "~/state"
+
+export function App() {
+  return (
+    <DecoContext value={createDeco()}>
+      <Shell />
+    </DecoContext>
+  )
+}
+
+function Shell() {
+  const deco = useDeco()
+  onSettled(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const command = event.ctrlKey || event.metaKey
+      if (event.key === "F5" || (command && event.key.toLowerCase() === "r")) {
+        // The webview would load the page again and lose everything on it.
+        event.preventDefault()
+        deco.refresh()
+      } else if (command && !event.altKey && /^\d$/.test(event.key)) {
+        event.preventDefault()
+        deco.open(SCREENS[(Number(event.key) + 9) % 10].id)
+      }
+    }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  })
+
+  return (
+    <div
+      class={[
+        "grid h-dvh",
+        deco.phone() ? "grid-cols-1" : deco.rail() ? "grid-cols-[calc(3.5rem+env(safe-area-inset-left))_minmax(0,1fr)]" : "grid-cols-[13rem_minmax(0,1fr)] wide:grid-cols-[15rem_minmax(0,1fr)]",
+      ]}
+    >
+      <a
+        href="#content"
+        class="fixed top-2 left-2 z-50 -translate-y-20 rounded-md border border-border bg-popover px-3 py-2 focus:translate-y-0"
+        onClick={(event) => {
+          event.preventDefault()
+          document.getElementById("content")?.focus()
+        }}
+      >
+        Skip to content
+      </a>
+      <Show when={!deco.phone()}>
+        <Sidebar />
+      </Show>
+      <div class="flex min-h-0 min-w-0 flex-col">
+        <PageBar />
+        <Banners />
+        <main id="content" tabindex="-1" class="scroll-area page-x min-h-0 flex-1 pt-5 pb-8 wide:pt-6 wide:pb-10">
+          <Screen />
+        </main>
+        <Show when={deco.phone()}>
+          <BottomBar />
+        </Show>
+      </div>
+    </div>
+  )
+}
+
+function Screen() {
+  const deco = useDeco()
+  const screen = () => deco.place().screen
+  return (
+    <Switch
+      fallback={
+        <DataScreen>
+          <Placeholder />
+        </DataScreen>
+      }
+    >
+      <Match when={screen() === "more"}>
+        <MoreList />
+      </Match>
+      <Match when={screen() === "connection" || screen() === "about"}>
+        <Placeholder />
+      </Match>
+      <Match when={screen() === "overview"}>
+        <DataScreen>
+          <Overview />
+        </DataScreen>
+      </Match>
+    </Switch>
+  )
+}
+
+/** Shows the screen only when there is something to show on it. */
+function DataScreen(props: { children: JSX.Element }) {
+  const deco = useDeco()
+  const state = () => deco.view().state
+  const toConnection = () => deco.push({ screen: "connection" })
+  return (
+    <Switch fallback={props.children}>
+      <Match when={!deco.started() || (state() === "connecting" && !deco.view().hasData)}>
+        <LoadingRows />
+      </Match>
+      <Match when={state() === "signed-out"}>
+        <EmptyState
+          title="Not connected"
+          text="Sign in to your Deco to see this screen."
+          action="Go to Connection"
+          onAction={toConnection}
+        />
+      </Match>
+      <Match when={state() === "failed" && !deco.view().hasData}>
+        <EmptyState
+          title="No data yet"
+          text="The connection failed before anything was read."
+          action="Go to Connection"
+          onAction={toConnection}
+        />
+      </Match>
+    </Switch>
+  )
+}
+
+function Placeholder() {
+  const deco = useDeco()
+  return <EmptyState title={placeLabel(deco.place())} text="This screen is not built yet." />
+}

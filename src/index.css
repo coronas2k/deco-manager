@@ -1,0 +1,196 @@
+@layer ui-sdk;
+
+@import "tailwindcss";
+@import "./solid-ui.css";
+
+/* Values and their measured contrast: docs/specifications/ui/02-foundations.md */
+
+:root {
+  --radius: 0.625rem;
+  --background: #ffffff;
+  --foreground: #13161b;
+  --card: #ffffff;
+  --card-foreground: #13161b;
+  --popover: #ffffff;
+  --popover-foreground: #13161b;
+  --primary: #00758a;
+  --primary-foreground: #ffffff;
+  --primary-hover: #006275;
+  --secondary: #eef0f2;
+  --secondary-foreground: #13161b;
+  --muted: #f3f4f6;
+  --muted-foreground: #5a6068;
+  --accent: #eef0f2;
+  --accent-foreground: #13161b;
+  --destructive: #b3191f;
+  --border: #dfe1e4;
+  --input: #858b94;
+  --ring: #00758a;
+  --sidebar: #ffffff;
+  --sidebar-foreground: #13161b;
+  --sidebar-primary: #00758a;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #eef0f2;
+  --sidebar-accent-foreground: #13161b;
+  --sidebar-border: #dfe1e4;
+  --sidebar-ring: #00758a;
+  --brand: #1bcfeb;
+  --brand-foreground: #062a31;
+  --brand-text: #006778;
+  --nav-marker: #00758a;
+  --ok: #0b6b31;
+  --ok-surface: #e9f6ed;
+  --warn: #8a4b00;
+  --warn-surface: #fff4e0;
+  --danger-surface: #fdecec;
+  --info-surface: #e6f8fb;
+  --idle: #767c85;
+  --map-line: #767c85;
+  --segment-thumb: #ffffff;
+  --elevation: 0 8px 24px rgb(0 0 0 / 0.14);
+  color-scheme: light;
+}
+
+.dark {
+  --background: #0e0f11;
+  --foreground: #f4f5f6;
+  --card: #0e0f11;
+  --card-foreground: #f4f5f6;
+  --popover: #1a1b1e;
+  --popover-foreground: #f4f5f6;
+  --primary: #1bcfeb;
+  --primary-foreground: #062a31;
+  --primary-hover: #5addf2;
+  --secondary: #222427;
+  --secondary-foreground: #f4f5f6;
+  --muted: #1a1b1e;
+  --muted-foreground: #a6a9b0;
+  --accent: #222427;
+  --accent-foreground: #f4f5f6;
+  --destructive: #ff7b75;
+  --border: #2d2f33;
+  --input: #6f747c;
+  --ring: #1bcfeb;
+  --sidebar: #0e0f11;
+  --sidebar-foreground: #f4f5f6;
+  --sidebar-primary: #1bcfeb;
+  --sidebar-primary-foreground: #062a31;
+  --sidebar-accent: #222427;
+  --sidebar-accent-foreground: #f4f5f6;
+  --sidebar-border: #2d2f33;
+  --sidebar-ring: #1bcfeb;
+  --brand-text: #1bcfeb;
+  --nav-marker: #1bcfeb;
+  --ok: #3bdc73;
+  --ok-surface: #0f2718;
+  --warn: #f5b642;
+  --warn-surface: #2b200b;
+  --danger-surface: #2f1516;
+  --info-surface: #0a2a31;
+  --idle: #81868f;
+  --map-line: #81868f;
+  --segment-thumb: #44474d;
+  --elevation: 0 8px 24px rgb(0 0 0 / 0.5);
+  color-scheme: dark;
+}
+
+@theme inline {
+  --font-sans: "Geist Variable", system-ui, "Segoe UI", "Noto Sans", sans-serif;
+  --color-primary-hover: var(--primary-hover);
+  --color-brand: var(--brand);
+  --color-brand-foreground: var(--brand-foreground);
+  --color-brand-text: var(--brand-text);
+  --color-nav-marker: var(--nav-marker);
+  --color-ok: var(--ok);
+  --color-ok-surface: var(--ok-surface);
+  --color-warn: var(--warn);
+  --color-warn-surface: var(--warn-surface);
+  --color-danger-surface: var(--danger-surface);
+  --color-info-surface: var(--info-surface);
+  --color-idle: var(--idle);
+  --color-map-line: var(--map-line);
+  --color-segment-thumb: var(--segment-thumb);
+  --shadow-elevation: var(--elevation);
+}
+
+@theme {
+  --breakpoint-pane: 56.25rem;
+  --breakpoint-wide: 75rem;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    @apply text-sm;
+    overflow: hidden;
+    -webkit-tap-highlight-color: transparent;
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  /* Focus lands here only to tell a screen reader where it is. */
+  [tabindex="-1"]:focus-visible {
+    outline: none;
+  }
+  button,
+  nav {
+    user-select: none;
+    -webkit-user-select: none;
+  }
+}
+
+/* The bar on the current item. */
+@utility marker {
+  position: relative;
+  &::before {
+    content: "";
+    position: absolute;
+    background: var(--nav-marker);
+  }
+  @media (forced-colors: active) {
+    &::before {
+      forced-color-adjust: none;
+      background: Highlight;
+    }
+  }
+}
+
+@utility status-dot {
+  flex-shrink: 0;
+  border-radius: 9999px;
+  @media (forced-colors: active) {
+    outline: 1px solid CanvasText;
+  }
+}
+
+/* The content is the only part that scrolls. */
+@utility scroll-area {
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
+/* Side padding that also clears a notch when the phone is on its side. */
+@utility page-x {
+  padding-inline: max(--spacing(4), env(safe-area-inset-left)) max(--spacing(4), env(safe-area-inset-right));
+  @media (width >= 37.5rem) {
+    padding-inline: max(--spacing(6), env(safe-area-inset-left)) max(--spacing(6), env(safe-area-inset-right));
+  }
+  @media (width >= 75rem) {
+    padding-inline: max(--spacing(8), env(safe-area-inset-left)) max(--spacing(8), env(safe-area-inset-right));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
