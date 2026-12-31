@@ -25,9 +25,9 @@ The app follows the light or dark appearance of the system, or your choice. It w
 
 ## Install a development build
 
-Every green CI run saves unsigned debug builds for Windows, macOS (Apple silicon), Linux and Android, kept for 14 days. They are not signed for store or release distribution.
+Every CI run saves unsigned debug builds for Windows, macOS (Apple silicon), Linux and Android, kept for 14 days. Each one is saved as soon as its own job passes, so a run marked as failed can still have them. They are not signed for store or release distribution.
 
-To download one: sign in to GitHub (required to download workflow artifacts), open the **Actions** tab, open the newest green **CI** run, and scroll down to **Artifacts**:
+To download one: sign in to GitHub (required to download workflow artifacts), open the **Actions** tab, open the newest finished **CI** run, and scroll down to **Artifacts**. If the app you need is not there, open an older run:
 
 - **Windows** (`deco-windows`): unzip the download and run the `-setup.exe` installer. Windows Defender SmartScreen will warn **"Windows protected your PC"** because the installer is unsigned. Choose **More info**, then **Run anyway**.
 - **macOS, Apple silicon** (`deco-macos-apple-silicon`): unzip the download, then double-click `Deco.app.zip` to unpack `Deco.app` (it is packed twice so its permissions and symlinks survive the download) and move `Deco.app` to **Applications**. The app is ad-hoc signed only, so macOS will warn **"Apple could not verify 'Deco'"** (or that the developer cannot be verified). Click **Done** (or **Cancel**), open **System Settings → Privacy & Security**, scroll to Security and click **Open Anyway**.
