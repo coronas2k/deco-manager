@@ -1,5 +1,5 @@
 .DS_Store
-app/target/
-crates/pydeco/target/
+archive/app/target/
+archive/crates/pydeco/target/
 .cursor/
 .superpowers/

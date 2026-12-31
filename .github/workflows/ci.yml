@@ -30,9 +30,9 @@ jobs:
             ~/.cargo/registry/index/
             ~/.cargo/registry/cache/
             ~/.cargo/git/db/
-            crates/pydeco/target/
-            app/target/
-            desktop/src-tauri/target/
+            archive/crates/pydeco/target/
+            archive/app/target/
+            archive/desktop/src-tauri/target/
           key: cargo-${{ runner.os }}-${{ hashFiles('**/Cargo.lock') }}
           restore-keys: |
             cargo-${{ runner.os }}-
@@ -42,28 +42,28 @@ jobs:
         with:
           node-version: "22.14.0"
           cache: npm
-          cache-dependency-path: desktop/package-lock.json
+          cache-dependency-path: archive/desktop/package-lock.json
 
       - name: Run pydeco crate tests
-        run: cargo test --manifest-path crates/pydeco/Cargo.toml
+        run: cargo test --manifest-path archive/crates/pydeco/Cargo.toml
 
-      - name: Run core Rust tests (app/)
-        working-directory: app
+      - name: Run core Rust tests (archive/app/)
+        working-directory: archive/app
         run: cargo test
 
       - name: Run Tauri backend tests
-        run: cargo test --manifest-path desktop/src-tauri/Cargo.toml
+        run: cargo test --manifest-path archive/desktop/src-tauri/Cargo.toml
 
       - name: Install frontend dependencies
-        working-directory: desktop
+        working-directory: archive/desktop
         run: npm ci
 
       - name: Run frontend unit tests
-        working-directory: desktop
+        working-directory: archive/desktop
         run: npm test
 
       - name: Type-check and build frontend
-        working-directory: desktop
+        working-directory: archive/desktop
         run: npm run build
 
       - name: Cache Playwright Chromium browser
@@ -71,15 +71,15 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/Library/Caches/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('desktop/package-lock.json') }}
+          key: playwright-${{ runner.os }}-${{ hashFiles('archive/desktop/package-lock.json') }}
 
       - name: Install Playwright Chromium
         if: steps.playwright-cache.outputs.cache-hit != 'true'
-        working-directory: desktop
+        working-directory: archive/desktop
         run: npx playwright install chromium
 
       - name: Run Playwright E2E and screenshot verification
-        working-directory: desktop
+        working-directory: archive/desktop
         run: npm run test:e2e
 
       - name: Upload Playwright report and screenshot diffs
@@ -88,7 +88,7 @@ jobs:
         with:
           name: playwright-e2e-report
           path: |
-            desktop/playwright-report/
-            desktop/test-results/
+            archive/desktop/playwright-report/
+            archive/desktop/test-results/
           retention-days: 14
           if-no-files-found: ignore

@@ -1,5 +1,7 @@
 # Deco
 
+> **Status:** the app described here is the first version. It is kept in [`archive/`](archive/README.md) and still builds and passes its tests from there, while a cross-platform rewrite (Tauri 2, SolidJS, Solid UI) is prepared.
+
 Read-only macOS desktop monitor for TP-Link Deco mesh Wi-Fi networks, powered by your Deco unit's local TMP-over-SSH control channel.
 
 Deco connects directly to a Deco unit on your LAN—no cloud relay and no demo data—and displays live mesh topology, connected clients, Wi-Fi radios, system health, speed test results, QoS bandwidth, parental control profiles, and message center alerts.
@@ -22,37 +24,37 @@ Deco connects directly to a Deco unit on your LAN—no cloud relay and no demo d
 The repository has three layers:
 
 ```text
-React UI (desktop/src)
+React UI (archive/desktop/src)
   ↕ Tauri IPC (8 commands + "snapshot" event)
-MeshHub (desktop/src-tauri)  ←→  macOS Keychain (credentials.rs)
+MeshHub (archive/desktop/src-tauri)  ←→  macOS Keychain (credentials.rs)
   ↕ mpsc Cmd / Ev channels
-Worker & Core (app/, crate `deco-desktop`) — strictly read-only
+Worker & Core (archive/app/, crate `deco-desktop`) — strictly read-only
   ↕ pydeco::DecoClient (reads only; `set` is never called)
-Router Protocol Crate (crates/pydeco, crate `pydeco` v0.2.0)
+Router Protocol Crate (archive/crates/pydeco, crate `pydeco` v0.2.0)
   ↕ OpenSSH -L forward (<deco-ip>:20001 → 127.0.0.1:20002)
 Deco unit TMP daemon
 ```
 
-- **`crates/pydeco/` (`pydeco` v0.2.0, Rust edition 2021, MIT)** — Standalone Rust port of [`mthsg/pydeco`](https://github.com/mthsg/pydeco) centralizing all live router interactions:
+- **`archive/crates/pydeco/` (`pydeco` v0.2.0, Rust edition 2021, MIT)** — Standalone Rust port of [`mthsg/pydeco`](https://github.com/mthsg/pydeco) centralizing all live router interactions:
   - `src/opcodes.rs` — Full v0.2.0 business-v2 registry (`73` `READ`, `66` `LIVE_CONFIRMED_READ`, `1` `PUSH` `client_notify` `0x4015`, `45` `WRITE` — `19` confirmed, `26` inferred), `op::*` constants, and lookup helpers.
   - `src/transport.rs` — OpenSSH `-L` tunnel (`20001` → `127.0.0.1:20002`, single-attempt auth, RAII `AskpassGuard` `0o700` cleanup), TMP type-5 / business-v2 framing, CRC-32, keep-alive echo, fragmentation reassembly, `ALLOC` token validation, and `CallRecord` audit log.
   - `src/client.rs` — `DecoClient` (`connect`, `get`, `get_op`, `raw`, `snapshot`, convenience shortcuts, and guarded `set` behind `WriteGuard`).
   - `src/discover.rs` — Passive `/24` LAN port-`20001` probe (`discover_decos`, `FoundDeco`, numeric IPv4 sort).
-- **`app/` (`deco-desktop`, Rust edition 2021)** — Core library crate and headless CLI helper, depending on `pydeco` (`../crates/pydeco`):
+- **`archive/app/` (`deco-desktop`, Rust edition 2021)** — Core library crate and headless CLI helper, depending on `pydeco` (`../crates/pydeco`):
   - `src/tmp.rs` — Thin re-export facade over `pydeco`.
   - `src/worker.rs` — Background `mpsc` worker loop performing strictly read-only pulls over `pydeco::DecoClient` (`DecoClient::set` is never called), plus discovery requests.
   - `src/state.rs` — Defensive TMP payload parsers, DFS mesh tree ordering, and formatting helpers.
   - `src/dto.rs` — Serializable `UiSnapshot` DTO sent over Tauri IPC.
   - `src/api.rs` — Re-exports `CallRecord`, `FoundDeco`, and `discover_decos` from `pydeco`, while keeping the earlier local LuCI HTTP protocol implementation as historical reference.
   - `src/main.rs` — Headless `--deco-find` LAN scanner CLI.
-- **`desktop/` (Tauri 2 + React 19 + TypeScript + Vite 8 + Chakra UI v3)** — Desktop application (`productName: "Deco"`, `identifier: "com.nayef.deco"`, window `960x640`, minimum `860x600`).
+- **`archive/desktop/` (Tauri 2 + React 19 + TypeScript + Vite 8 + Chakra UI v3)** — Desktop application (`productName: "Deco"`, `identifier: "com.nayef.deco"`, window `960x640`, minimum `860x600`).
 
 ## Prerequisites
 
 - **macOS** — Required for the native macOS Keychain credential store (`keyring` with `apple-native-keyring-store`).
 - **Rust toolchain** — `cargo` and `rustc` supporting Rust editions 2021 and 2024.
 - **Node.js 22.12+** (22.12+, 24+, or 26+, matching `vitest` and `vite`) and `npm`.
-- **OpenSSH `ssh` binary** — System `ssh` available on `PATH` (used by `crates/pydeco/src/transport.rs` for the `-L` tunnel to port `20001`).
+- **OpenSSH `ssh` binary** — System `ssh` available on `PATH` (used by `archive/crates/pydeco/src/transport.rs` for the `-L` tunnel to port `20001`).
 - **TP-Link Deco unit on your LAN** — Reachable on TCP port `20001`, along with your TP-Link account email and password.
 
 ## Quick Start
@@ -60,7 +62,7 @@ Deco unit TMP daemon
 ### Run the desktop app in development mode
 
 ```bash
-cd desktop
+cd archive/desktop
 npm install
 npm run tauri dev
 ```
@@ -70,7 +72,7 @@ On first launch, open **Services**, scan or enter your Deco unit's IP address, a
 ### Build a release desktop bundle
 
 ```bash
-cd desktop
+cd archive/desktop
 npm run tauri build
 ```
 
@@ -79,7 +81,7 @@ npm run tauri build
 Scan your local `/24` subnet for Deco units listening on port `20001` without sending any login attempts:
 
 ```bash
-cd app
+cd archive/app
 cargo run -- --deco-find
 ```
 
@@ -89,37 +91,37 @@ Run all six checks (121 automated tests total plus 11 visual screenshot baseline
 
 ```bash
 # pydeco router protocol crate tests (37 tests)
-cargo test --offline --manifest-path crates/pydeco/Cargo.toml
+cargo test --offline --manifest-path archive/crates/pydeco/Cargo.toml
 
 # Core Rust library tests & raw TMP-to-UiSnapshot parity contract (46 tests)
-cd app && cargo test --offline
+cd archive/app && cargo test --offline
 
 # Tauri backend and Keychain codec tests (10 tests)
-cargo test --offline --manifest-path desktop/src-tauri/Cargo.toml
+cargo test --offline --manifest-path archive/desktop/src-tauri/Cargo.toml
 
 # Frontend unit tests (23 Vitest tests)
-cd desktop && npm test
+cd archive/desktop && npm test
 
 # Frontend TypeScript check and production build
-cd desktop && npm run build
+cd archive/desktop && npm run build
 
 # Playwright E2E, raw TMP-to-UI parity & screenshot verification (5 tests, 11 baselines)
-cd desktop && npm run test:e2e
+cd archive/desktop && npm run test:e2e
 ```
 
-To intentionally refresh visual baselines after a UI change, run `cd desktop && npm run test:e2e:update` and inspect the updated PNGs in `desktop/e2e/__screenshots__/`. All six checks also run automatically on `macos-latest` in `.github/workflows/ci.yml`, uploading the Playwright HTML report and any screenshot diffs as artifacts.
+To intentionally refresh visual baselines after a UI change, run `cd archive/desktop && npm run test:e2e:update` and inspect the updated PNGs in `archive/desktop/e2e/__screenshots__/`. All six checks also run automatically on `macos-latest` in `.github/workflows/ci.yml`, uploading the Playwright HTML report and any screenshot diffs as artifacts.
 
 ## Security and Read-Only Design
 
-- **Centralized protocol crate, strictly read-only desktop app** — All live router communication lives in `crates/pydeco` over TMP-over-SSH. While the standalone `pydeco` crate provides guarded writes behind `WriteGuard { confirm, allow_unconfirmed }` for library consumers, the Deco desktop app (`app/src/worker.rs` + `desktop/`) remains strictly read-only: it uses only read-only opcodes (live tier + periodic detail/config tier with graceful optional-opcode degradation) after session allocation (`0x0001`), never calls `DecoClient::set`, and exposes no write operations, Wi-Fi edits, or unit reboots.
-- **Single-attempt authentication** — OpenSSH (`crates/pydeco/src/transport.rs`) runs with `NumberOfPasswordPrompts=1` and `PubkeyAuthentication=no` to respect the Deco unit's per-unit failed-login lockout counter. The password is passed to `ssh` via a temporary `0o700` ask-pass helper owned by an RAII `AskpassGuard` that removes it on every exit or error path.
-- **Keychain storage and secret isolation** — Saved logins live only in the macOS Keychain (`desktop/src-tauri/src/credentials.rs`, service `"Deco"`, account `"login"`). `MeshHub` caches only the non-secret `{ host, email }` pair in memory; passwords never enter `UiSnapshot`, Tauri events, `Debug` output, or call logs, and keychain errors map to fixed strings. Use **Forget saved login** on the Services screen to remove the Keychain entry.
-- **Minimal Tauri ACL and strict CSP** — `desktop/src-tauri/capabilities/default.json` allows only `core:default`, `opener:default`, and 8 application commands (`connect`, `disconnect`, `pull`, `discover`, `set_client_filter`, `saved_login`, `current_snapshot`, `forget_login`), with zero shell permissions. `desktop/src-tauri/tauri.conf.json` enforces a strict Content Security Policy (`default-src 'self'`, `connect-src ipc: http://ipc.localhost`, `object-src 'none'`, `frame-ancestors 'none'`).
+- **Centralized protocol crate, strictly read-only desktop app** — All live router communication lives in `archive/crates/pydeco` over TMP-over-SSH. While the standalone `pydeco` crate provides guarded writes behind `WriteGuard { confirm, allow_unconfirmed }` for library consumers, the Deco desktop app (`archive/app/src/worker.rs` + `archive/desktop/`) remains strictly read-only: it uses only read-only opcodes (live tier + periodic detail/config tier with graceful optional-opcode degradation) after session allocation (`0x0001`), never calls `DecoClient::set`, and exposes no write operations, Wi-Fi edits, or unit reboots.
+- **Single-attempt authentication** — OpenSSH (`archive/crates/pydeco/src/transport.rs`) runs with `NumberOfPasswordPrompts=1` and `PubkeyAuthentication=no` to respect the Deco unit's per-unit failed-login lockout counter. The password is passed to `ssh` via a temporary `0o700` ask-pass helper owned by an RAII `AskpassGuard` that removes it on every exit or error path.
+- **Keychain storage and secret isolation** — Saved logins live only in the macOS Keychain (`archive/desktop/src-tauri/src/credentials.rs`, service `"Deco"`, account `"login"`). `MeshHub` caches only the non-secret `{ host, email }` pair in memory; passwords never enter `UiSnapshot`, Tauri events, `Debug` output, or call logs, and keychain errors map to fixed strings. Use **Forget saved login** on the Services screen to remove the Keychain entry.
+- **Minimal Tauri ACL and strict CSP** — `archive/desktop/src-tauri/capabilities/default.json` allows only `core:default`, `opener:default`, and 8 application commands (`connect`, `disconnect`, `pull`, `discover`, `set_client_filter`, `saved_login`, `current_snapshot`, `forget_login`), with zero shell permissions. `archive/desktop/src-tauri/tauri.conf.json` enforces a strict Content Security Policy (`default-src 'self'`, `connect-src ipc: http://ipc.localhost`, `object-src 'none'`, `frame-ancestors 'none'`).
 
 ## Documentation
 
-- [`crates/pydeco/README.md`](crates/pydeco/README.md) — `pydeco` v0.2.0 Rust crate overview, module reference, usage examples, and MIT attribution.
-- [`desktop/README.md`](desktop/README.md) — Tauri frontend/backend development, testing, and build instructions.
+- [`archive/crates/pydeco/README.md`](archive/crates/pydeco/README.md) — `pydeco` v0.2.0 Rust crate overview, module reference, usage examples, and MIT attribution.
+- [`archive/desktop/README.md`](archive/desktop/README.md) — Tauri frontend/backend development, testing, and build instructions.
 - [`CLAUDE.md`](CLAUDE.md) — Engineering guide, repository layout, verification commands, and project invariants.
-- [`app/API.md`](app/API.md) — Deco service map and TMP-over-SSH opcode reference.
-- [`app/MECHANICS.md`](app/MECHANICS.md) — Reverse-engineered Deco iOS app rules, formatting formulas, and protocol notes.
+- [`archive/app/API.md`](archive/app/API.md) — Deco service map and TMP-over-SSH opcode reference.
+- [`archive/app/MECHANICS.md`](archive/app/MECHANICS.md) — Reverse-engineered Deco iOS app rules, formatting formulas, and protocol notes.
