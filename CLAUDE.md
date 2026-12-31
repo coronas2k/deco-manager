@@ -2,7 +2,7 @@
 
 Deco is a read-only monitor for TP-Link Deco mesh Wi-Fi, for macOS, Windows, Linux, Android and iOS. It talks to the router on the local network only.
 
-**Status: rewrite in preparation.** The first version (macOS, React, Chakra UI) is frozen in `archive/` and is the only code that runs today. The rewrite uses Tauri 2, SolidJS 2, Solid UI and a Rust core. Everything marked *planned* does not exist yet. Whoever builds it removes the mark in the same commit.
+**Status: rewrite started.** The first version (macOS, React, Chakra UI) is frozen in `archive/` and is still the only version that connects to a router. The rewrite uses Tauri 2, SolidJS 2, Solid UI and a Rust core. Everything marked *planned* does not exist yet. Whoever builds it removes the mark in the same commit.
 
 ## Sources of truth
 
@@ -26,8 +26,8 @@ The new connection code is written from the protocol specification, not from the
 
 | Path | Holds |
 |---|---|
-| `crates/pydeco/` *planned* | All contact with the router: discovery, SSH, framing, opcode list |
-| `crates/deco-core/` *planned* | Parsing, formatting and session rules. No Tauri, no network |
+| `crates/pydeco/` | All contact with the router. Holds the list of reads; discovery, SSH and framing are *planned* |
+| `crates/deco-core/` | Parsing, formatting and the snapshot type; session rules are *planned*. No Tauri, no network |
 | `src-tauri/` *planned* | Thin shell: window, commands, events, saved login. `gen/android` and `gen/apple` are committed |
 | `src/` *planned* | SolidJS app: `components/ui/` (Solid UI files, owned by us), `screens/`, `bindings/` (generated, never edited by hand) |
 | `e2e/` *planned* | Playwright tests and screenshots |
@@ -37,9 +37,16 @@ One Cargo workspace and one npm project, both at the root. Do not port the old L
 
 ## Commands
 
-### Rewrite *planned*
+### Rewrite
 
-Add the exact commands here when the scaffold creates them: Rust tests, frontend tests, type check and build, browser tests, type generation, development run.
+Run from the repository root.
+
+| Purpose | Command |
+|---|---|
+| Rust format and lint | `cargo fmt --all --check` and `cargo clippy --workspace --all-targets -- -D warnings` |
+| Rust tests, and type generation into `src/bindings/` | `cargo test --workspace` |
+
+*Planned*: frontend tests, type check and build, browser tests, development run.
 
 ### Archive
 

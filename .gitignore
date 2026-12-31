@@ -3,3 +3,8 @@ archive/app/target/
 archive/crates/pydeco/target/
 .cursor/
 .superpowers/
+/target/
+/dist/
+node_modules/
+/test-results/
+/playwright-report/
