@@ -236,8 +236,82 @@ test.describe("Wi-Fi", () => {
   })
 })
 
+test.describe("Internet", () => {
+  test("shows every value in order", async ({ page }) => {
+    await connected(page)
+    await show(page, "Internet")
+    await expect(main(page).getByRole("heading")).toHaveText([
+      "Connection",
+      "WAN port and address",
+      "Last speed test",
+      "Traffic and backup",
+    ])
+    expect(await rows(main(page))).toEqual([
+      "Status: Online",
+      "WAN: Dynamic IP · 203.0.113.42",
+      "Gateway: 203.0.113.1",
+      "DNS: 1.1.1.1 · 9.9.9.9",
+      "IPv6: On · dynamic_ip · 2001:db8::42",
+      "Secure DNS (DoH): On · Cloudflare",
+      "Fixed WAN Port: Auto · Linked port 0 · 4 ports",
+      "MAC Clone: Off",
+      "IPTV / VLAN: Off",
+      "DDNS: Off",
+      "Download: 942 Mbps",
+      "Upload: 419 Mbps",
+      "Latency: 12 ms",
+      "Score: 60 of 60",
+      "QoS bandwidth setting: Down 2.6 Gbps · Up 1.3 Gbps",
+      "DPI / AI-QoS: Off",
+      "Internet Backup: Off",
+      "VPN Client: Off",
+    ])
+    await expect(main(page)).toContainText("Download result: ≥ 50 Mbps")
+    await expect(main(page).getByRole("button")).toHaveCount(3)
+    for (const name of ["Copy WAN", "Copy Gateway", "Copy IPv6"]) {
+      await expect(main(page).getByRole("button", { name })).toBeVisible()
+    }
+  })
+
+  test("copies the address without the words around it", async ({ page }) => {
+    await connected(page)
+    await show(page, "Internet")
+    await page.evaluate(() => {
+      navigator.clipboard.writeText = async (text) => void Object.assign(window, { copied: text })
+    })
+    for (const [name, address] of [
+      ["WAN", "203.0.113.42"],
+      ["IPv6", "2001:db8::42"],
+    ]) {
+      await main(page).getByRole("button", { name: `Copy ${name}` }).click()
+      expect(await page.evaluate(() => (window as unknown as { copied: string }).copied)).toBe(address)
+    }
+  })
+
+  test("tells a speed test, none and no answer apart", async ({ page }) => {
+    const speedTest = main(page).locator("section", { has: page.getByRole("heading", { name: "Last speed test" }) })
+    const none = { speed_down: null, speed_up: null, speed_ping: null, speed_score: null, speed_when_unix: null }
+    await connected(page, { ...none, speedtest_label: "no result" })
+    await show(page, "Internet")
+    await expect(speedTest).toHaveText("Last speed test No resultRun a speed test in the TP-Link Deco app.")
+    await expect(speedTest.getByRole("button")).toHaveCount(0)
+    await emit(page, recordedSnapshot({ ...none, speedtest_label: "" }))
+    await expect(speedTest).toHaveText("Last speed test Not reported")
+    await emit(page, recordedSnapshot({ ...none, speedtest_label: "8 – 15 Mbps", speed_down: 9000, speed_up: 0, speed_ping: 0 }))
+    expect(await rows(speedTest)).toEqual(["Download: 9.0 Mbps", "Upload: --"])
+  })
+
+  test("names the state of the internet", async ({ page }) => {
+    await connected(page, { internet: "offline" })
+    await show(page, "Internet")
+    expect(await rows(main(page))).toContain("Status: Offline")
+    await emit(page, recordedSnapshot({ internet: "unreported" }))
+    expect(await rows(main(page))).toContain("Status: Not reported")
+  })
+})
+
 // What every one of these screens has to do. A new screen is added to this list.
-const SCREENS = ["Deco units", "Wi-Fi"]
+const SCREENS = ["Deco units", "Wi-Fi", "Internet"]
 
 const long = "Very-long-name-without-a-space-0123456789-0123456789-0123456789-01"
 const arabic = "الطابق الثالث"

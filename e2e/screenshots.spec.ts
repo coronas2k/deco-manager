@@ -1,5 +1,5 @@
 import type { UiSnapshot } from "../src/bindings/UiSnapshot.ts"
-import { connected, expect, recordedSnapshot, test, unit } from "./fixtures.ts"
+import { connected, expect, PULLED_AT, recordedSnapshot, signedOut, test, unit } from "./fixtures.ts"
 import { main, show } from "./pages.ts"
 
 type Shot = {
@@ -23,6 +23,9 @@ const withUpdate = recordedSnapshot().units.map((it) =>
   it.main ? it : { ...it, need_upgrade: true, new_version: "1.3.6 Build 26111812 Rel. 22591" },
 )
 
+/** Connected, but the router reported nothing. */
+const noAnswer: Partial<UiSnapshot> = { ...signedOut(), status: "connected", pulled_at_unix: PULLED_AT }
+
 const SHOTS: Shot[] = [
   { name: "overview-dark", appearance: "dark" },
   { name: "overview-light" },
@@ -42,6 +45,8 @@ const SHOTS: Shot[] = [
   { name: "units-detail-light", screen: "Deco units", row: "Study", changes: { units: withUpdate } },
   { name: "phone-units-light", size: [390, 844], screen: "Deco units", changes: { units: withUpdate } },
   { name: "wifi-dark", appearance: "dark", screen: "Wi-Fi" },
+  { name: "internet-dark", size: [960, 1000], appearance: "dark", screen: "Internet" },
+  { name: "not-reported-dark", size: [960, 1000], appearance: "dark", screen: "Internet", changes: noAnswer },
 ]
 
 for (const { name, size = [960, 640], appearance = "light", changes, tab, screen, row } of SHOTS) {
