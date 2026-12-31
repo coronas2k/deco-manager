@@ -17,7 +17,11 @@ mod frame;
 mod opcodes;
 mod router;
 mod search;
+#[cfg(any(test, feature = "simulator"))]
+pub mod simulator;
 mod ssh;
+#[cfg(test)]
+mod tests;
 
 pub use api::{CallRecord, Connector, Fingerprint, FoundDeco, Link, Login, SignedIn, Unit};
 pub use error::{AddressError, ConnectFailure, DiscoverError, LinkLost, PortCheckError};

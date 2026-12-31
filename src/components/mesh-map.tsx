@@ -172,7 +172,7 @@ function TreeList(props: MapProps & { root: MeshNode | null }) {
               <span class={["min-w-0 font-medium", INDENT[Math.min(node().column, INDENT.length) - 1]]}>
                 <RouterText text={unitTitle(node().unit.nickname, node().unit.main)} />
               </span>
-              <span class="shrink-0 text-muted-foreground">{rowCaption(props.snapshot, node().unit)}</span>
+              <span class="max-w-3/5 shrink-0 text-right text-muted-foreground">{rowCaption(props.snapshot, node().unit)}</span>
             </button>
           </li>
         )}
