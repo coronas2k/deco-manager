@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, feat/scaffold-cross-platform-app]
   pull_request:
 
 permissions:

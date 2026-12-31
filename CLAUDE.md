@@ -114,7 +114,7 @@ Run `npm --prefix archive/desktop ci` first. Never regenerate the archive's snap
 
 - Run every command above that covers what you changed, on the final code.
 - Show that the recorded replies still produce the archived results. List intended differences.
-- CI builds all five systems: iOS for the simulator on a macOS runner, without signing. It creates `gen/apple` on each run until that is committed. Compare screenshots on one system only.
+- CI builds all five systems on pull requests and on pushes to `main` and `feat/scaffold-cross-platform-app`: iOS for the simulator on a macOS runner, without signing. It creates `gen/apple` on each run until that is committed. Compare screenshots on one system only.
 - Check layout changes at phone and desktop sizes.
 - State what was not tried on a real Deco or a real device. Not proven yet: in-process SSH, whether reading messages (`0x4028`) marks them as read, and anything on Android, iOS or Windows.
 - Update this file and `README.md` in the commit that makes them out of date.
