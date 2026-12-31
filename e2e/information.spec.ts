@@ -1,0 +1,330 @@
+import AxeBuilder from "@axe-core/playwright"
+import type { Locator, Page } from "@playwright/test"
+import type { UiSnapshot } from "../src/bindings/UiSnapshot.ts"
+import { connected, expect, LOGIN, open, PULLED_AT, recordedSnapshot, signedOut, test, unit } from "./fixtures.ts"
+import { main, show, title } from "./pages.ts"
+
+const emit = (page: Page, snap: UiSnapshot) => page.evaluate((it) => window.__EMIT__(it), snap)
+
+/** Each row of the value lists as "label: value", from top to bottom. */
+const rows = (within: Locator) =>
+  within
+    .locator("dl > div")
+    .evaluateAll((all) =>
+      all.map((row) =>
+        ["dt", "dd"]
+          .map((it) => (row.querySelector(it) as HTMLElement).innerText.replace(/\s+/g, " ").replace(/— ?Not reported/, "—").trim())
+          .join(": "),
+      ),
+    )
+
+const details = (page: Page) => page.getByRole("region", { name: "Details" })
+const option = (page: Page, name: string | RegExp) => page.getByRole("option", { name })
+
+/** The connected app when the router reported nothing at all. */
+const nothing = (page: Page) =>
+  open(page, { snapshot: { ...signedOut(), status: "connected", pulled_at_unix: PULLED_AT }, login: LOGIN })
+
+test.describe("Deco units", () => {
+  test.use({ viewport: { width: 960, height: 640 } })
+
+  test("starts with all Decos: mesh, maintenance and firmware", async ({ page }) => {
+    await connected(page)
+    await show(page, "Deco units")
+    await expect(page.getByRole("option")).toHaveCount(4)
+    await expect(option(page, /^All Decos/)).toHaveAttribute("aria-selected", "true")
+    expect(await rows(details(page))).toEqual([
+      "Wireless backhaul: Off",
+      "Unit LEDs: On · Night mode 22:00–07:00",
+      "System time: Asia/Bahrain · UTC+03:00",
+      "Auto-update: Off",
+      "Scheduled reboot: On · Weekly (Sun) · 05:00",
+      "X55Pro: — · Up to date",
+      "BE63: — · Update 1.3.6 Build 26111812 Rel. 22591",
+    ])
+  })
+
+  test("shows every value of one Deco in order", async ({ page }) => {
+    await connected(page)
+    await show(page, "Deco units")
+    await option(page, /^Main Hall/).click()
+    await expect(details(page)).toContainText("Main · Online")
+    expect(await rows(details(page))).toEqual([
+      "Download: 28 Mbps",
+      "Upload: 4.2 Mbps",
+      "CPU: 14%",
+      "RAM: 50%",
+      "Connected through: Internet",
+      "Online clients: 1 Show clients",
+      "IP address: 192.168.68.1",
+      "MAC address: AA-11-22-33-44-01",
+      "Model: BE63",
+      "Hardware: 2.0",
+      "Firmware: 1.3.5 Build 26071712 Rel. 18941",
+      "Update: Up to date",
+    ])
+    await option(page, /^Loft/).click()
+    await expect(details(page)).toContainText("Satellite · Online")
+    const loft = await rows(details(page))
+    expect(loft).toContain("Connected through: Study")
+    expect(loft).toContain("Wireless signal: 2.4 GHz 2 · 5 GHz 3 · 6 GHz 2")
+    expect(loft.slice(0, 4)).toEqual(["Download: 0 kbps", "Upload: 0 kbps", "CPU: —", "RAM: —"])
+  })
+
+  test("marks an offline Deco and one with an update", async ({ page }) => {
+    const units = [
+      unit({ mac: "1", nickname: "Hall", main: true }),
+      unit({ mac: "2", nickname: "Garage", online: false, need_upgrade: true }),
+      unit({ mac: "3", nickname: "Attic", need_upgrade: true, new_version: "1.3.6" }),
+    ]
+    await connected(page, { units })
+    await show(page, "Deco units")
+    await expect(option(page, /^All Decos/)).toContainText("3 units, 2 updates")
+    await expect(option(page, /^Garage/)).toContainText("Offline")
+    await expect(option(page, /^Attic/)).toContainText("Update available")
+    await option(page, /^Garage/).click()
+    await expect(details(page)).toContainText("Satellite · Offline")
+    await option(page, /^Attic/).click()
+    expect(await rows(details(page))).toContain("Update Install it from the TP-Link Deco app.: Update 1.3.6")
+  })
+
+  test("indents by depth, four levels at most", async ({ page }) => {
+    const units = Array.from({ length: 7 }, (_, i) =>
+      unit({ mac: `${i}`, nickname: `Deco ${i}`, main: i === 0, depth: i, parent_mac: `${i - 1}` }),
+    )
+    await connected(page, { units })
+    await show(page, "Deco units")
+    const left = await page
+      .getByRole("option")
+      .evaluateAll((all) => all.map((it) => Math.round(it.firstElementChild!.getBoundingClientRect().left)))
+    expect(left.map((x) => x - left[0])).toEqual([0, 0, 16, 32, 48, 64, 64, 64])
+  })
+
+  test("moves through the list with the keyboard", async ({ page }) => {
+    await connected(page)
+    await show(page, "Deco units")
+    await option(page, /^All Decos/).focus()
+    await page.keyboard.press("ArrowDown")
+    await expect(option(page, /^Main Hall/)).toBeFocused()
+    await expect(option(page, /^Main Hall/)).toHaveAttribute("aria-selected", "true")
+    await expect(details(page).getByRole("heading").first()).toHaveText("Main Hall")
+    await page.keyboard.press("End")
+    await expect(option(page, /^Loft/)).toBeFocused()
+    await page.keyboard.press("ArrowDown")
+    await expect(option(page, /^Loft/)).toBeFocused()
+    await page.keyboard.press("Home")
+    await expect(details(page).getByRole("heading").first()).toHaveText("All Decos")
+    await expect(page.locator("[role=option][tabindex='0']")).toHaveCount(1)
+  })
+
+  test("keeps the choice and the focus during a refresh", async ({ page }) => {
+    await connected(page)
+    await show(page, "Deco units")
+    await option(page, /^Study/).click()
+    await option(page, /^Study/).focus()
+    const next = recordedSnapshot()
+    next.units[1].down_kbps = 50_000
+    await emit(page, next)
+    await expect(details(page)).toContainText("50 Mbps")
+    await expect(option(page, /^Study/)).toBeFocused()
+    await emit(page, recordedSnapshot({ units: next.units.slice(0, 1) }))
+    await expect(details(page).getByRole("heading").first()).toHaveText("Study")
+    await expect(details(page)).toContainText("No longer reported by the Deco")
+  })
+
+  test("opens the Deco that was chosen on the map, and its clients", async ({ page }) => {
+    await connected(page)
+    await main(page).getByRole("button", { name: /^Study/ }).click()
+    await expect(option(page, /^Study/)).toHaveAttribute("aria-selected", "true")
+    await page.getByRole("button", { name: "Show clients" }).click()
+    await expect(title(page)).toHaveText("Clients")
+  })
+
+  test("tells no units from units that were not reported", async ({ page }) => {
+    await nothing(page)
+    await show(page, "Deco units")
+    const list = main(page).locator(".split-view > :first-child")
+    await expect(list.locator("p")).toHaveText("Not reported")
+    await expect(details(page).locator("dd").filter({ hasText: /^Not reported$/ })).toHaveCount(5)
+    await emit(page, { ...signedOut(), status: "connected", pulled_at_unix: PULLED_AT, units_reported: true })
+    await expect(list.locator("p")).toHaveText("No Deco units are connected to this network.")
+  })
+
+  test("copies an address, and says so once", async ({ page, browserName }) => {
+    if (browserName === "chromium") await page.context().grantPermissions(["clipboard-read", "clipboard-write"])
+    await connected(page)
+    await show(page, "Deco units")
+    await option(page, /^Main Hall/).click()
+    await page.evaluate(() => {
+      const copied: string[] = []
+      Object.assign(window, { copied })
+      navigator.clipboard.writeText = async (text) => void copied.push(text)
+    })
+    await page.getByRole("button", { name: "Copy MAC address" }).click()
+    await expect(details(page).getByRole("status").filter({ hasText: "Copied" })).toHaveCount(1)
+    expect(await page.evaluate(() => (window as unknown as { copied: string[] }).copied)).toEqual(["AA-11-22-33-44-01"])
+    await page.clock.runFor(2100)
+    await expect(details(page).getByRole("status").filter({ hasText: "Copied" })).toHaveCount(0)
+  })
+
+  test("selects the address when it cannot be copied", async ({ page }) => {
+    await connected(page)
+    await show(page, "Deco units")
+    await option(page, /^Main Hall/).click()
+    await page.evaluate(() => {
+      navigator.clipboard.writeText = () => Promise.reject(new Error("refused"))
+    })
+    await page.getByRole("button", { name: "Copy IP address" }).click()
+    await expect(details(page).getByText("Could not copy")).toBeVisible()
+    expect(await page.evaluate(() => getSelection()?.toString())).toBe("192.168.68.1")
+  })
+
+  test("is one list and one screen for each Deco on a phone", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await connected(page)
+    await show(page, "Deco units")
+    await expect(page.getByRole("option")).toHaveCount(0)
+    const list = main(page).getByRole("list", { name: "Deco units" })
+    await expect(list.getByRole("button")).toHaveCount(4)
+    await list.getByRole("button", { name: /^Study/ }).click()
+    await expect(main(page).getByRole("heading").first()).toHaveText("Study")
+    await expect(title(page)).toBeFocused()
+    await page.getByRole("button", { name: "Back to Deco units" }).click()
+    await expect(list.getByRole("button", { name: /^Study/ })).toBeFocused()
+    await list.getByRole("button", { name: /^All Decos/ }).click()
+    await expect(main(page)).toContainText("Wireless backhaul")
+  })
+
+  test("keeps the chosen Deco when the window changes its size", async ({ page }) => {
+    await connected(page)
+    await show(page, "Deco units")
+    await option(page, /^Study/).click()
+    await page.setViewportSize({ width: 390, height: 844 })
+    await expect(main(page).getByRole("heading").first()).toHaveText("Study")
+    await page.getByRole("button", { name: "Back to Deco units" }).click()
+    await expect(main(page).getByRole("list", { name: "Deco units" })).toBeVisible()
+    await main(page).getByRole("button", { name: /^Loft/ }).click()
+    await page.setViewportSize({ width: 960, height: 640 })
+    await expect(option(page, /^Loft/)).toHaveAttribute("aria-selected", "true")
+  })
+})
+
+// What every one of these screens has to do. A new screen is added to this list.
+const SCREENS = ["Deco units"]
+
+const long = "Very-long-name-without-a-space-0123456789-0123456789-0123456789-01"
+const arabic = "الطابق الثالث"
+const html = '<b onclick="alert(1)">Hall</b>'
+
+/** Every text and every list has something difficult in it. */
+function difficult(): UiSnapshot {
+  const snap = recordedSnapshot()
+  const name = [long, arabic, html]
+  const text = Object.fromEntries(
+    Object.entries(snap).flatMap(([key, value]) =>
+      typeof value === "string" && !["status", "host", "error", "internet", "client_filter", "sync_summary"].includes(key)
+        ? [[key, `On · ${long} · ${arabic} · 2001:db8:aaaa:bbbb:cccc:dddd:eeee:ffff`]]
+        : [],
+    ),
+  )
+  const three = <T extends object>(list: T[], field: keyof T) => name.map((it) => ({ ...list[0], [field]: it }))
+  return {
+    ...snap,
+    ...text,
+    units: name.map((nickname, i) =>
+      unit({ mac: `02:00:00:00:00:0${i}`, nickname, main: i === 0, depth: i * 2, need_upgrade: true, new_version: long, down_kbps: 942_000 }),
+    ),
+    firmware_list: three(snap.firmware_list, "model"),
+    wifi_bands: three(snap.wifi_bands, "ssid"),
+    dhcp_leases: three(snap.dhcp_leases, "name"),
+    reservations: three(snap.reservations, "name"),
+    port_forwarding: three(snap.port_forwarding, "name"),
+    static_routes: three(snap.static_routes, "name"),
+    parental_profiles: three(snap.parental_profiles, "name"),
+    access_control_list: three(snap.access_control_list, "name"),
+    blocked_clients: three(snap.blocked_clients, "name"),
+    messages: three(snap.messages, "title"),
+  }
+}
+
+/** Opens the details of the first Deco where a phone shows only the list. */
+async function openFirst(page: Page, name: string): Promise<void> {
+  if (name !== "Deco units") return
+  const first = main(page).getByRole("button", { name: long })
+  if (await first.isVisible()) await first.click()
+  else await option(page, new RegExp(`^${long}`)).click()
+}
+
+for (const [width, height, touch] of [
+  [320, 568, true],
+  [390, 844, true],
+  [844, 390, true],
+  [680, 900, true],
+  [768, 1024, true],
+  [860, 600, false],
+  [960, 640, false],
+  [1440, 900, false],
+] as const) {
+  test.describe(`${width}x${height}`, () => {
+    test.use({ viewport: { width, height }, hasTouch: touch })
+
+    test("holds difficult text and stays inside the window", async ({ page }) => {
+      await open(page, { snapshot: difficult(), login: LOGIN })
+      for (const name of SCREENS) {
+        await show(page, name)
+        for (const step of ["first", "chosen"]) {
+          if (step === "chosen") await openFirst(page, name)
+          const found = await page.evaluate(() => {
+            const outside = [...document.querySelectorAll("main, main *")].filter((it) => {
+              const region = it.closest("[role=region]:has(table)")
+              if (region && region !== it) return false
+              const box = it.getBoundingClientRect()
+              return !it.closest(".sr-only") && box.width > 0 && box.right > innerWidth + 0.5
+            })
+            const small = [...document.querySelectorAll("main button, main [role=option]")].filter((it) => {
+              const box = it.getBoundingClientRect()
+              return box.width < 47.9 || box.height < 47.9
+            })
+            return {
+              outside: outside.slice(0, 5).map((it) => it.outerHTML.slice(0, 120)),
+              small: matchMedia("(pointer: coarse)").matches ? small.map((it) => it.outerHTML.slice(0, 120)) : [],
+              images: document.querySelectorAll("main [onclick]").length,
+            }
+          })
+          expect(found, `${name}, ${step}`).toEqual({ outside: [], small: [], images: 0 })
+        }
+      }
+    })
+  })
+}
+
+for (const appearance of ["light", "dark"]) {
+  for (const [width, height] of [
+    [960, 640],
+    [390, 844],
+  ]) {
+    test(`information has no accessibility errors in ${appearance} at ${width}`, async ({ page }) => {
+      test.slow()
+      await page.setViewportSize({ width, height })
+      await open(page, { snapshot: difficult(), login: LOGIN, appearance })
+      for (const name of SCREENS) {
+        await show(page, name)
+        for (const step of ["first", "chosen"]) {
+          if (step === "chosen") await openFirst(page, name)
+          const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze()
+          expect(violations.map((it) => `${name}: ${it.id}: ${it.nodes.map((node) => node.target).join(", ")}`)).toEqual([])
+        }
+      }
+    })
+  }
+}
+
+test("never shows an empty or a broken value", async ({ page }) => {
+  await page.setViewportSize({ width: 960, height: 640 })
+  await nothing(page)
+  for (const name of SCREENS) {
+    await show(page, name)
+    await expect(main(page)).not.toContainText(/undefined|null|NaN|\[object/)
+    for (const row of await rows(main(page))) expect(row, name).toMatch(/^.+: .+$/)
+  }
+})
