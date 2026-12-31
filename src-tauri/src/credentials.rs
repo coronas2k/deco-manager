@@ -10,49 +10,11 @@
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
+use deco_session::{SavedLogin, lock};
 use keyring_core::{CredentialStore, Entry, Error};
-use serde::{Deserialize, Serialize};
 
 const SERVICE: &str = "Deco";
 const ACCOUNT: &str = "login";
-
-#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct SavedLogin {
-    pub host: String,
-    pub email: String,
-    pub password: String,
-}
-
-impl std::fmt::Debug for SavedLogin {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("SavedLogin")
-            .field("password", &"redacted")
-            .finish_non_exhaustive()
-    }
-}
-
-impl SavedLogin {
-    fn is_complete(&self) -> bool {
-        !self.host.trim().is_empty() && !self.email.trim().is_empty() && !self.password.is_empty()
-    }
-}
-
-/// The part of the login that the interface may see.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, ts_rs::TS)]
-#[ts(export)]
-pub struct SavedLoginView {
-    pub host: String,
-    pub email: String,
-}
-
-impl From<SavedLogin> for SavedLoginView {
-    fn from(login: SavedLogin) -> Self {
-        Self {
-            host: login.host,
-            email: login.email,
-        }
-    }
-}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum StoreError {
@@ -117,7 +79,7 @@ impl<S: SecretStore> LoginStore<S> {
         if !login.is_complete() {
             return Err(StoreError::Incomplete);
         }
-        let _changing = crate::lock(&self.changing);
+        let _changing = lock(&self.changing);
         if ticket != self.ticket() {
             return Ok(());
         }
@@ -129,7 +91,7 @@ impl<S: SecretStore> LoginStore<S> {
 
     pub fn forget(&self) -> Result<(), StoreError> {
         self.forgotten.fetch_add(1, Ordering::SeqCst);
-        let _changing = crate::lock(&self.changing);
+        let _changing = lock(&self.changing);
         *self.unsaved() = None;
         match self.store.delete() {
             Ok(()) | Err(Error::NoEntry) => Ok(()),
@@ -138,7 +100,7 @@ impl<S: SecretStore> LoginStore<S> {
     }
 
     fn unsaved(&self) -> std::sync::MutexGuard<'_, Option<SavedLogin>> {
-        crate::lock(&self.unsaved)
+        lock(&self.unsaved)
     }
 }
 
@@ -151,7 +113,7 @@ pub struct SystemStore {
 
 impl SystemStore {
     fn entry(&self) -> Result<Entry, Error> {
-        let mut opened = crate::lock(&self.opened);
+        let mut opened = lock(&self.opened);
         let store = match &*opened {
             Some(store) => store,
             None => opened.insert(open()?),
@@ -202,6 +164,8 @@ fn open() -> Result<Arc<CredentialStore>, Error> {
 
 #[cfg(test)]
 pub mod tests {
+    use deco_session::SavedLoginView;
+
     use super::*;
 
     const SECRET: &str = "synthetic-secret";
@@ -222,21 +186,18 @@ pub mod tests {
     impl SecretStore for FakeStore {
         fn read(&self) -> Result<String, Error> {
             self.check()?;
-            crate::lock(&self.entry).clone().ok_or(Error::NoEntry)
+            lock(&self.entry).clone().ok_or(Error::NoEntry)
         }
 
         fn write(&self, secret: &str) -> Result<(), Error> {
             self.check()?;
-            *crate::lock(&self.entry) = Some(secret.into());
+            *lock(&self.entry) = Some(secret.into());
             Ok(())
         }
 
         fn delete(&self) -> Result<(), Error> {
             self.check()?;
-            crate::lock(&self.entry)
-                .take()
-                .map(drop)
-                .ok_or(Error::NoEntry)
+            lock(&self.entry).take().map(drop).ok_or(Error::NoEntry)
         }
     }
 

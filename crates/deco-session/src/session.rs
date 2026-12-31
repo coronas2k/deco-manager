@@ -18,7 +18,7 @@ use pydeco::{AddressError, ConnectFailure, DiscoverError, Fingerprint, Login, Si
 use pydeco::{CallRecord, Connector, Link, LinkLost, Read, ReadError};
 use tokio::sync::{mpsc, oneshot};
 
-use crate::credentials::SavedLogin;
+use crate::login::SavedLogin;
 
 /// While slow reads arrive, the screens get news about this often.
 const NEWS_EVERY: Duration = Duration::from_secs(2);
@@ -84,10 +84,8 @@ pub enum Command {
     Leave,
     /// The system paused the app. A system question does that too, so a running
     /// sign-in goes on, but its password waits for `Resumed`.
-    #[cfg_attr(not(target_os = "android"), allow(dead_code))]
     Suspended,
     /// The end of `Suspended`. The page may not have noticed either of them.
-    #[cfg_attr(not(target_os = "android"), allow(dead_code))]
     Resumed,
     Resume,
     Trust(String),

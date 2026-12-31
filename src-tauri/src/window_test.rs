@@ -20,11 +20,11 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use deco_session::SavedLogin;
+use deco_session::record::RecordFile;
 use pydeco::simulator::{Simulator, Timings};
 use tauri::async_runtime::block_on;
 
-use crate::credentials::SavedLogin;
-use crate::record::RecordFile;
 use crate::{Logins, app, on_event};
 
 #[test]

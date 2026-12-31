@@ -11,7 +11,7 @@ use pydeco::{Login, PortCheckError, Read, ReadError, SearchError, SignInError, S
 use pydeco::{Stop, Unit};
 use serde_json::{Map, Value};
 
-use crate::credentials::SavedLogin;
+use deco_session::{SavedLogin, lock};
 
 static REPLIES: LazyLock<Map<String, Value>> = LazyLock::new(|| {
     let text = include_str!("../../archive/desktop/e2e/fixtures/tmp-raw-payloads.json");
@@ -108,11 +108,11 @@ pub struct MemoryRecord(Mutex<Record>);
 
 impl RecordStore for MemoryRecord {
     fn load(&self) -> Result<Option<Record>, StorageError> {
-        Ok(Some(crate::lock(&self.0).clone()))
+        Ok(Some(lock(&self.0).clone()))
     }
 
     fn save(&self, record: &Record) -> Result<(), StorageError> {
-        *crate::lock(&self.0) = record.clone();
+        *lock(&self.0) = record.clone();
         Ok(())
     }
 }
@@ -123,15 +123,16 @@ mod tests {
 
     use deco_core::UiSnapshot;
 
+    use deco_session::{Command, Shell, session};
+
     use super::*;
-    use crate::session::{Command, Shell, session};
 
     #[derive(Clone, Default)]
     struct Screen(Arc<Mutex<Option<UiSnapshot>>>);
 
     impl Shell for Screen {
         fn show(&self, snapshot: UiSnapshot) {
-            *crate::lock(&self.0) = Some(snapshot);
+            *lock(&self.0) = Some(snapshot);
         }
 
         fn visible(&self) -> bool {
@@ -151,7 +152,7 @@ mod tests {
         tokio::spawn(task.run());
         handle.send(Command::Start(login())).await.expect("start");
         tokio::time::sleep(Duration::from_secs(5)).await;
-        let snapshot = crate::lock(&screen.0).clone().expect("a snapshot");
+        let snapshot = lock(&screen.0).clone().expect("a snapshot");
         assert_eq!(snapshot.status, "connected");
         assert_eq!(snapshot.internet, "online");
         assert_eq!(snapshot.units.len(), 3);

@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/deco-core", "crates/pydeco", "src-tauri"]
+members = ["crates/deco-core", "crates/deco-session", "crates/pydeco", "src-tauri"]
 exclude = ["archive"]
 
 [workspace.package]
@@ -13,6 +13,7 @@ publish = false
 # Every version is exact. Members refer to this table with `workspace = true`.
 [workspace.dependencies]
 deco-core = { path = "crates/deco-core" }
+deco-session = { path = "crates/deco-session" }
 pydeco = { path = "crates/pydeco" }
 
 base64 = "=0.23.1"

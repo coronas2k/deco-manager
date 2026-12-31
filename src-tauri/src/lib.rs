@@ -5,42 +5,33 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use deco_core::session::RecordStore;
-use deco_core::{NetData, UiFoundDeco, UiSnapshot};
-use pydeco::{Connector, SearchError};
+use deco_core::{UiFoundDeco, UiSnapshot};
+#[cfg(not(feature = "recorded-replies"))]
+use deco_session::record::RecordFile;
+use deco_session::{Command, Handle, SavedLogin, SavedLoginView, Shell};
+use deco_session::{arguments, connect_command, disconnected, lock};
 use tauri::async_runtime::{block_on, spawn, spawn_blocking};
 use tauri::{AppHandle, Emitter, Manager, RunEvent, State};
 use tokio::time::timeout;
 
-mod arguments;
 pub mod credentials;
-#[cfg_attr(feature = "recorded-replies", allow(dead_code))]
-mod record;
 #[cfg(feature = "recorded-replies")]
 mod recorded;
-mod session;
-#[cfg(test)]
-mod simulator_tests;
 #[cfg(all(test, target_os = "linux", not(feature = "recorded-replies")))]
 mod window_test;
 
+use credentials::LoginStore;
 #[cfg(not(test))]
 use credentials::SystemStore;
 /// No test touches the login store of the system.
 #[cfg(test)]
 use credentials::tests::FakeStore as SystemStore;
-use credentials::{LoginStore, SavedLogin, SavedLoginView};
-use session::{Command, Handle, Shell};
 
 /// Event that carries a new `UiSnapshot` to the interface.
 const SNAPSHOT_EVENT: &str = "snapshot";
 
 /// Time for the router to say goodbye before the app closes.
 const CLOSING_TIME: Duration = Duration::from_secs(5);
-
-const NO_SAVED_LOGIN: &str = "No login is saved. Type the password.";
-const OTHER_LOGIN: &str = "This is not the saved login. Type the password.";
-const NO_NETWORK: &str = "This device is not connected to a home network.";
-const SEARCH_BLOCKED: &str = "The system did not allow the search of the local network.";
 
 #[cfg(not(feature = "recorded-replies"))]
 type Deco = pydeco::Router;
@@ -97,10 +88,6 @@ impl Shell for AppShell {
     }
 }
 
-fn disconnected() -> UiSnapshot {
-    UiSnapshot::from_net(&NetData::default(), "disconnected", "", None, Vec::new())
-}
-
 #[tauri::command]
 fn current_snapshot(shown: State<Shown>) -> UiSnapshot {
     lock(&shown.0).clone()
@@ -122,41 +109,9 @@ async fn connect(
     email: String,
     password: Option<String>,
 ) -> Result<(), String> {
-    let host = arguments::address(&host)?;
-    let email = arguments::email(&email)?;
-    let command = match password {
-        Some(password) => {
-            let password = arguments::password(password)?;
-            Command::Connect {
-                login: SavedLogin {
-                    host,
-                    email,
-                    password,
-                },
-                save: Some(logins.ticket()),
-            }
-        }
-        None => Command::Connect {
-            login: same_login(load(&logins).await, &host, &email)?,
-            save: None,
-        },
-    };
+    let saved = load(&logins);
+    let command = connect_command(&host, &email, password, logins.ticket(), saved).await?;
     Ok(session.send(command).await?)
-}
-
-/// The saved login, if it is the one the user sees. Its password must not go to
-/// another address or account.
-fn same_login(
-    saved: Option<SavedLogin>,
-    host: &str,
-    email: &str,
-) -> Result<SavedLogin, &'static str> {
-    let same = |a: &str, b: &str| a.trim().to_lowercase() == b.to_lowercase();
-    match saved {
-        None => Err(NO_SAVED_LOGIN),
-        Some(login) if same(&login.host, host) && same(&login.email, email) => Ok(login),
-        Some(_) => Err(OTHER_LOGIN),
-    }
 }
 
 /// Ends the session and clears the data. The saved login stays.
@@ -168,15 +123,7 @@ async fn disconnect(session: State<'_, Handle>) -> Result<(), String> {
 /// Searches the local network. Sends no password.
 #[tauri::command]
 async fn discover(router: State<'_, Arc<Deco>>) -> Result<Vec<UiFoundDeco>, String> {
-    let found = router.search().await.map_err(|error| match error {
-        SearchError::NoNetwork => NO_NETWORK,
-        SearchError::Socket => SEARCH_BLOCKED,
-    })?;
-    let found = found.into_iter().map(|deco| UiFoundDeco {
-        ip: deco.address.to_string(),
-        model: deco.model.unwrap_or_default(),
-    });
-    Ok(found.collect())
+    Ok(deco_session::discover(router.inner().as_ref()).await?)
 }
 
 /// Hands the session to the TP-Link app, or frees it because a phone app left
@@ -236,13 +183,6 @@ async fn forget_login(logins: State<'_, Logins>) -> Result<(), String> {
     }
 }
 
-/// A panic while the lock was held cannot leave half a snapshot behind.
-fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
-    mutex
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner())
-}
-
 /// Starts the session and, with a saved login, one sign-in. The login store can
 /// wait for the user, so the session does not wait for the store.
 fn start(
@@ -255,7 +195,7 @@ fn start(
         app: app.clone(),
         logins: Arc::clone(&logins),
     };
-    let (session, task) = session::session(Arc::clone(&router), records, shell);
+    let (session, task) = deco_session::session(Arc::clone(&router), records, shell);
 
     app.manage(Shown(Mutex::new(disconnected())));
     app.manage(Closing {
@@ -280,9 +220,9 @@ fn record_store(_: &AppHandle) -> recorded::MemoryRecord {
 }
 
 #[cfg(not(feature = "recorded-replies"))]
-fn record_store(app: &AppHandle) -> record::RecordFile {
+fn record_store(app: &AppHandle) -> RecordFile {
     let folder = app.path().app_data_dir().ok();
-    record::RecordFile::new(folder)
+    RecordFile::new(folder)
 }
 
 /// The router has one session. It has to be free when the app is gone.
@@ -364,59 +304,4 @@ fn app<R: RecordStore + Send + 'static>(
         ])
         .build(tauri::generate_context!())
         .expect("error while starting Deco")
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn first_start_claims_nothing() {
-        let snapshot = disconnected();
-        assert_eq!(snapshot.status, "disconnected");
-        assert_eq!(snapshot.internet, "unreported");
-        assert!(!snapshot.units_reported && !snapshot.clients_reported);
-    }
-
-    /// The saved password goes only where it went before.
-    #[test]
-    fn a_saved_password_stays_with_its_address_and_email() {
-        let saved = || {
-            Some(SavedLogin {
-                host: "deco.lan".into(),
-                email: "person@example.com".into(),
-                password: "synthetic".into(),
-            })
-        };
-        assert!(same_login(saved(), "Deco.lan", "Person@example.com").is_ok());
-        let error = same_login(saved(), "192.0.2.9", "person@example.com");
-        assert_eq!(error, Err(OTHER_LOGIN));
-        let error = same_login(saved(), "deco.lan", "other@example.com");
-        assert_eq!(error, Err(OTHER_LOGIN));
-        let error = same_login(None, "deco.lan", "person@example.com");
-        assert_eq!(error, Err(NO_SAVED_LOGIN));
-    }
-
-    /// A name in only one of the two lists would never be read.
-    #[test]
-    fn the_plan_and_the_router_know_the_same_reads() {
-        let mut planned: Vec<_> = deco_core::reads::ReadCache::plan().collect();
-        let mut known: Vec<_> = pydeco::Read::ALL.iter().map(|read| read.name()).collect();
-        planned.sort_unstable();
-        known.sort_unstable();
-        assert_eq!(planned, known);
-    }
-
-    /// A read without a parser would be a request whose reply is thrown away.
-    #[test]
-    fn every_read_has_a_parser() {
-        for read in pydeco::Read::ALL {
-            let mut net = deco_core::NetData::default();
-            let empty = serde_json::json!({});
-            assert!(
-                deco_core::apply_reply(&mut net, read.name(), &empty),
-                "{read:?}"
-            );
-        }
-    }
 }

@@ -11,7 +11,7 @@ use pydeco::simulator::{Fault, PasswordAnswer, SessionAnswer, Simulator, short_t
 use tokio::sync::watch;
 use tokio::time::timeout;
 
-use crate::credentials::SavedLogin;
+use crate::SavedLogin;
 use crate::lock;
 use crate::record::{RecordFile, TestFolder};
 use crate::session::{Command, Handle, Shell, session, text};

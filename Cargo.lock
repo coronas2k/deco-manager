@@ -834,10 +834,9 @@ dependencies = [
  "android-native-keyring-store",
  "apple-native-keyring-store",
  "deco-core",
+ "deco-session",
  "keyring-core",
  "pydeco",
- "secrecy",
- "serde",
  "serde_json",
  "tauri",
  "tauri-build",
@@ -846,7 +845,6 @@ dependencies = [
  "tauri-plugin-window-state",
  "thiserror 2.0.28",
  "tokio",
- "ts-rs",
  "windows-native-keyring-store",
  "zbus-secret-service-keyring-store",
 ]
@@ -858,6 +856,19 @@ dependencies = [
  "base64 0.23.1",
  "serde",
  "serde_json",
+ "ts-rs",
+]
+
+[[package]]
+name = "deco-session"
+version = "0.2.0"
+dependencies = [
+ "deco-core",
+ "pydeco",
+ "secrecy",
+ "serde",
+ "serde_json",
+ "tokio",
  "ts-rs",
 ]
 

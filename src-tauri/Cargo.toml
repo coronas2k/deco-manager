@@ -20,16 +20,14 @@ tauri-build.workspace = true
 
 [dependencies]
 deco-core.workspace = true
+deco-session.workspace = true
 keyring-core.workspace = true
 pydeco.workspace = true
-secrecy.workspace = true
-serde.workspace = true
 serde_json.workspace = true
 tauri.workspace = true
 tauri-plugin-opener.workspace = true
 thiserror.workspace = true
 tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }
-ts-rs.workspace = true
 
 [dev-dependencies]
 pydeco = { workspace = true, features = ["simulator"] }
