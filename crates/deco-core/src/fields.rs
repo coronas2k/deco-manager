@@ -14,13 +14,23 @@ pub(crate) fn str_any(v: &Value, keys: &[&str]) -> String {
     String::new()
 }
 
+/// The same key is a number on one firmware and text on another
+/// (`docs/specifications/protocol/05-read-catalogue.md`, RD-080).
+fn number(v: &Value) -> Option<f64> {
+    v.as_f64()
+        .or_else(|| v.as_str().and_then(|s| s.trim().parse().ok()))
+        .filter(|n: &f64| n.is_finite())
+}
+
+pub(crate) fn integer(v: &Value) -> Option<i64> {
+    v.as_i64()
+        .or_else(|| v.as_str().and_then(|s| s.trim().parse().ok()))
+}
+
 pub(crate) fn int_any(v: &Value, keys: &[&str]) -> i64 {
-    for k in keys {
-        if let Some(n) = v.get(*k).and_then(|x| x.as_i64()) {
-            return n;
-        }
-    }
-    0
+    keys.iter()
+        .find_map(|k| v.get(*k).and_then(integer))
+        .unwrap_or(0)
 }
 
 pub(crate) fn bool_any(v: &Value, keys: &[&str]) -> Option<bool> {
@@ -100,8 +110,8 @@ pub(crate) fn lease_time_label(v: &Value) -> String {
 }
 
 pub(crate) fn format_minute_range(v: &Value) -> Option<String> {
-    let start = v.get("time_begin").and_then(Value::as_i64)?;
-    let end = v.get("time_end").and_then(Value::as_i64)?;
+    let start = v.get("time_begin").and_then(integer)?;
+    let end = v.get("time_end").and_then(integer)?;
     if !(0..=1440).contains(&start) || !(0..=1440).contains(&end) {
         return None;
     }
@@ -233,26 +243,21 @@ pub(crate) fn text_field(v: &Value, key: &str) -> Option<String> {
     if raw.is_empty() {
         return None;
     }
-    let looks_encoded = raw.len() >= 8
-        && raw
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '/' | '='));
-    if looks_encoded
-        && let Some(s) =
-            b64_field(v, key).filter(|s| !s.is_empty() && s.chars().all(|c| !c.is_control()))
-    {
-        return Some(s);
-    }
-    Some(raw.to_string())
+    (raw.len() >= 8)
+        .then(|| decode(raw))
+        .flatten()
+        .or_else(|| Some(raw.to_string()))
+}
+
+/// A field that is always encoded, such as a client name. Only text that
+/// cannot be Base64 stays as written, so a short name is decoded too.
+pub(crate) fn encoded_field(v: &Value, key: &str) -> Option<String> {
+    let raw = v.get(key)?.as_str()?.trim();
+    decode(raw).or_else(|| (!raw.is_empty()).then(|| raw.to_string()))
 }
 
 pub(crate) fn num_field(v: &Value, keys: &[&str]) -> Option<f64> {
-    keys.iter().find_map(|k| {
-        v.get(*k).and_then(|x| {
-            x.as_f64()
-                .or_else(|| x.as_str().and_then(|s| s.parse().ok()))
-        })
-    })
+    keys.iter().find_map(|k| v.get(*k).and_then(number))
 }
 
 pub(crate) fn str_field(v: &Value, key: &str) -> String {
@@ -262,21 +267,35 @@ pub(crate) fn str_field(v: &Value, key: &str) -> String {
         .to_string()
 }
 
-/// The router sends names and SSIDs in Base64.
-pub(crate) fn b64_field(v: &Value, key: &str) -> Option<String> {
-    let s = v.get(key).and_then(|x| x.as_str())?;
-    if s.is_empty() {
-        return None;
-    }
+/// Strict Base64: standard alphabet, full padding, valid UTF-8, no control
+/// characters. `None` means that the text was not encoded.
+fn decode(raw: &str) -> Option<String> {
     use base64::Engine;
-    let cleaned: String = s.chars().filter(|c| !c.is_whitespace()).collect();
-    let bytes = base64::engine::general_purpose::STANDARD
-        .decode(cleaned.as_bytes())
-        .ok()
-        .or_else(|| {
-            base64::engine::general_purpose::STANDARD
-                .decode(format!("{cleaned}==").as_bytes())
-                .ok()
-        })?;
-    Some(String::from_utf8_lossy(&bytes).trim().to_string())
+    let bytes = base64::engine::general_purpose::STANDARD.decode(raw).ok()?;
+    let text = String::from_utf8(bytes).ok()?;
+    let printable = |c: char| !c.is_control() || matches!(c, '\t' | '\n' | '\r');
+    let text = text.chars().all(printable).then(|| text.trim())?;
+    (!text.is_empty()).then(|| text.to_string())
+}
+
+/// The name of a unit. `custom` as the location points to the user's own name;
+/// the other locations are preset keys such as `living_room`.
+pub(crate) fn unit_name(v: &Value) -> String {
+    let own = || text_field(v, "custom_nickname");
+    let Some(location) = text_field(v, "nickname").filter(|l| l != "custom" || own().is_none())
+    else {
+        return own().unwrap_or_default();
+    };
+    let preset = location.starts_with(|c: char| c.is_ascii_lowercase())
+        && location
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_');
+    if !preset {
+        return location;
+    }
+    let words = location.split('_').filter(|word| !word.is_empty());
+    words
+        .map(|word| word[..1].to_ascii_uppercase() + &word[1..])
+        .collect::<Vec<_>>()
+        .join(" ")
 }

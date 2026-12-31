@@ -441,7 +441,7 @@ impl DetailData {
         if let Some(setting) = v.get("setting").filter(|s| s.is_object()) {
             let mode = str_any(setting, &["mode", "repeat_mode", "type"]);
             if !mode.is_empty() {
-                let day_name = setting.get("day").and_then(Value::as_i64).and_then(|d| {
+                let day_name = setting.get("day").and_then(integer).and_then(|d| {
                     ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
                         .get(d as usize)
                         .copied()
@@ -457,7 +457,7 @@ impl DetailData {
                 };
                 parts.push(pretty_mode);
             }
-            if let Some(mins) = setting.get("time").and_then(Value::as_i64) {
+            if let Some(mins) = setting.get("time").and_then(integer) {
                 if (0..=1440).contains(&mins) {
                     parts.push(format!("{:02}:{:02}", mins / 60, mins % 60));
                 }
@@ -879,10 +879,10 @@ impl DetailData {
             if !status.is_empty() {
                 parts.push(status.replace('_', " "));
             }
-            if let Some(score) = nq.get("score").and_then(Value::as_i64) {
+            if let Some(score) = nq.get("score").and_then(integer) {
                 parts.push(format!("Score {score}"));
             }
-            if let Some(issues) = nq.get("issue_count").and_then(Value::as_i64) {
+            if let Some(issues) = nq.get("issue_count").and_then(integer) {
                 parts.push(if issues == 0 {
                     "No issues".into()
                 } else if issues == 1 {

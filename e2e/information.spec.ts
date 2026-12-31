@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright"
 import type { Locator, Page } from "@playwright/test"
+import { readFileSync } from "node:fs"
 import type { UiSnapshot } from "../src/bindings/UiSnapshot.ts"
 import { connected, expect, LOGIN, open, PULLED_AT, recordedSnapshot, signedOut, test, unit } from "./fixtures.ts"
 import { main, show, title } from "./pages.ts"
@@ -209,8 +210,324 @@ test.describe("Deco units", () => {
   })
 })
 
+/** Where the text of each section starts: its heading, then its rows, or the one sentence in their place. */
+const sections = (page: Page) =>
+  main(page)
+    .locator("section")
+    .evaluateAll((all) => all.map((it) => (it as HTMLElement).innerText.replace(/\s+/g, " ").trim()))
+
+test.describe("Wi-Fi", () => {
+  test("shows networks, bands and radio in order", async ({ page }) => {
+    await connected(page)
+    await show(page, "Wi-Fi")
+    await expect(main(page).getByRole("heading")).toHaveText(["Networks", "Bands", "Radio behaviour"])
+    expect(await rows(main(page))).toEqual([
+      "Main: Home Mesh",
+      "Guest: Off · Home Mesh_Guest",
+      "IoT: Off · Home Mesh_IoT",
+      "MLO: Off · Home Mesh_MLO · 5 GHz, 6 GHz",
+      "2.4 GHz: Home Mesh · ch 2 · 40MHz",
+      "5 GHz: Home Mesh · ch 48 · 160MHz",
+      "6 GHz: Home Mesh 6Ghz · ch 69 · 320MHz",
+      "Fast Roaming (802.11r): On",
+      "Beamforming: On",
+      "Client Isolation: Off",
+    ])
+    await expect(page.locator("body")).not.toContainText(/password/i)
+  })
+
+  test("says once that the bands are missing", async ({ page }) => {
+    await nothing(page)
+    await show(page, "Wi-Fi")
+    expect((await rows(main(page))).filter((it) => it.startsWith("Bands"))).toEqual(["Bands: Not reported"])
+  })
+})
+
+test.describe("Internet", () => {
+  test("shows every value in order", async ({ page }) => {
+    await connected(page)
+    await show(page, "Internet")
+    await expect(main(page).getByRole("heading")).toHaveText([
+      "Connection",
+      "WAN port and address",
+      "Last speed test",
+      "Traffic and backup",
+    ])
+    expect(await rows(main(page))).toEqual([
+      "Status: Online",
+      "WAN: Dynamic IP · 203.0.113.42",
+      "Gateway: 203.0.113.1",
+      "DNS: 1.1.1.1 · 9.9.9.9",
+      "IPv6: On · dynamic_ip · 2001:db8::42",
+      "Secure DNS (DoH): On · Cloudflare",
+      "Fixed WAN Port: Auto · Linked port 0 · 4 ports",
+      "MAC Clone: Off",
+      "IPTV / VLAN: Off",
+      "DDNS: Off",
+      "Download: 942 Mbps",
+      "Upload: 419 Mbps",
+      "Latency: 12 ms",
+      "Score: 60 of 60",
+      "QoS bandwidth setting: Down 2.6 Gbps · Up 1.3 Gbps",
+      "DPI / AI-QoS: Off",
+      "Internet Backup: Off",
+      "VPN Client: Off",
+    ])
+    await expect(main(page)).toContainText("Download result: ≥ 50 Mbps")
+    await expect(main(page).getByRole("button")).toHaveCount(3)
+    for (const name of ["Copy WAN", "Copy Gateway", "Copy IPv6"]) {
+      await expect(main(page).getByRole("button", { name })).toBeVisible()
+    }
+  })
+
+  test("copies the address without the words around it", async ({ page }) => {
+    await connected(page)
+    await show(page, "Internet")
+    await page.evaluate(() => {
+      navigator.clipboard.writeText = async (text) => void Object.assign(window, { copied: text })
+    })
+    for (const [name, address] of [
+      ["WAN", "203.0.113.42"],
+      ["IPv6", "2001:db8::42"],
+    ]) {
+      await main(page).getByRole("button", { name: `Copy ${name}` }).click()
+      expect(await page.evaluate(() => (window as unknown as { copied: string }).copied)).toBe(address)
+    }
+  })
+
+  test("tells a speed test, none and no answer apart", async ({ page }) => {
+    const speedTest = main(page).locator("section", { has: page.getByRole("heading", { name: "Last speed test" }) })
+    const none = { speed_down: null, speed_up: null, speed_ping: null, speed_score: null, speed_when_unix: null }
+    await connected(page, { ...none, speedtest_label: "no result" })
+    await show(page, "Internet")
+    await expect(speedTest).toHaveText("Last speed test No resultRun a speed test in the TP-Link Deco app.")
+    await expect(speedTest.getByRole("button")).toHaveCount(0)
+    await emit(page, recordedSnapshot({ ...none, speedtest_label: "" }))
+    await expect(speedTest).toHaveText("Last speed test Not reported")
+    await emit(page, recordedSnapshot({ ...none, speedtest_label: "8 – 15 Mbps", speed_down: 9000, speed_up: 0, speed_ping: 0 }))
+    expect(await rows(speedTest)).toEqual(["Download: 9.0 Mbps", "Upload: --"])
+  })
+
+  test("names the state of the internet", async ({ page }) => {
+    await connected(page, { internet: "offline" })
+    await show(page, "Internet")
+    expect(await rows(main(page))).toContain("Status: Offline")
+    await emit(page, recordedSnapshot({ internet: "unreported" }))
+    expect(await rows(main(page))).toContain("Status: Not reported")
+  })
+})
+
+test.describe("Local network", () => {
+  const cells = (page: Page, name: string) =>
+    main(page)
+      .getByRole("table", { name })
+      .locator("tr")
+      .evaluateAll((all) => all.map((row) => [...row.children].map((it) => it.textContent)))
+
+  test("shows the router and four tables", async ({ page }) => {
+    await connected(page)
+    await show(page, "Local network")
+    expect(await rows(main(page))).toEqual([
+      "LAN IP: 192.168.68.1 · 255.255.252.0",
+      "DHCP Pool: 192.168.68.50 – 192.168.71.250 · GW 192.168.68.1",
+      "UPnP: On",
+      "SIP ALG: On",
+    ])
+    await expect(main(page).getByRole("columnheader")).toHaveCount(17)
+    expect(await cells(page, "DHCP leases")).toEqual([
+      ["Name", "IP", "MAC", "Lease"],
+      ["Workstation ETH", "192.168.68.81", "20-43-A8-C7-62-2B", expect.stringMatching(/12/)],
+    ])
+    expect(await cells(page, "DHCP reservations")).toEqual([
+      ["Name", "IP", "MAC"],
+      ["Workstation ETH", "192.168.68.81", "20-43-A8-C7-62-2B"],
+    ])
+    expect(await cells(page, "Port forwarding")).toEqual([
+      ["Service", "Protocol", "External", "Internal", "Status"],
+      ["WireGuard", "UDP", "51820", "192.168.68.81:51820", "Enabled"],
+    ])
+    expect(await cells(page, "Static routes")).toEqual([
+      ["Name", "Network", "Gateway", "Interface", "Status"],
+      ["Lab Subnet", "10.20.0.0 / 255.255.255.0", "192.168.68.254", "LAN", "Enabled"],
+    ])
+  })
+
+  test("falls back to the plain address and to a dash", async ({ page }) => {
+    const [rule] = recordedSnapshot().port_forwarding
+    await connected(page, {
+      lan_config: "",
+      lan: "10.0.0.1",
+      port_forwarding: [{ ...rule, enabled: false }, { ...rule, protocol: "", enabled: null }],
+    })
+    await show(page, "Local network")
+    expect(await rows(main(page))).toContain("LAN IP: 10.0.0.1")
+    const rules = await cells(page, "Port forwarding")
+    expect(rules[1].at(-1)).toBe("Disabled")
+    expect([rules[2][1], rules[2].at(-1)]).toEqual(["—", "—"])
+  })
+
+  test("tells an empty table from one that was not reported", async ({ page }) => {
+    await nothing(page)
+    await show(page, "Local network")
+    expect((await sections(page)).slice(1)).toEqual([
+      "DHCP leases Not reported",
+      "DHCP reservations Not reported",
+      "Port forwarding Not reported",
+      "Static routes Not reported",
+    ])
+    await emit(
+      page,
+      recordedSnapshot({ dhcp_leases: [], reservations: [], port_forwarding: [], static_routes: [] }),
+    )
+    await expect(main(page)).toContainText("No static routes")
+    await expect(main(page).getByRole("table")).toHaveCount(0)
+    expect((await sections(page)).slice(1)).toEqual([
+      "DHCP leases 0 No active DHCP leases",
+      "DHCP reservations 0 No address reservations",
+      "Port forwarding 0 No port forwarding rules",
+      "Static routes 0 No static routes",
+    ])
+  })
+
+  test("scrolls a wide table by keyboard, and only the table", async ({ page }) => {
+    const [route] = recordedSnapshot().static_routes
+    for (const [width, height] of [
+      [860, 600],
+      [390, 844],
+    ]) {
+      await page.setViewportSize({ width, height })
+      await connected(page, { static_routes: [{ ...route, name: "Lab", interface: "a-very-long-interface-name-for-a-bridge-0123456789" }] })
+      await show(page, "Local network")
+      const region = main(page).getByRole("region", { name: "Static routes" })
+      await expect(region).toHaveAttribute("tabindex", "0")
+      await region.focus()
+      await page.keyboard.press("ArrowRight")
+      await page.clock.runFor(500)
+      await expect.poll(() => region.evaluate((it) => it.scrollLeft)).toBeGreaterThan(0)
+      expect(await main(page).evaluate((it) => it.scrollWidth <= it.clientWidth)).toBe(true)
+    }
+  })
+})
+
+test.describe("Security", () => {
+  test("shows all rows and three lists in order", async ({ page }) => {
+    await connected(page)
+    await show(page, "Security")
+    await expect(main(page).getByRole("heading")).toHaveText([
+      "Protection",
+      "Family",
+      "Parental profiles 1",
+      "Access control",
+      "Access control list 1",
+      "Blocked clients 1",
+    ])
+    expect(await rows(main(page))).toEqual([
+      "HomeShield: Web · IoT",
+      "Network Quality: Channels optimal · 3 alerts (upnp, wps, firmware ver)",
+      "Parental controls: Kids",
+      "Family Time: Off",
+      "Family Care: No profiles",
+      "Kids 2 devices · Filter: teen · Time limits, Bedtime: Active",
+      "Access Control: Block list · Guest isolated",
+      expect.stringMatching(/^Workstation ETH PC · 20-43-A8-C7-62-2B: Listed$/),
+      "Unknown Phone Phone · DE-AD-BE-EF-00-11: Blocked",
+    ])
+  })
+
+  test("shows a paused profile and names what has no name", async ({ page }) => {
+    const snap = recordedSnapshot()
+    await connected(page, {
+      parental_profiles: [
+        { ...snap.parental_profiles[0], name: "", internet_blocked: true, client_count: 0, filter_level: "", time_limits_enabled: false, bed_time_enabled: false },
+      ],
+      blocked_clients: [{ name: "", kind: "", mac: "AA-BB-CC-DD-EE-FF" }],
+    })
+    await show(page, "Security")
+    const all = await rows(main(page))
+    expect(all).toContain("Unnamed profile: Paused")
+    expect(all).toContain("Unknown device AA-BB-CC-DD-EE-FF: Blocked")
+  })
+
+  test("tells empty lists from lists that were not reported", async ({ page }) => {
+    await nothing(page)
+    await show(page, "Security")
+    const lists = async () => (await sections(page)).filter((_, i) => [2, 4, 5].includes(i))
+    expect(await lists()).toEqual([
+      "Parental profiles Not reported",
+      "Access control list Not reported",
+      "Blocked clients Not reported",
+    ])
+    await emit(page, recordedSnapshot({ parental_profiles: [], access_control_list: [], blocked_clients: [] }))
+    await expect(main(page)).toContainText("No blocked clients")
+    expect(await lists()).toEqual([
+      "Parental profiles 0 No parental control profiles",
+      "Access control list 0 No access control entries",
+      "Blocked clients 0 No blocked clients",
+    ])
+  })
+})
+
+test.describe("Messages", () => {
+  const NOTE = /^Read-only\. Approving requests stays in the Deco mobile app\./
+
+  test("shows each message with its title in words", async ({ page }) => {
+    await connected(page)
+    await show(page, "Messages")
+    const items = main(page).getByRole("listitem")
+    await expect(items).toHaveCount(2)
+    await expect(items.nth(0)).toContainText("New device joined")
+    await expect(items.nth(0)).toContainText("Unread")
+    await expect(items.nth(0)).toContainText("Studio Tablet joined the network")
+    await expect(items.nth(1)).toContainText("Firmware update available")
+    await expect(items.nth(1)).not.toContainText("Unread")
+    await expect(main(page).getByRole("button")).toHaveCount(0)
+    await expect(main(page).getByText(NOTE)).toBeVisible()
+  })
+
+  test("leaves out a time and a detail that are missing", async ({ page }) => {
+    await connected(page, { messages: [{ title: "", detail: "", time_unix: 0, read: true }] })
+    await show(page, "Messages")
+    await expect(main(page).getByRole("listitem")).toHaveText("Message")
+  })
+
+  test("tells no answer, a count without text, and no messages apart", async ({ page }) => {
+    await nothing(page)
+    await show(page, "Messages")
+    await expect(main(page)).toContainText("Not reported")
+    await expect(main(page).getByText(NOTE)).toBeVisible()
+    await emit(page, recordedSnapshot({ messages: [], message_count: 3 }))
+    await expect(main(page)).toContainText("3 messagesThe Deco reported a count but no text.")
+    await expect(main(page).getByText(NOTE)).toBeVisible()
+    await emit(page, recordedSnapshot({ messages: [], message_count: 0 }))
+    await expect(main(page)).toContainText("No messages")
+    await expect(main(page).getByText(NOTE)).toBeVisible()
+  })
+})
+
+test.describe("About", () => {
+  test("shows the version and how the app reads, in every state", async ({ page }) => {
+    const { version } = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { version: string }
+    await open(page, { snapshot: signedOut() })
+    await show(page, "About")
+    expect(await rows(main(page))).toEqual([
+      `Version: ${version}`,
+      "Data source: TMP channel over SSH",
+      "Writes: None",
+      "Refresh: On connect, every 15 s (auto-refresh on), and on Refresh data now",
+    ])
+    await expect(main(page)).toContainText("Deco shows information from your router. It cannot change router settings.")
+  })
+
+  test("follows the choice for auto-refresh", async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("deco-auto-refresh", "off"))
+    await connected(page)
+    await show(page, "About")
+    expect(await rows(main(page))).toContain("Refresh: On connect and on Refresh data now (auto-refresh off)")
+  })
+})
+
 // What every one of these screens has to do. A new screen is added to this list.
-const SCREENS = ["Deco units"]
+const SCREENS = ["Deco units", "Wi-Fi", "Internet", "Local network", "Security", "Messages", "About"]
 
 const long = "Very-long-name-without-a-space-0123456789-0123456789-0123456789-01"
 const arabic = "الطابق الثالث"
@@ -318,6 +635,23 @@ for (const appearance of ["light", "dark"]) {
     })
   }
 }
+
+test("scrolls a long screen by keyboard", async ({ page }) => {
+  await page.setViewportSize({ width: 860, height: 600 })
+  await connected(page)
+  for (const name of ["Wi-Fi", "Security"]) {
+    await show(page, name)
+    await expect(main(page)).toHaveAttribute("tabindex", "0")
+    await page.getByRole("button", { name: "Refresh data now" }).focus()
+    await page.keyboard.press("Tab")
+    await expect(main(page)).toBeFocused()
+    await page.keyboard.press("End")
+    await page.clock.runFor(500)
+    await expect.poll(() => main(page).evaluate((it) => it.scrollTop)).toBeGreaterThan(0)
+  }
+  await show(page, "About")
+  await expect(main(page)).toHaveAttribute("tabindex", "-1")
+})
 
 test("never shows an empty or a broken value", async ({ page }) => {
   await page.setViewportSize({ width: 960, height: 640 })
