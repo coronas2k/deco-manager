@@ -8,12 +8,12 @@ This folder tells the implementing agent what to build: layout, tokens, componen
 
 | File | Read it for |
 |---|---|
-| [01-reference-analysis.md](01-reference-analysis.md) | What we adopt, adapt and reject from each reference image, and what changes from today's UI |
+| [01-reference-analysis.md](01-reference-analysis.md) | What we adopt, adapt and reject from each reference image |
 | [02-foundations.md](02-foundations.md) | Colour, type, spacing, motion tokens as CSS variables; measured contrast; icon inventory |
-| [03-layout-and-navigation.md](03-layout-and-navigation.md) | Window shell, breakpoints, navigation, phone layout, old-to-new mapping of every field |
+| [03-layout-and-navigation.md](03-layout-and-navigation.md) | Window shell, breakpoints, navigation, phone layout |
 | [04-components.md](04-components.md) | Every shared component: anatomy, sizes, states, keyboard, screen reader |
 | [05-screens.md](05-screens.md) | Each screen: wireframes, field order, data path, format, wording, states; "Needs new data" |
-| [06-accessibility-and-testing.md](06-accessibility-and-testing.md) | WCAG requirements, acceptance criteria (UI-###), e2e changes, screenshot list |
+| [06-accessibility-and-testing.md](06-accessibility-and-testing.md) | WCAG requirements, acceptance criteria (UI-###), tests, screenshot list |
 | [07-web.md](07-web.md) | What differs in a browser: where the login is kept, "Server not reachable", keys and Back |
 
 ## Principles
@@ -28,7 +28,7 @@ This folder tells the implementing agent what to build: layout, tokens, componen
 ## How to use it
 
 1. Build tokens (02), then the shell for both desktop and phone (03), then components (04), then screens in this order: Connection, Overview, Clients, Deco units, the rest.
-2. Data paths are written `snap.field`, matching `UiSnapshot` in `desktop/src/lib/types.ts`. `login.*` is `SavedLogin` in `desktop/src/lib/mesh.ts`, `found[].*` is `FoundUnit`.
+2. Data paths are written `snap.field`, matching `UiSnapshot` in `src/bindings/UiSnapshot.ts`. `login.*` is `SavedLoginView`, `found[].*` is `UiFoundDeco`.
 3. Views read the connection state from the state function only, so that every state can be tested with a fixture (03, "Connection contract").
 4. If this spec and `CLAUDE.md` disagree, `CLAUDE.md` wins. Report the conflict. It already reflects the confirmed decisions below.
 5. Pixel values are CSS pixels. Root font size is 16px. Write text sizes in `rem`, so that they can follow the system's text size.
@@ -36,18 +36,18 @@ This folder tells the implementing agent what to build: layout, tokens, componen
 
 ## Hard limits for the implementer
 
-- The app calls only the ten commands that `CLAUDE.md` lists in rule 5. Three of them, pause session, resume session and trust new host key, came with the rewrite (decision 4).
+- The app calls only the ten commands that `CLAUDE.md` lists in rule 5.
 - No password is ever displayed, returned to the UI, or mentioned as "hidden". There is no Wi-Fi password row.
 - Strict CSP stays: fonts, icons and images are bundled. Icons are inline SVG.
-- Formatting follows `app/MECHANICS.md` and `desktop/src/lib/format.ts`: kbps, Mbps, Gbps with a divisor of 1000.
+- Formatting follows `docs/MECHANICS.md`, in `src/lib/format.ts`: kbps, Mbps, Gbps with a divisor of 1000.
 
 ## Confirmed decisions
 
 | # | Subject | Decision |
 |---|---|---|
 | 1 | Public IP address | Always shown in full. There is no Show or Hide control. |
-| 2 | Speed test format | The live-rate format, `rateLabel`: `942 Mbps`. Zero stays "--". This replaces the earlier two-decimal rule. |
+| 2 | Speed test format | The live-rate format, `rateLabel`: `942 Mbps`. Zero stays "--". |
 | 3 | Clients screen | A list with a detail pane. All 7 sort keys stay, in a "Sort by" menu. |
-| 4 | New commands | Pause session, resume session and trust new host key are allowed, with the connection rewrite. None of them writes a router setting. |
+| 4 | New commands | Pause session, resume session and trust new host key are allowed. None of them writes a router setting. |
 | 5 | Network screen | Split into Internet and Local network, giving 10 destinations. |
 | 6 | Big Download and Upload figures | The main Deco's own reading, `down_kbps` and `up_kbps` of the unit with `main` true. The label says so. |

@@ -79,7 +79,7 @@ Height: below 640px only the content scrolls. At 860x600 Overview shows verdict,
 | | Connection | "Connection" or "Connection, needs attention" | 8px dot, `--warn` or `--destructive`, when the state is not connected, connecting or signed out | Ctrl+9 |
 | | About | About | | Ctrl+0 |
 
-- **Start screen:** Connection when there is no saved login. With a saved login, start on Overview, which shows "Connecting" (today's app starts on Services and jumps later; the new one does not jump).
+- **Start screen:** Connection when there is no saved login. With a saved login, start on Overview, which shows "Connecting".
 - After a successful manual Connect from the Connection screen, go to Overview once. Never navigate on later refreshes or on failure.
 - All items stay usable when signed out. Data screens then show the "Not connected" empty state (C-13).
 - Links inside screens (for example "All clients") call the same navigation function. There are no URLs.
@@ -112,7 +112,7 @@ In a browser there is one more state, "Server not reachable" ([07](07-web.md#ser
 
 One pure function `connectionView(snap, local, now)` decides the state. Everything else reads its result. First match wins.
 
-| Order | State | Condition today |
+| Order | State | Condition |
 |---|---|---|
 | 1 | Locked, paused, waiting, not reachable, identity changed, unsupported | `snap.connection.state` says so |
 | 2 | Connecting | `snap.status` is `connecting`, or a phone app came back to the screen and waits for its connection |
@@ -124,7 +124,7 @@ One pure function `connectionView(snap, local, now)` decides the state. Everythi
 
 - Evaluate "stale" every 5 s with one timer. Auto-refresh stops while the window is hidden, so when it becomes visible again, refresh first and wait 5 s before showing "Out of date".
 - `snap.sync_summary` not empty is a separate notice (C-14) and can appear together with Connected.
-- Data is kept on Failed: only Disconnect clears it (`desktop/src-tauri/src/lib.rs`). "There is data" means `snap.pulled_at_unix` is not null.
+- Data is kept on Failed: only Disconnect clears it. "There is data" means `snap.pulled_at_unix` is not null.
 - `snap.error` is shown as it is. Do not parse it to guess a state.
 
 ## Connection contract
@@ -146,112 +146,6 @@ The types are `UiConnection` and `UiConnectionState` in `src/bindings/`.
 | `trust_host_key` | "Trust this Deco" | Must send the fingerprint that was shown, so another key cannot be accepted by accident |
 
 These are local session decisions, not router writes. The user approved them (README, decision 4) and `CLAUDE.md` lists them. A command that is refused answers with a sentence, which the danger banner "The app could not do that" shows (C-14).
-
-## Old-to-new mapping
-
-Every value on today's nine screens. "Overview" and so on are the new screens; details are in [05](05-screens.md).
-
-### From the shell
-
-| Today | Data | New place |
-|---|---|---|
-| Sidebar status text and dot | `snap.status`, `snap.host` | Page bar (state); sidebar footer (host) |
-| "Updated HH:MM:SS" | `snap.pulled_at_unix` | Page bar, every screen |
-| "Refresh data now" button | command `pull` | Page bar, every screen, and Connection |
-| Settings menu: appearance | local | Sidebar footer |
-| Settings menu: auto-refresh | local | Connection, section "Refresh" |
-| Auto-navigation when the log is not empty | `snap.log` | Replaced by the start-screen rule above |
-
-### From Dashboard
-
-| Today | Data | New place |
-|---|---|---|
-| Error alert | `snap.error` | Banner, every screen |
-| App channel warning | `snap.sync_summary` | Banner, every screen |
-| Internet | `snap.internet` | Overview verdict; Internet, "Status" |
-| WAN | `snap.wan` | Overview "Internet address"; Internet, "WAN" |
-| Gateway | `snap.gateway` | Internet |
-| DNS | `snap.dns` | Internet |
-| LAN | `snap.lan` | Local network (fallback for "LAN IP") |
-| Mode | `snap.mode` | Overview, "Details" |
-| Network | `snap.network_name` | Overview, "Details" |
-| Deco units n/m online | `snap.units`, `snap.units[].online`, `snap.units_reported` | Overview summary line |
-| Clients n/m online | `snap.clients`, `snap.clients[].online`, `snap.clients_reported` | Overview summary line; Clients |
-| Main Wi-Fi | `snap.ssid` | Overview, "Details"; Wi-Fi |
-| CPU / RAM | `snap.cpu`, `snap.mem` | Overview, "Details" |
-| QoS bandwidth setting | `snap.qos_down`, `snap.qos_up` | Internet |
-| Last speed test | `snap.speed_down`, `snap.speed_up`, `snap.speed_ping`, `snap.speedtest_label`, `snap.speed_score`, `snap.speed_when_unix` | Overview, "Details" (short); Internet, "Last speed test" (full) |
-| Parental controls | `snap.parental` | Security |
-
-### From Deco Units
-
-| Today | Data | New place |
-|---|---|---|
-| Name (or fallback), indent | `snap.units[].nickname`, `snap.units[].main`, `snap.units[].depth` | Deco units list and detail; map |
-| Model, MAC, firmware, hardware | `snap.units[].model`, `snap.units[].mac`, `snap.units[].firmware`, `snap.units[].hardware` | Deco units detail |
-| IP | `snap.units[].ip` | Deco units list and detail |
-| Signal | `snap.units[].signal` | Deco units detail; map caption |
-| CPU / RAM, Down, Up | `snap.units[].cpu`, `snap.units[].mem`, `snap.units[].down_kbps`, `snap.units[].up_kbps` | Deco units detail; rates also in the list |
-| Update badge | `snap.units[].need_upgrade`, `snap.units[].new_version` | Deco units list badge and detail; Overview count |
-| Online / Offline, Main / Satellite | `snap.units[].online`, `snap.units[].main` | Deco units list and detail; map |
-| Wireless backhaul | `snap.wireless_link` | Deco units, "All Decos" |
-| Unit LEDs | `snap.led_schedule` | Deco units, "All Decos" |
-| Auto-update | `snap.auto_update` | Deco units, "All Decos" |
-| Scheduled reboot | `snap.reboot_schedule` | Deco units, "All Decos" |
-| System time | `snap.timezone` | Deco units, "All Decos" |
-| Firmware list | `snap.firmware_list[].model`, `snap.firmware_list[].hardware`, `snap.firmware_list[].current_version`, `snap.firmware_list[].new_version`, `snap.firmware_list[].need_upgrade`, `snap.firmware_reported` | Deco units, "All Decos", "Firmware" |
-
-### From Clients
-
-| Today | Data | New place |
-|---|---|---|
-| Name, Type | `snap.clients[].name`, `snap.clients[].kind` | Clients list and detail; type is also an icon |
-| Connection, unit name | `snap.clients[].interface`, `snap.clients[].unit_mac` | Clients list line 2 and detail |
-| IP, MAC, Private MAC | `snap.clients[].ip`, `snap.clients[].mac` | IP in list and detail; MAC and "Private MAC" in detail |
-| Down, Up | `snap.clients[].down_kbps`, `snap.clients[].up_kbps` | Clients list and detail; Overview |
-| Priority, Paused, Offline | `snap.clients[].enable_priority`, `snap.clients[].internet_paused`, `snap.clients[].online` | Badges in list; rows in detail |
-| Search, unit filter, status filter, "Showing X of Y", sorting by 7 columns | local | Clients toolbar, all kept |
-| Blocked Clients | `snap.blocked_clients[].name`, `snap.blocked_clients[].mac`, `snap.blocked_clients[].kind`, `snap.blocked_clients_reported` | Clients, group "Blocked"; Security |
-
-### From Wi-Fi
-
-| Today | Data | New place |
-|---|---|---|
-| SSID, Guest, IoT, MLO | `snap.ssid`, `snap.guest`, `snap.iot`, `snap.mlo` | Wi-Fi, "Networks" |
-| Band rows | `snap.wifi_bands[].label`, `snap.wifi_bands[].ssid`, `snap.wifi_bands[].channel`, `snap.wifi_bands[].width`, `snap.wifi_bands[].enabled`, `snap.wifi_bands[].guest_ssid`, `snap.wifi_bands[].guest_on` | Wi-Fi, "Bands" |
-| Fast Roaming, Beamforming, Client Isolation | `snap.fast_roaming`, `snap.beamforming`, `snap.client_isolation` | Wi-Fi, "Radio behaviour" |
-
-### From Network
-
-| Today | Data | New place |
-|---|---|---|
-| IPv6, Secure DNS | `snap.ipv6`, `snap.doh` | Internet |
-| IPTV / VLAN, Fixed WAN Port, MAC Clone, DDNS | `snap.iptv_vlan`, `snap.fixed_wan_port`, `snap.mac_clone`, `snap.ddns` | Internet |
-| VPN Client, Internet Backup, DPI / AI-QoS | `snap.vpn_client`, `snap.internet_backup`, `snap.dpi_qos` | Internet |
-| UPnP, SIP ALG | `snap.upnp`, `snap.sip_alg` | Local network |
-| LAN IP, DHCP Pool | `snap.lan_config`, `snap.lan`, `snap.dhcp_pool` | Local network |
-| DHCP Leases | `snap.dhcp_leases[].name`, `snap.dhcp_leases[].ip`, `snap.dhcp_leases[].mac`, `snap.dhcp_leases[].lease_time`, `snap.dhcp_leases_reported` | Local network |
-| DHCP Reservations | `snap.reservations[].name`, `snap.reservations[].ip`, `snap.reservations[].mac`, `snap.reservations_reported` | Local network |
-| Port Forwarding | `snap.port_forwarding[].name`, `snap.port_forwarding[].protocol`, `snap.port_forwarding[].external_port`, `snap.port_forwarding[].internal_ip`, `snap.port_forwarding[].internal_port`, `snap.port_forwarding[].enabled`, `snap.port_forwarding_reported` | Local network |
-| Static Routes | `snap.static_routes[].name`, `snap.static_routes[].network`, `snap.static_routes[].mask`, `snap.static_routes[].gateway`, `snap.static_routes[].interface`, `snap.static_routes[].enabled`, `snap.static_routes_reported` | Local network |
-
-### From Security, Messages, Services, About
-
-| Today | Data | New place |
-|---|---|---|
-| HomeShield, Network Quality, Access Control, Family Time, Family Care | `snap.homeshield`, `snap.network_quality`, `snap.access_control`, `snap.family_time`, `snap.family_care` | Security |
-| Parental profiles | `snap.parental_profiles[].name`, `snap.parental_profiles[].client_count`, `snap.parental_profiles[].filter_level`, `snap.parental_profiles[].time_limits_enabled`, `snap.parental_profiles[].bed_time_enabled`, `snap.parental_profiles[].off_time_enabled`, `snap.parental_profiles[].internet_blocked`, `snap.parental_reported` | Security |
-| Access Control List | `snap.access_control_list[].name`, `snap.access_control_list[].mac`, `snap.access_control_list[].kind`, `snap.access_control_list_reported` | Security |
-| Blocked Clients | as in Clients | Security |
-| Messages | `snap.messages[].title`, `snap.messages[].detail`, `snap.messages[].time_unix`, `snap.messages[].read`, `snap.message_count`, `snap.messages_reported` | Messages |
-| Read-only note | static | Messages |
-| Deco address, discovery | `login.host`, `found[].ip`, `found[].model` | Connection |
-| Account email, password entry, "Saved" text | `login.email`, `login.host` | Connection |
-| Connect, Disconnect, Forget saved login | commands | Connection |
-| TMP call log | `snap.log[].when`, `snap.log[].endpoint`, `snap.log[].note`, `snap.log[].ok` | Connection, "TMP call log" |
-| Data source, Writes, Refresh | static | About |
-
-Not shown today and not needed: `snap.client_filter` (the filter is local). Newly used: `snap.units[].parent_mac` for the map and "Connected through".
 
 ## Phone layout
 

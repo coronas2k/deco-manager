@@ -128,8 +128,8 @@ Showing 4 of 4      [Sort: Name v][^]|
 
 | Row | Control | Detail |
 |---|---|---|
-| 1 | Search | `aria-label` "Filter clients", placeholder "Filter by name, IP, MAC, or type…". Matches name, IP, MAC, type label, link label, as today |
-| 2 | Unit select | label "Filter by Deco unit", first option "All Decos". Shown only with 2 or more units and at least one client with a unit, as today |
+| 1 | Search | `aria-label` "Filter clients", placeholder "Filter by name, IP, MAC, or type…". Matches name, IP, MAC, type label, link label |
+| 2 | Unit select | label "Filter by Deco unit", first option "All Decos". Shown only with 2 or more units and at least one client with a unit |
 | 2 | Status select | label "Filter by status": "All statuses", "Online", "Offline". Always shown |
 | 3 | Count | "Showing 3 of 4", `role="status"`, announced 500ms after typing stops. Blocked devices are not counted |
 | 3 | Sort select and direction | label "Sort by": Name, Type, Connection, IP address, MAC address, Download, Upload. Default Name, ascending. Download and Upload start descending. IP sorts as numbers. Ties sort by name |
@@ -468,7 +468,7 @@ Below: "Deco shows information from your router. It cannot change router setting
 
 ## Needs new data
 
-Ideas from the reference, or natural next steps, that today's snapshot cannot support. **Do not build these and do not show placeholders.**
+Ideas from the reference, or natural next steps, that the snapshot cannot support. **Do not build these and do not show placeholders.**
 
 | Idea | Missing |
 |---|---|

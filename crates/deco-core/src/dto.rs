@@ -945,7 +945,7 @@ mod tests {
     }
 
     #[test]
-    fn snapshot_maps_parity_read_domains_and_per_unit_telemetry() {
+    fn snapshot_maps_read_domains_and_per_unit_telemetry() {
         let mut net = NetData::default();
         let empty = UiSnapshot::from_net(&net, "disconnected", "", None, Vec::new());
         assert!(!empty.parental_reported);

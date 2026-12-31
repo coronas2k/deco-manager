@@ -1,5 +1,5 @@
 //! Labels derived from the speed test. The limits are those of the vendor app
-//! (`archive/app/MECHANICS.md`). Rates are formatted in `src/lib/format.ts`.
+//! (`docs/MECHANICS.md`). Rates are formatted in `src/lib/format.ts`.
 
 /// Range that a download result falls in.
 pub fn speed_band(down_kbps: f64) -> &'static str {

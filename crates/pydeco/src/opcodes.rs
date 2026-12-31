@@ -1,11 +1,11 @@
 //! The router requests this app may send.
 //!
 //! The router uses one number space for reads, changes and actions that start a
-//! scan. Only reads whose reply a screen shows are listed. The first version's
-//! registry held more: numbers that nothing showed, that start a scan or test,
-//! or that return keys or account data were left out.
+//! scan. Only reads whose reply a screen shows are listed. Numbers
+//! that nothing shows, that start a scan or test, or that return keys or account
+//! data are left out.
 //!
-//! Two more were taken off the list, because the protocol specification forbids
+//! Two more are not on the list, because the protocol specification forbids
 //! them: `0x4028` (router messages; reading them may mark them as read, WCT-162)
 //! and `0x4301` (latest firmware list; recorded, but never to be sent, WCT-170).
 
@@ -124,7 +124,7 @@ mod tests {
         }
     }
 
-    /// Every change the archived registry knew.
+    /// Known changes of router settings.
     #[test]
     fn known_writes_are_refused() {
         for code in [

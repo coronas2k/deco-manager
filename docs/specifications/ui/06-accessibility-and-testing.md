@@ -114,7 +114,7 @@ No single-letter shortcuts. Show each shortcut in the item's `title`.
 | UI-304 | Null CPU, RAM or rates show "—"; the other values still show |
 | UI-305 | "Show clients" opens Clients filtered to that unit |
 | UI-306 | An offline unit has the warn badge and "Satellite · Offline" |
-| UI-401 | Networks, bands and radio rows appear in the order of 05 with today's text |
+| UI-401 | Networks, bands and radio rows appear in the order and with the text of 05 |
 | UI-402 | Missing bands show one "Not reported" row |
 | UI-403 | The word "password" does not appear on the Wi-Fi screen |
 | UI-501 | All 19 entries of the Internet table are present |
@@ -122,7 +122,7 @@ No single-letter shortcuts. Show each shortcut in the item's `title`.
 | UI-503 | Speed test values use `rateLabel` ("942 Mbps"); zero is "--" |
 | UI-504 | No speed test shows "No result", no answer shows "Not reported", and neither shows a start button |
 | UI-601 | LAN IP uses `snap.lan_config`, else `snap.lan` |
-| UI-602 | Four tables have captions, column headers and today's columns |
+| UI-602 | Four tables have captions, column headers and the columns of 05 |
 | UI-603 | Each table tells "Not reported" from its empty sentence |
 | UI-604 | At 860px a wide table scrolls inside its own region and can be scrolled by keyboard |
 | UI-701 | All rows and three lists are present in the order of 05 |
@@ -165,40 +165,6 @@ No single-letter shortcuts. Show each shortcut in the item's `title`.
 | UI-029 | Leaving the app ends the router session. Returning shows the last data at once, then "Connecting", then new data |
 | UI-030 | An unreachable Deco shows "Can't reach your Deco", never a password error, and no password is sent |
 | UI-031 | Planned: the system's local network question does not cancel a sign-in |
-
-## Existing e2e tests
-
-Files: `desktop/e2e/app.spec.ts`, `desktop/e2e/tmp-parity.spec.ts`. The parity fixtures and the Rust contract do not change. Assertions about values stay; mostly the place where the value is looked up changes.
-
-**Must keep passing without edits:** the Wi-Fi strings; Security strings except "Kids"; Messages texts; call log lines and the button `/TMP call log/`; About rows; labels "Filter by status", "Filter by Deco unit", "Account email", "Account password", "Toggle suggestions"; placeholder `/Filter by name/i`; "Showing X of Y"; "Refresh data now"; `html` class `light`; "3/3 online", "3/4 online", "16% / 50%"; recorded calls `pull`, `discover`, `connect`; no page errors.
-
-**Must change:**
-
-| Assertion today | Change | Why |
-|---|---|---|
-| Any test start | Fix the clock: `page.clock.setFixedTime(...)` at the snapshot time plus 5 s, before `goto` | Fixture times are fixed, so the new stale state would show and "18:30:00" would appear twice |
-| Nav clicks by button name | Look up inside `getByRole("navigation")`, `exact: true` for items without a badge | "Clients" also matches "All clients" |
-| "Dashboard", "Services", "Network" | "Overview", "Connection", "Internet" and "Local network" | Renamed or split |
-| `banner.getByText("Deco Units", { exact: true })` | "Deco units" | Sentence case; exact match is case sensitive |
-| Button "Connect" | add `exact: true` | Also matches "Connection" |
-| "Disconnected" | "Signed out" | New state word |
-| `tbody tr` counts 4, 3, 2, 1 on Clients | `getByRole("option")`: 3 (Offline is closed), 3, 2, 1 | List instead of table |
-| "Workstation", "Living Room iPhone", "19 Mbps", "Priority", "Paused" on Clients | Scope to the listbox | The detail repeats the selected client |
-| "Private MAC" count 2 | Select each of the two clients and check the detail | Moved to the detail |
-| "Smart Plug" row, parity | Open the Offline group first | Closed at first |
-| "CPU / RAM 16% / 50%", "CPU / RAM 14% / 50% · Down 28 Mbps · Up 4.2 Mbps", "Down 12 Mbps · Up 850 kbps", unit MACs | Select the unit, then check CPU, RAM, Download, Upload and MAC | Split into metrics and rows |
-| "Update 1.3.6 …" count 2 | Once in the firmware list, once in the unit's detail | List badge says "Update available" |
-| "Online" exact, parity | "Internet is online" | Verdict sentence |
-| WAN "Dynamic IP · 203.0.113.42", gateway and IPv6 | Same text; check on Overview (WAN) and Internet (all three) | Always shown (decision 1) |
-| Gateway, DNS, QoS on Dashboard | Check on Internet | Moved |
-| LAN IP on Dashboard | Check on Local network | Moved |
-| Parental name on Dashboard; "Kids" on Security | Check on Security, scoped to its section | Moved; name can appear twice there |
-| `/Down 942 Mbps · Up 419 Mbps · 12 ms/` | "942 Mbps", "419 Mbps" and "12 ms" on Internet | Now separate figures (decision 2) |
-| "WireGuard" on Network | Check on Internet | Split |
-| Settings button, `menuitemradio` "Light", "Off" | `radio` "Light" in the sidebar; `radio` "Off" on Connection | Menu removed |
-| After Connect: "Disconnect" and "4 calls" visible | Expect Overview, then open Connection and check | The app now goes to Overview |
-
-All 11 image baselines are replaced. One of them is already out of date: `dashboard-dark.png` shows "Down 943 kbps" while the code and fixture give Mbps. The 2% pixel tolerance hides it. For the new set use a lower tolerance (0.005 suggested; confirm that it is stable in CI).
 
 ## Tests to add
 

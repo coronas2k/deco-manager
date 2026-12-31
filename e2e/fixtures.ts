@@ -13,7 +13,7 @@ export const PULLED_AT = 1797705000
 
 /** What the Rust core makes of the recorded replies. A Rust test keeps this file right. */
 const recorded = JSON.parse(
-  readFileSync(new URL("../archive/desktop/e2e/fixtures/tmp-parity-snapshot.json", import.meta.url), "utf8"),
+  readFileSync(new URL("../fixtures/snapshot.json", import.meta.url), "utf8"),
 ) as UiSnapshot
 
 export function recordedSnapshot(changes: Partial<UiSnapshot> = {}): UiSnapshot {

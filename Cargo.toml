@@ -1,7 +1,6 @@
 [workspace]
 resolver = "3"
 members = ["crates/deco-core", "crates/deco-server", "crates/deco-session", "crates/pydeco", "src-tauri"]
-exclude = ["archive"]
 
 [workspace.package]
 version = "0.2.0"

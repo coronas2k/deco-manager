@@ -477,7 +477,7 @@ fn per_unit_resource_and_speed_attach_by_device_id_and_mac() {
 }
 
 #[test]
-fn parity_detail_parsers_and_enriched_parental_map_defensively() {
+fn detail_parsers_and_enriched_parental_map_defensively() {
     let mut d = DetailData::default();
 
     d.apply_fast_roaming(&json!({ "enable": true }));

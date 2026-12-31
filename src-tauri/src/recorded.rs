@@ -1,4 +1,4 @@
-//! A router made of the replies recorded for the first version. The session runs
+//! A router made of recorded replies. The session runs
 //! as with a real one, but nothing touches the network, the disk or the login
 //! store of the system.
 
@@ -14,7 +14,7 @@ use serde_json::{Map, Value};
 use deco_session::{SavedLogin, lock};
 
 static REPLIES: LazyLock<Map<String, Value>> = LazyLock::new(|| {
-    let text = include_str!("../../archive/desktop/e2e/fixtures/tmp-raw-payloads.json");
+    let text = include_str!("../../fixtures/replies.json");
     serde_json::from_str(text).expect("valid recording")
 });
 

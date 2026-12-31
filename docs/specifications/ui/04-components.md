@@ -59,7 +59,7 @@ Sizes below are for a mouse. With a touch screen use the sizes in [03, Touch](03
 
 Three segments: System, Light, Dark. Track 32px high, `--accent` fill, radius 8, padding 2. Segment 28px high, icon 16. Selected: `--segment-thumb` fill plus 1px inset `--nav-marker` outline, icon `--foreground`. Others: `--muted-foreground`.
 
-`role="radiogroup"` with `aria-label="Appearance"`; native radio inputs, visually hidden, each named "System", "Light", "Dark". Arrow keys change the choice at once. Tooltip shows the name. Stored locally as today. Default "System".
+`role="radiogroup"` with `aria-label="Appearance"`; native radio inputs, visually hidden, each named "System", "Light", "Dark". Arrow keys change the choice at once. Tooltip shows the name. Stored locally. Default "System".
 
 The same component with text labels serves "Auto-refresh" on Connection. These are app preferences, the only two choice controls that change anything.
 
@@ -146,7 +146,7 @@ Download          small, muted
 
 **Fallback.** Use the tree list instead when there are more than 4 rows, or columns x 120 is wider than the region. The tree list uses the same data in ValueRow style: name indented 16px per level (4 levels at most), caption and client count at the right. The same fallback serves the phone layout.
 
-**Link level.** `linkLevel(signal)` reads the numbers in `snap.units[].signal` with `/GHz (\d+)/g` and takes the highest: 0 or no match gives no caption, 1 "Weak link", 2 "Medium link", 3 and above "Strong link". It follows the level rule in `app/MECHANICS.md`. Do not write "Ethernet" or "Wireless": the snapshot does not say which one is in use.
+**Link level.** `linkLevel(signal)` reads the numbers in `snap.units[].signal` with `/GHz (\d+)/g` and takes the highest: 0 or no match gives no caption, 1 "Weak link", 2 "Medium link", 3 and above "Strong link". It follows the level rule in `docs/MECHANICS.md`. Do not write "Ethernet" or "Wireless": the snapshot does not say which one is in use.
 
 **Accessibility.** The map is a nested `<ul aria-label="Mesh map">`; lines and icons are hidden from screen readers. Each Deco is a `<button>` whose name says it all: "First Floor, online, strong link, connected through 3rd Floor, 1 client online". Activating it opens Deco units with that unit selected. Internet is not a button.
 
@@ -238,7 +238,7 @@ Shown only when connecting without data. Skeleton bars in the shape of the scree
 | Select | native `<select>`, 32px high, 1px `--input`, radius 8, small text, `--background` fill |
 | Sort direction | icon button 32px; name "Sort ascending" or "Sort descending" describes what it is now, `title` the same |
 
-Filtering is immediate, with no delay. Native select is chosen because it is accessible everywhere and the existing tests use it.
+Filtering is immediate, with no delay. Native select is chosen because it is accessible everywhere.
 
 ## C-17 DataTable
 
@@ -252,7 +252,7 @@ Real `<table>` with `<caption class="sr-only">` and `<th scope="col">`. Header 3
 
 Text input for the Deco address with a suggestion list. Follow the ARIA combobox pattern: `role="combobox"`, `aria-expanded`, `aria-controls`, `aria-activedescendant`.
 
-- Input 36px high; button at the right named "Toggle suggestions" (kept from today).
+- Input 36px high; button at the right named "Toggle suggestions".
 - Opening the list starts `discover` once. While it runs: first row "Looking for Decos…", not selectable, `role="status"`.
 - Result rows 40px: `found[].ip`, then `found[].model` in muted text. Without a model, the IP alone.
 - Nothing found: "No Decos found on this network. Type the address instead." with a "Search again" button after the list, not inside it.

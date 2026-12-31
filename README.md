@@ -2,7 +2,7 @@
 
 Deco shows what your TP-Link Deco mesh Wi-Fi is doing. It runs on macOS, Windows, Linux, Android and iOS, or [in a browser](#in-a-browser) from a computer at home. It talks to the router directly on your home network, and only reads: it cannot change a router setting. It is not made by TP-Link.
 
-> **Status: in development.** There is no release yet. The screens are built and tested with recorded router replies and against a simulated router, and so is the web version. On 2026-12-31 the web version signed in to a real Deco for the first time and read it. The apps use the same code but were not tried on a real router yet. The first version, for macOS only, still works and is kept in [`archive/`](archive/README.md).
+> **Status: in development.** There is no release yet. The screens are built and tested with recorded router replies and against a simulated router, and so is the web version. On 2026-12-31 the web version signed in to a real Deco for the first time and read it. The apps use the same code but were not tried on a real router yet.
 
 ## What it shows
 
@@ -153,6 +153,6 @@ e2e/container.sh         # the container of the web version
 | [`docs/specifications/ui/`](docs/specifications/ui/README.md) | Screens, wording, colours, accessibility |
 | [`docs/specifications/protocol/`](docs/specifications/protocol/README.md) | How the router is read, sessions, the login lock |
 | [`docs/platforms.md`](docs/platforms.md) | What differs between the systems, and the rules of the web version |
-| [`archive/README.md`](archive/README.md) | The first version |
+| [`docs/MECHANICS.md`](docs/MECHANICS.md) | How the TP-Link app formats its values |
 
-The router code goes back to [`mthsg/pydeco`](https://github.com/mthsg/pydeco) (MIT).
+The router code goes back to [`mthsg/pydeco`](https://github.com/mthsg/pydeco) ([MIT](crates/pydeco/LICENSE)).

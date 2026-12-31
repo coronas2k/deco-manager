@@ -14,7 +14,7 @@ export default defineConfig({
     port: 1420,
     strictPort: true,
     host: host ?? false,
-    watch: { ignored: ["**/src-tauri/**", "**/crates/**", "**/archive/**"] },
+    watch: { ignored: ["**/src-tauri/**", "**/crates/**"] },
   },
   build: {
     // The oldest engines in docs/platforms.md.

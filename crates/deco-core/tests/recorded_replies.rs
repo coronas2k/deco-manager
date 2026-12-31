@@ -1,4 +1,4 @@
-//! The replies recorded for the first version must still give its results.
+//! The recorded replies must give the recorded snapshot.
 
 use std::{fs, path::PathBuf};
 
@@ -7,13 +7,13 @@ use serde_json::{Value, json};
 
 fn fixture(name: &str) -> Value {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../archive/desktop/e2e/fixtures")
+        .join("../../fixtures")
         .join(name);
     let text = fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     serde_json::from_str(&text).expect("valid JSON")
 }
 
-/// The archived pull, in its order.
+/// The recorded replies, in the order they are applied.
 const READS: [&str; 48] = [
     "system_info",
     "device_list",
@@ -66,14 +66,14 @@ const READS: [&str; 48] = [
 ];
 
 fn snapshot() -> UiSnapshot {
-    let raw = fixture("tmp-raw-payloads.json");
+    let raw = fixture("replies.json");
     let mut net = NetData::default();
     for name in READS {
         assert!(apply_reply(&mut net, name, &raw[name]), "no parser: {name}");
     }
     net.pulled_at_unix = raw["meta"]["pulled_at_unix"].as_i64();
 
-    // The archived test adds these three lines itself; no reply holds them.
+    // The snapshot has three log lines that no reply holds.
     let log = [
         ("10:30:00", "device_list 0x400F", "3 units"),
         ("10:30:00", "client_list 0x4012", "3 clients"),
@@ -96,7 +96,7 @@ fn snapshot() -> UiSnapshot {
 
 #[test]
 fn every_recorded_reply_is_used() {
-    let raw = fixture("tmp-raw-payloads.json");
+    let raw = fixture("replies.json");
     let recorded = raw
         .as_object()
         .expect("object")
@@ -110,11 +110,11 @@ fn every_recorded_reply_is_used() {
 }
 
 /// Compares every field, so a difference names the field that changed.
-/// Intended differences: the archived snapshot has no `connection`, and it counts
+/// Intended differences: the recorded snapshot has no `connection`, and it counts
 /// the weekdays from Sunday instead of Monday (NRM-072).
 #[test]
-fn recorded_replies_give_the_archived_snapshot() {
-    let mut expected = fixture("tmp-parity-snapshot.json");
+fn recorded_replies_give_the_recorded_snapshot() {
+    let mut expected = fixture("snapshot.json");
     assert_eq!(expected["reboot_schedule"], "On · Weekly (Sun) · 05:00");
     expected["reboot_schedule"] = json!("On · Weekly (Mon) · 05:00");
     let mut actual = serde_json::to_value(snapshot()).expect("serialises");
