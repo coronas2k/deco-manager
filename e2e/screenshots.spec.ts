@@ -59,6 +59,7 @@ const SHOTS: Shot[] = [
   },
   { name: "security-dark", size: [960, 900], appearance: "dark", screen: "Security" },
   { name: "messages-dark", appearance: "dark", screen: "Messages" },
+  { name: "about-dark", appearance: "dark", screen: "About" },
 ]
 
 for (const { name, size = [960, 640], appearance = "light", changes, tab, screen, row, table } of SHOTS) {

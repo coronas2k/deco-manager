@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright"
 import type { Locator, Page } from "@playwright/test"
+import { readFileSync } from "node:fs"
 import type { UiSnapshot } from "../src/bindings/UiSnapshot.ts"
 import { connected, expect, LOGIN, open, PULLED_AT, recordedSnapshot, signedOut, test, unit } from "./fixtures.ts"
 import { main, show, title } from "./pages.ts"
@@ -503,8 +504,30 @@ test.describe("Messages", () => {
   })
 })
 
+test.describe("About", () => {
+  test("shows the version and how the app reads, in every state", async ({ page }) => {
+    const { version } = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { version: string }
+    await open(page, { snapshot: signedOut() })
+    await show(page, "About")
+    expect(await rows(main(page))).toEqual([
+      `Version: ${version}`,
+      "Data source: TMP channel over SSH",
+      "Writes: None",
+      "Refresh: On connect, every 15 s (auto-refresh on), and on Refresh data now",
+    ])
+    await expect(main(page)).toContainText("Deco shows information from your router. It cannot change router settings.")
+  })
+
+  test("follows the choice for auto-refresh", async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("deco-auto-refresh", "off"))
+    await connected(page)
+    await show(page, "About")
+    expect(await rows(main(page))).toContain("Refresh: On connect and on Refresh data now (auto-refresh off)")
+  })
+})
+
 // What every one of these screens has to do. A new screen is added to this list.
-const SCREENS = ["Deco units", "Wi-Fi", "Internet", "Local network", "Security", "Messages"]
+const SCREENS = ["Deco units", "Wi-Fi", "Internet", "Local network", "Security", "Messages", "About"]
 
 const long = "Very-long-name-without-a-space-0123456789-0123456789-0123456789-01"
 const arabic = "الطابق الثالث"
@@ -612,6 +635,23 @@ for (const appearance of ["light", "dark"]) {
     })
   }
 }
+
+test("scrolls a long screen by keyboard", async ({ page }) => {
+  await page.setViewportSize({ width: 860, height: 600 })
+  await connected(page)
+  for (const name of ["Wi-Fi", "Security"]) {
+    await show(page, name)
+    await expect(main(page)).toHaveAttribute("tabindex", "0")
+    await page.getByRole("button", { name: "Refresh data now" }).focus()
+    await page.keyboard.press("Tab")
+    await expect(main(page)).toBeFocused()
+    await page.keyboard.press("End")
+    await page.clock.runFor(500)
+    await expect.poll(() => main(page).evaluate((it) => it.scrollTop)).toBeGreaterThan(0)
+  }
+  await show(page, "About")
+  await expect(main(page)).toHaveAttribute("tabindex", "-1")
+})
 
 test("never shows an empty or a broken value", async ({ page }) => {
   await page.setViewportSize({ width: 960, height: 640 })
