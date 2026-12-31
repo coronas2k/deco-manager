@@ -427,7 +427,7 @@ impl DetailData {
         }
     }
 
-    /// 0x42E0 result: `enable` + optional `setting` (`mode`, `time`, `day`).
+    /// 0x42E0 result: `enable` + optional `setting` (`mode`, `time`, `day`, 0 = Monday).
     pub fn apply_reboot_schedule(&mut self, v: &Value) {
         let Some(enabled) = bool_any(v, &["enable", "enabled"]) else {
             return;
@@ -442,7 +442,7 @@ impl DetailData {
             let mode = str_any(setting, &["mode", "repeat_mode", "type"]);
             if !mode.is_empty() {
                 let day_name = setting.get("day").and_then(integer).and_then(|d| {
-                    ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+                    ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
                         .get(d as usize)
                         .copied()
                 });

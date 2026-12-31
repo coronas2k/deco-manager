@@ -110,10 +110,13 @@ fn every_recorded_reply_is_used() {
 }
 
 /// Compares every field, so a difference names the field that changed.
-/// Intended difference: the archived snapshot has no `connection`.
+/// Intended differences: the archived snapshot has no `connection`, and it counts
+/// the weekdays from Sunday instead of Monday (NRM-072).
 #[test]
 fn recorded_replies_give_the_archived_snapshot() {
-    let expected = fixture("tmp-parity-snapshot.json");
+    let mut expected = fixture("tmp-parity-snapshot.json");
+    assert_eq!(expected["reboot_schedule"], "On · Weekly (Sun) · 05:00");
+    expected["reboot_schedule"] = json!("On · Weekly (Mon) · 05:00");
     let mut actual = serde_json::to_value(snapshot()).expect("serialises");
     let connection = actual
         .as_object_mut()

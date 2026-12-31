@@ -93,8 +93,6 @@ fn networks(own: impl Iterator<Item = (Ipv4Addr, u8)>) -> Vec<Vec<Ipv4Addr>> {
 mod tests {
     use super::*;
     use crate::api::Access;
-    use crate::frame::be32;
-    use crate::simulator::discovery_answer;
 
     fn ip(text: &str) -> Ipv4Addr {
         text.parse().expect("address")
@@ -150,6 +148,9 @@ mod tests {
     #[cfg(not(target_vendor = "apple"))]
     #[tokio::test]
     async fn every_address_is_asked_by_itself() {
+        use crate::frame::be32;
+        use crate::simulator::discovery_answer;
+
         let units = [
             (1, r#"{"result":{"device_model":"X00","role":"master"}}"#),
             (3, r#"{"result":{"device_model":"X01","role":"slave"}}"#),

@@ -608,7 +608,7 @@ fn real_hardware_shapes_parse_cleanly() {
         "enable": true,
         "setting": { "day": 0, "mode": "every_week", "time": 300 }
     }));
-    assert_eq!(d.reboot_schedule, "On · Weekly (Sun) · 05:00");
+    assert_eq!(d.reboot_schedule, "On · Weekly (Mon) · 05:00");
 
     d.apply_family_time(&json!({
         "enable": "false",
