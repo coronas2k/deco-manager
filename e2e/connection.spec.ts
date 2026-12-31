@@ -431,7 +431,7 @@ test.describe("the connected screen", () => {
     await page.clock.runFor(60_000)
     expect(await calls(page, "pull")).toBe(0)
     expect(await page.evaluate(() => localStorage.getItem("deco-auto-refresh"))).toBe("off")
-    await page.getByRole("radio", { name: "On (15 s)" }).check()
+    await page.getByRole("radio", { name: "On (30 s)" }).check()
     await page.clock.runFor(15_000)
     expect(await calls(page, "pull")).toBe(1)
   })

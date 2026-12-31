@@ -417,9 +417,9 @@ for (const appearance of ["light", "dark"]) {
 /** What the app asks for itself: how to show its lists, how often to read, and how to sign in. */
 const OWN_CONTROLS: Record<string, string[]> = {
   Clients: ["Filter clients", "Filter by Deco unit", "Filter by status", "Sort by"],
-  Connection: ["On (15 s)", "Off"],
+  Connection: ["On (30 s)", "Off"],
 }
-const SIGN_IN = ["Deco address", "Account email", "Account password", "On (15 s)", "Off"]
+const SIGN_IN = ["Deco address", "Account email", "Account password", "On (30 s)", "Off"]
 
 test("offers no way to change the router", async ({ page }) => {
   const controls = page.locator("main :is(input, select, textarea, [role=switch], [contenteditable])")

@@ -17,6 +17,8 @@ import { type Place, type ScreenId, type Tab, type Trail, backTrail, currentTab,
 import { isPhoneSystem } from "~/lib/platform"
 import { ALL, unitKey } from "~/lib/units"
 
+// How often the interface asks; the session serves from cache within its 30 s
+// window, and asking at 30 s could miss the window and leave data 60 s old.
 const REFRESH_EVERY_MS = 15_000
 const REFRESH_LIMIT_MS = 30_000
 

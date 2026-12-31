@@ -513,7 +513,7 @@ test.describe("About", () => {
       `Version: ${version}`,
       "Data source: TMP channel over SSH",
       "Writes: None",
-      "Refresh: On connect, every 15 s (auto-refresh on), and on Refresh data now",
+      "Refresh: On connect, every 30 s (auto-refresh on), and on Refresh data now",
     ])
     await expect(main(page)).toContainText("Deco shows information from your router. It cannot change router settings.")
   })

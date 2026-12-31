@@ -115,7 +115,7 @@ Download          small, muted
 
 - Splits the output of `rateLabel` into number and unit at the last space. "- -" has no unit.
 - Minimum width 144px, gap 48 to the next metric, wraps to a new line if needed.
-- Markup: `<dl>`. The value is read as one string, for example "128 Mbps". No live region: it changes every 15 s.
+- Markup: `<dl>`. The value is read as one string, for example "128 Mbps". No live region: it changes every 30 s.
 - Compact variant for detail panes: 24/32 instead of the display size, four in a row (Download, Upload, CPU, RAM), minimum width 72px, gap 24. Two columns on phones.
 
 ## C-08 MeshMap
