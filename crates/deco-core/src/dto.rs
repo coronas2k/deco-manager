@@ -450,12 +450,16 @@ impl UiSnapshot {
             cpu,
             mem,
             ssid: net.wifi.ssid.clone(),
-            guest: feature_line(
-                net.wifi.guest_seen,
-                net.wifi.guest_on,
-                &net.wifi.guest_ssid,
-                "",
-            ),
+            guest: match (net.wifi.guest_mixed, net.wifi.guest_ssid.as_str()) {
+                (true, "") => "Differs between bands".into(),
+                (true, name) => format!("Differs between bands · {name}"),
+                _ => feature_line(
+                    net.wifi.guest_seen,
+                    net.wifi.guest_on,
+                    &net.wifi.guest_ssid,
+                    "",
+                ),
+            },
             iot: feature_line(net.wifi.iot_seen, net.wifi.iot_on, &net.wifi.iot_ssid, ""),
             mlo: feature_line(
                 net.wifi.mlo_seen,
@@ -610,15 +614,11 @@ fn parental_line(tmp: &TmpData) -> String {
     }
 }
 
-/// Empty `raw` is unreported; case-insensitive `online` is online; any other non-empty value is offline.
+/// Online or offline only when the router says exactly that.
 fn map_internet(raw: &str) -> String {
-    let raw = raw.trim();
-    if raw.is_empty() {
-        "unreported".into()
-    } else if raw.eq_ignore_ascii_case("online") {
-        "online".into()
-    } else {
-        "offline".into()
+    match raw.trim().to_ascii_lowercase().as_str() {
+        state @ ("online" | "offline") => state.into(),
+        _ => "unreported".into(),
     }
 }
 
@@ -664,6 +664,33 @@ mod tests {
         net.internet.online = false;
         let snap = UiSnapshot::from_net(&net, "connected", "192.168.15.165", None, Vec::new());
         assert_eq!(snap.internet, "offline");
+    }
+
+    #[test]
+    fn internet_is_offline_only_when_the_router_says_so() {
+        for (raw, shown) in [
+            ("ONLINE", "online"),
+            (" offline ", "offline"),
+            ("connecting", "unreported"),
+            ("", "unreported"),
+        ] {
+            assert_eq!(map_internet(raw), shown, "{raw}");
+        }
+    }
+
+    #[test]
+    fn a_guest_network_in_one_band_only_is_neither_on_nor_off() {
+        let guest = |low, high| {
+            let mut net = NetData::default();
+            net.apply_tmp_wifi(&serde_json::json!({
+                "band2_4": { "guest": { "enable": low, "ssid": "Guests" } },
+                "band5_1": { "guest": { "enable": high } }
+            }));
+            UiSnapshot::from_net(&net, "connected", "", None, Vec::new()).guest
+        };
+        assert_eq!(guest(true, true), "On · Guests");
+        assert_eq!(guest(false, false), "Off · Guests");
+        assert_eq!(guest(true, false), "Differs between bands · Guests");
     }
 
     #[test]

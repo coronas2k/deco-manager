@@ -130,17 +130,25 @@ impl client::Handler for Gatekeeper {
 
 /// Closes the socket when dropped, whatever the library's own task is doing. So an
 /// abandoned login or link never keeps the router's only session.
-struct Socket(std::net::TcpStream);
+pub(crate) struct Socket(std::net::TcpStream);
+
+impl Socket {
+    pub fn shut(&self) {
+        let _ = self.0.shutdown(Shutdown::Both);
+    }
+}
 
 impl Drop for Socket {
     fn drop(&mut self) {
-        let _ = self.0.shutdown(Shutdown::Both);
+        self.shut();
     }
 }
 
 /// A connection whose host key was checked. Nothing about the account was sent.
 pub(crate) struct Connection {
     handle: Handle<Gatekeeper>,
+    /// The library's task has reported its end. It does so only once.
+    ended: bool,
     host_key: Fingerprint,
     socket: Socket,
 }
@@ -178,6 +186,7 @@ pub(crate) async fn connect(
         }
         (Ok(Ok(handle)), Some(Shown::Key(seen)), _) => Ok(Connection {
             handle,
+            ended: false,
             host_key: seen.clone(),
             socket,
         }),
@@ -195,7 +204,7 @@ pub(crate) async fn connect(
     }
 }
 
-fn with_guard(stream: TcpStream) -> std::io::Result<(TcpStream, Socket)> {
+pub(crate) fn with_guard(stream: TcpStream) -> std::io::Result<(TcpStream, Socket)> {
     // Without this, small frames wait for each other (TRN-007).
     stream.set_nodelay(true)?;
     let stream = stream.into_std()?;
@@ -224,14 +233,22 @@ impl Connection {
             })) if !remaining_methods.is_empty() => Err(SignInError::Rejected),
             // The library reports an ended connection in the same way as a refusal
             // that leaves no method. Only its final error tells them apart.
-            Ok(Ok(AuthResult::Failure { .. })) => {
-                match timeout(Duration::from_secs(1), &mut self.handle).await {
-                    Ok(Err(russh::Error::NoAuthMethod)) => Err(SignInError::Rejected),
-                    _ => Err(SignInError::LostAfterPassword),
-                }
-            }
+            Ok(Ok(AuthResult::Failure { .. })) => match self.end().await {
+                Some(Err(russh::Error::NoAuthMethod)) => Err(SignInError::Rejected),
+                _ => Err(SignInError::LostAfterPassword),
+            },
             Ok(Err(_)) | Err(_) => Err(SignInError::LostAfterPassword),
         }
+    }
+
+    /// How the library's task ended, if it does within a second.
+    async fn end(&mut self) -> Option<Result<(), russh::Error>> {
+        if self.ended {
+            return None;
+        }
+        let end = timeout(Duration::from_secs(1), &mut self.handle).await.ok();
+        self.ended = end.is_some();
+        end
     }
 
     /// Opens the control channel (TRN-008).
@@ -252,7 +269,50 @@ impl Connection {
     pub async fn close(mut self) {
         let goodbye = self.handle.disconnect(Disconnect::ByApplication, "", "");
         let _ = timeout(Duration::from_millis(500), goodbye).await;
-        let _ = timeout(Duration::from_secs(1), &mut self.handle).await;
+        let _ = self.end().await;
         drop(self.socket);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use russh::keys::ssh_key::certificate::Builder;
+    use russh::keys::ssh_key::public::{Ed25519PublicKey, KeyData};
+    use russh::keys::{PrivateKey, key::safe_rng};
+
+    use super::*;
+
+    /// V9.
+    #[test]
+    fn published_fingerprint_is_reproduced() {
+        let bytes = std::array::from_fn(|index| index as u8);
+        let key = PublicKey::from(KeyData::Ed25519(Ed25519PublicKey(bytes)));
+        assert_eq!(
+            fingerprint(&key).as_str(),
+            "SHA256:ZkAslGjFiUHdGf/WUL8rQvkib4PTvQatUV0OUQSncCA"
+        );
+    }
+
+    /// The offer names no certificates, so no honest server sends one. A dishonest
+    /// one must not get past the check with it.
+    #[tokio::test]
+    async fn certificates_are_refused() {
+        let key = PrivateKey::random(&mut safe_rng(), Algorithm::Ed25519).expect("a key");
+        let mut certificate =
+            Builder::new_with_random_nonce(&mut safe_rng(), key.public_key(), 0, u64::MAX >> 1)
+                .expect("a certificate");
+        certificate.all_principals_valid().expect("for every host");
+        let certificate = certificate.sign(&key).expect("signed");
+        for trusted in [None, Some(fingerprint(key.public_key()))] {
+            let shown = Arc::new(OnceLock::new());
+            let mut gatekeeper = Gatekeeper {
+                trusted,
+                shown: shown.clone(),
+            };
+            let presented = PublicKeyOrCertificate::Certificate(certificate.clone());
+            let accepted = client::Handler::check_server_key(&mut gatekeeper, &presented);
+            assert!(!accepted.await.expect("an answer"));
+            assert!(matches!(shown.get(), Some(Shown::Certificate)));
+        }
     }
 }
