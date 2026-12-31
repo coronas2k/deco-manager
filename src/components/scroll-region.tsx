@@ -2,18 +2,26 @@ import type { JSX } from "@solidjs/web"
 import { createSignal, onSettled } from "solid-js"
 import { cn } from "~/lib/utils"
 
-/** True while there is something to scroll. A region that scrolls must take the focus, or no key can move it. */
+/**
+ * True while there is something to scroll. A region that scrolls must take the focus, or no key can move it.
+ * It stays true while the region has the focus, so that shorter content does not take the ring or the focus away.
+ */
 export function createOverflow(region: () => HTMLElement, inner: () => HTMLElement) {
   const [scrolls, setScrolls] = createSignal(false)
   onSettled(() => {
     const check = () => {
-      const it = region()
-      setScrolls(it.scrollWidth > it.clientWidth || it.scrollHeight > it.clientHeight)
+      const overflows = it.scrollWidth > it.clientWidth || it.scrollHeight > it.clientHeight
+      setScrolls((before) => overflows || (before && document.activeElement === it))
     }
+    const it = region()
     const observer = new ResizeObserver(check)
-    observer.observe(region())
+    observer.observe(it)
     observer.observe(inner())
-    return () => observer.disconnect()
+    it.addEventListener("focusout", check)
+    return () => {
+      observer.disconnect()
+      it.removeEventListener("focusout", check)
+    }
   })
   return scrolls
 }

@@ -493,7 +493,7 @@ test.describe("Messages", () => {
   test("tells no answer, a count without text, and no messages apart", async ({ page }) => {
     await nothing(page)
     await show(page, "Messages")
-    await expect(main(page)).toContainText("Not reported")
+    await expect(main(page)).toContainText("Not reportedDeco does not ask for messages, because reading them might mark them as read.")
     await expect(main(page).getByText(NOTE)).toBeVisible()
     await emit(page, recordedSnapshot({ messages: [], message_count: 3 }))
     await expect(main(page)).toContainText("3 messagesThe Deco reported a count but no text.")
@@ -651,6 +651,28 @@ test("scrolls a long screen by keyboard", async ({ page }) => {
   }
   await show(page, "About")
   await expect(main(page)).toHaveAttribute("tabindex", "-1")
+})
+
+test("a region keeps the focus and its ring when its content gets shorter", async ({ page }) => {
+  await page.setViewportSize({ width: 700, height: 600 })
+  const [route] = recordedSnapshot().static_routes
+  await connected(page, { static_routes: [{ ...route, interface: "a-very-long-interface-name-for-a-bridge-0123456789" }] })
+  for (const [name, region] of [
+    ["Wi-Fi", main(page)],
+    ["Local network", main(page).getByRole("region", { name: "Static routes" })],
+  ] as const) {
+    await show(page, name)
+    await expect(region).toHaveAttribute("tabindex", "0")
+    await region.focus()
+    await page.setViewportSize({ width: 6000, height: 6000 })
+    await expect.poll(() => region.evaluate((it) => it.scrollHeight > it.clientHeight || it.scrollWidth > it.clientWidth)).toBe(false)
+    await page.clock.runFor(500)
+    await expect(region).toBeFocused()
+    await expect(region).toHaveAttribute("tabindex", "0")
+    await region.evaluate((it: HTMLElement) => it.blur())
+    await expect(region).not.toHaveAttribute("tabindex", "0")
+    await page.setViewportSize({ width: 700, height: 600 })
+  }
 })
 
 test("never shows an empty or a broken value", async ({ page }) => {
