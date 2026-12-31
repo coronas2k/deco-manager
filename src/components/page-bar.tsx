@@ -1,5 +1,5 @@
 import { Show } from "solid-js"
-import { IconChevronLeft, IconRefresh } from "~/components/icons"
+import { IconChevronLeft, IconPause, IconRefresh } from "~/components/icons"
 import { StatusDot } from "~/components/parts"
 import { Button } from "~/components/ui/button"
 import { placeLabel } from "~/lib/nav"
@@ -14,7 +14,7 @@ export function PageBar() {
       </Show>
       <div class="min-w-0 flex-1">
         <h1 tabindex="-1" class={["truncate font-semibold", deco.phone() ? "text-xl/6" : "text-xl/7"]}>
-          {placeLabel(deco.place())}
+          {deco.title()}
         </h1>
         <Show when={deco.phone()}>
           <Status />
@@ -22,6 +22,9 @@ export function PageBar() {
       </div>
       <Show when={!deco.phone()}>
         <Status />
+        <Show when={deco.view().state === "connected" || deco.view().state === "refreshing"}>
+          <PauseButton />
+        </Show>
       </Show>
       <RefreshButton />
       <p role="status" class="sr-only">
@@ -60,6 +63,18 @@ function BackButton() {
   )
 }
 
+/** The router has one place for an administrator. This gives it to the TP-Link app. */
+function PauseButton() {
+  const deco = useDeco()
+  const name = "Pause and let the TP-Link Deco app connect"
+  return (
+    <Button variant="outline" aria-label={name} title={name} onClick={deco.pause}>
+      <IconPause size={16} />
+      Pause
+    </Button>
+  )
+}
+
 function RefreshButton() {
   const deco = useDeco()
   const busy = () => deco.view().state === "refreshing" || deco.view().state === "connecting"
@@ -69,7 +84,7 @@ function RefreshButton() {
       aria-label="Refresh data now"
       title="Refresh data now"
       aria-disabled={busy() ? "true" : undefined}
-      disabled={deco.view().state === "signed-out"}
+      disabled={!busy() && !deco.canRefresh()}
       onClick={deco.refresh}
     >
       <IconRefresh class={deco.view().state === "refreshing" ? "animate-[spin_800ms_linear_infinite]" : undefined} />

@@ -23,7 +23,7 @@ Target: WCAG 2.2 level AA in both themes, on WebView2 (Windows), WebKitGTK (Linu
 
 **Focus order on phones:** Back, title, Refresh, banner buttons, content, bottom bar.
 
-**Focus order:** skip link ("Skip to content", visible on focus), navigation items, appearance, Pause (planned), Refresh, banner buttons, content in source order. In split views: search, unit, status, sort, direction, Online group button, Online list, Offline group button, Offline list, Blocked group button, detail.
+**Focus order:** skip link ("Skip to content", visible on focus), navigation items, appearance, Pause, Refresh, banner buttons, content in source order. In split views: search, unit, status, sort, direction, Online group button, Online list, Offline group button, Offline list, Blocked group button, detail.
 
 **Live regions**
 
@@ -145,9 +145,9 @@ No single-letter shortcuts. Show each shortcut in the item's `title`.
 | UI-907 | "Forget saved login" asks first; cancel changes nothing |
 | UI-908 | Disconnect clears the data and keeps the saved login |
 | UI-909 | Call log: newest first, right counts, failed lines marked with a word |
-| UI-910 | Planned: locked state never retries by itself and does not accept a blank password |
-| UI-911 | Planned: paused shows Resume; waiting shows a countdown that is not announced each second |
-| UI-912 | Planned: identity change shows both fingerprints, focuses "Stay disconnected", and needs a second confirmation to trust |
+| UI-910 | The locked state never retries by itself and does not accept a blank password |
+| UI-911 | Paused shows Resume; waiting shows a countdown that is not announced each second |
+| UI-912 | An identity change shows both fingerprints, focuses "Stay disconnected", and needs a second confirmation to trust |
 
 ### Phones and tablets
 
@@ -162,8 +162,8 @@ No single-letter shortcuts. Show each shortcut in the item's `title`.
 | UI-026 | With the keyboard open, the focused field and its error are visible and "Connect" can be reached |
 | UI-027 | Turning the device keeps the screen, selection, filters and typed text |
 | UI-028 | No function needs hover, a long press or a swipe |
-| UI-029 | Planned: leaving the app ends the router session. Returning shows the last data at once, then "Connecting", then new data |
-| UI-030 | Planned: an unreachable Deco shows "Can't reach your Deco", never a password error, and no password is sent |
+| UI-029 | Leaving the app ends the router session. Returning shows the last data at once, then "Connecting", then new data |
+| UI-030 | An unreachable Deco shows "Can't reach your Deco", never a password error, and no password is sent |
 | UI-031 | Planned: the system's local network question does not cancel a sign-in |
 
 ## Existing e2e tests
@@ -205,7 +205,7 @@ All 11 image baselines are replaced. One of them is already out of date: `dashbo
 | Test | Kind |
 |---|---|
 | `connectionView`, verdict, `meshTree` (loop, unknown parent, no main, 10 units), `linkLevel`, main Deco reading (none, null, negative), sort, message titles, speed format | unit |
-| Each connection state from a fixture, planned ones included | e2e |
+| Each connection state from a fixture | e2e |
 | No write controls (UI-012) on all ten screens | e2e |
 | Every string field emptied: no blank value, no "undefined" or "null" | e2e |
 | 60 clients, 10 units in 4 levels, 64-character and Arabic names | e2e |
@@ -255,4 +255,6 @@ Manual, on a real phone of each kind: safe areas, keyboard on the Connection scr
 | `phone-landscape-dark` | dark | 844x390, Overview |
 | `tablet-clients-light` | light | 768x1024, touch sizes |
 | `not-reported-dark` | dark | Internet with all fields empty |
-| `connection-locked-dark`, `connection-paused-dark`, `connection-waiting-dark`, `connection-identity-dark`, `connection-unsupported-dark` | dark | Planned; capture when built |
+| `connection-locked-dark`, `connection-paused-dark`, `connection-waiting-dark`, `connection-identity-dark`, `connection-unsupported-dark` | dark | One state each |
+| `connection-unreachable-light` | light | |
+| `connection-trust-light`, `phone-connection-forget-dark` | one each | The two questions of C-21, the second at 390x844 |

@@ -2,21 +2,21 @@
 
 Deco shows what your TP-Link Deco mesh Wi-Fi is doing. It runs on macOS, Windows, Linux, Android and iOS, talks to the router directly on your home network, and only reads: it cannot change a router setting. It is not made by TP-Link.
 
-> **Status: in development.** There is no release yet. The screens are built and tested with recorded router replies. The Clients screen and the Connection screen, where you sign in, are not finished on this branch, and nothing here was ever tried on a real router. The first version, for macOS only, still works and is kept in [`archive/`](archive/README.md).
+> **Status: in development.** There is no release yet. The screens are built and tested with recorded router replies and against a simulated router. Nothing here was ever tried on a real router. The first version, for macOS only, still works and is kept in [`archive/`](archive/README.md).
 
 ## What it shows
 
 | Screen | Content |
 |---|---|
 | Overview | Whether the internet works, download and upload of the main Deco, a map of the mesh, the busiest clients |
-| Clients | Every device, with search, filters and sorting *(not finished)* |
+| Clients | Every device, with search, filters and sorting |
 | Deco units | Each Deco: how it is connected, its rates, load, addresses and firmware version; the maintenance settings of the whole mesh. The list of the latest firmware stays "Not reported", because the app does not ask for it |
 | Wi-Fi | Main, guest, IoT and MLO networks, the bands, radio settings |
 | Internet | Connection, addresses, last speed test, traffic settings and backup |
 | Local network | Router address, DHCP leases and reservations, port forwarding, static routes |
 | Security | HomeShield, parental profiles, access control, blocked clients |
 | Messages | "Not reported" for now: the app does not ask for the messages, because reading them might mark them as read |
-| Connection | Sign in and out, automatic refresh, a log of the calls to the router *(not finished)* |
+| Connection | Sign in and out, automatic refresh, a log of the calls to the router |
 | About | The version and how the app reads |
 
 "Not reported" means that the Deco did not answer or that the app does not ask. It never means "off" or "none".
@@ -46,8 +46,6 @@ npm run tauri dev -- --features recorded-replies
 ```
 
 ## Sign in
-
-*Not finished yet. This is how it will work.*
 
 1. Connect the device to your home network. The app does not work from outside, and it uses no cloud.
 2. Open **Connection**. Enter the address of the main Deco, often `192.168.68.1`, or let the app search for it.

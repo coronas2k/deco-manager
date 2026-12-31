@@ -1,7 +1,10 @@
+import AxeBuilder from "@axe-core/playwright"
 import { expect, type Page, test as base } from "@playwright/test"
 import { readFileSync } from "node:fs"
 import type { SavedLoginView } from "../src/bindings/SavedLoginView.ts"
 import type { UiClient } from "../src/bindings/UiClient.ts"
+import type { UiConnection } from "../src/bindings/UiConnection.ts"
+import type { UiFoundDeco } from "../src/bindings/UiFoundDeco.ts"
 import type { UiSnapshot } from "../src/bindings/UiSnapshot.ts"
 import type { UiUnit } from "../src/bindings/UiUnit.ts"
 import { emptySnapshot } from "../src/lib/empty-snapshot.ts"
@@ -14,11 +17,18 @@ const recorded = JSON.parse(
 ) as UiSnapshot
 
 export function recordedSnapshot(changes: Partial<UiSnapshot> = {}): UiSnapshot {
-  return { ...structuredClone(recorded), pulled_at_unix: PULLED_AT, ...changes }
+  const { connection } = emptySnapshot()
+  return { ...structuredClone(recorded), connection, pulled_at_unix: PULLED_AT, ...changes }
 }
 
 export function signedOut(): UiSnapshot {
   return emptySnapshot()
+}
+
+/** The recorded data, and a reason to stay away from the router. */
+export function away(connection: Partial<UiConnection>, changes: Partial<UiSnapshot> = {}): UiSnapshot {
+  const error = connection.state === "locked" ? "The Deco refused the email or password." : ""
+  return recordedSnapshot({ status: "disconnected", error, ...changes, connection: { ...emptySnapshot().connection, ...connection } })
 }
 
 export function unit(changes: Partial<UiUnit>): UiUnit {
@@ -30,12 +40,23 @@ export function client(changes: Partial<UiClient>): UiClient {
 }
 
 type Call = { cmd: string; args?: unknown }
-type Start = { snapshot: UiSnapshot; login?: SavedLoginView | null | "locked"; nextPull?: UiSnapshot | null; appearance?: string }
+type Start = {
+  snapshot: UiSnapshot
+  login?: SavedLoginView | null | "locked"
+  nextPull?: UiSnapshot | null
+  appearance?: string
+  /** What a search finds, or the sentence it fails with. Without it, a search does not end. */
+  found?: UiFoundDeco[] | string
+  /** Commands that are refused, with the sentence they answer. */
+  refuse?: Record<string, string>
+}
 
 declare global {
   interface Window {
     __CALLS__: Call[]
     __EMIT__: (snap: UiSnapshot) => void
+    /** Android's Back. False when the app does not listen, and Android would close it. */
+    __BACK__: () => boolean
   }
 }
 
@@ -43,25 +64,38 @@ declare global {
 export async function open(page: Page, start: Start): Promise<void> {
   await page.clock.install({ time: (PULLED_AT + 5) * 1000 })
   await page.addInitScript(
-    ({ snapshot, login, nextPull, appearance }: Start) => {
+    ({ snapshot, login, nextPull, appearance, found, refuse, empty }: Start & { empty: UiSnapshot }) => {
       if (appearance) localStorage.setItem("deco-appearance", appearance)
       const callbacks = new Map<number, (payload: unknown) => void>()
       const listeners = new Map<number, number>()
       let nextId = 1
       let current = snapshot
+      let onBack: { id: number; index: number } | undefined
       window.__CALLS__ = []
       window.__EMIT__ = (snap) => {
         current = snap
         for (const [id, handler] of listeners) callbacks.get(handler)?.({ event: "snapshot", id, payload: snap })
       }
+      window.__BACK__ = () => {
+        if (onBack) callbacks.get(onBack.id)?.({ index: onBack.index++, message: { canGoBack: false } })
+        return onBack !== undefined
+      }
       const invoke = async (cmd: string, args: Record<string, unknown> = {}) => {
         window.__CALLS__.push({ cmd, args })
+        const refusal = refuse?.[cmd]
+        if (refusal) throw refusal
         switch (cmd) {
           case "plugin:event|listen": {
             const id = nextId++
             listeners.set(id, args.handler as number)
             return id
           }
+          case "plugin:app|register_listener":
+            onBack = { id: (args.handler as { id: number }).id, index: 0 }
+            return null
+          case "plugin:app|remove_listener":
+            if (onBack?.id === args.channelId) onBack = undefined
+            return null
           case "current_snapshot":
             return current
           case "saved_login":
@@ -69,6 +103,19 @@ export async function open(page: Page, start: Start): Promise<void> {
             return login === "locked" ? new Promise(() => {}) : (login ?? null)
           case "pull":
             if (nextPull) setTimeout(() => window.__EMIT__(nextPull), 10)
+            return null
+          case "discover":
+            if (found === undefined) return new Promise(() => {})
+            if (typeof found === "string") throw found
+            return found
+          case "connect":
+            window.__EMIT__({ ...current, status: "connecting", error: "", connection: empty.connection })
+            return null
+          case "disconnect":
+            window.__EMIT__(empty)
+            return null
+          case "forget_login":
+            login = null
             return null
           default:
             return null
@@ -87,7 +134,7 @@ export async function open(page: Page, start: Start): Promise<void> {
         __TAURI_EVENT_PLUGIN_INTERNALS__: { unregisterListener: (_: string, id: number) => listeners.delete(id) },
       })
     },
-    start,
+    { ...start, empty: emptySnapshot() },
   )
   await page.goto("/")
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible()
@@ -101,6 +148,30 @@ export const connected = (page: Page, changes: Partial<UiSnapshot> = {}, start: 
 export async function calls(page: Page, cmd: string): Promise<number> {
   return page.evaluate((name) => window.__CALLS__.filter((call) => call.cmd === name).length, cmd)
 }
+
+/** What the app sent with each call of a command. */
+export async function sent(page: Page, cmd: string): Promise<unknown[]> {
+  return page.evaluate((name) => window.__CALLS__.filter((call) => call.cmd === name).map((call) => call.args), cmd)
+}
+
+export const emit = (page: Page, snap: UiSnapshot) => page.evaluate((it) => window.__EMIT__(it), snap)
+
+export const pressBack = (page: Page) => page.evaluate(() => window.__BACK__())
+
+/** Checks what is on screen now against WCAG 2.2 AA. */
+export async function expectAccessible(page: Page): Promise<void> {
+  const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze()
+  expect(violations.map((it) => `${it.id}: ${it.nodes.map((node) => node.target).join(", ")}`)).toEqual([])
+}
+
+/** The controls that are smaller than a finger. */
+export const smallTargets = (page: Page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>("button, select, input, [role=option]")]
+      .map((it) => ({ it, box: it.getBoundingClientRect() }))
+      .filter(({ box }) => box.width > 0 && (box.width < 47.5 || box.height < 47.5))
+      .map(({ it, box }) => `${it.getAttribute("aria-label") ?? it.textContent}: ${box.width}x${box.height}`),
+  )
 
 /** Fails a test on any error, blocked style or blocked request, whatever else it checks. */
 export const test = base.extend<{ quiet: void }>({

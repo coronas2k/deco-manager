@@ -19,9 +19,10 @@ import {
   IconWifi,
 } from "~/components/icons"
 import { StatusDot } from "~/components/parts"
+import { Segments } from "~/components/segments"
 import { Tooltip, TooltipContent, TooltipTrigger } from "~/components/ui/tooltip"
 import { NAV, SCREENS, type ScreenId, type Tab } from "~/lib/nav"
-import { APPEARANCES, type Appearance, type Deco, useDeco } from "~/state"
+import { type Appearance, type Deco, useDeco } from "~/state"
 
 const ICONS: Record<ScreenId, Icon> = {
   overview: IconOverview,
@@ -160,45 +161,23 @@ function Account() {
   )
 }
 
-const LOOKS: Record<Appearance, [string, Icon]> = {
-  system: ["System", IconThemeSystem],
-  light: ["Light", IconThemeLight],
-  dark: ["Dark", IconThemeDark],
-}
+const LOOKS: { value: Appearance; label: string; icon: Icon }[] = [
+  { value: "system", label: "System", icon: IconThemeSystem },
+  { value: "light", label: "Light", icon: IconThemeLight },
+  { value: "dark", label: "Dark", icon: IconThemeDark },
+]
 
 function AppearanceControl(props: { vertical?: boolean }) {
   const deco = useDeco()
   return (
-    <div
-      role="radiogroup"
-      aria-label="Appearance"
-      class={["flex gap-0.5 rounded-md bg-accent p-0.5", props.vertical && "flex-col pointer-coarse:p-0"]}
-    >
-      <For each={APPEARANCES}>
-        {(value) => {
-          const [name, Shape] = LOOKS[value]
-          return (
-            <label
-              title={name}
-              class={[
-                "relative flex h-7 items-center justify-center rounded-sm text-muted-foreground has-checked:bg-segment-thumb has-checked:text-foreground has-checked:inset-ring has-checked:inset-ring-nav-marker has-focus-visible:outline-2 has-focus-visible:outline-ring pointer-coarse:h-12",
-                !props.vertical && "flex-1",
-              ]}
-            >
-              <input
-                type="radio"
-                name="appearance"
-                aria-label={name}
-                checked={deco.appearance() === value}
-                onChange={() => deco.setAppearance(value)}
-                class="absolute inset-0 m-0 size-full cursor-default appearance-none outline-none"
-              />
-              <Shape size={16} class="pointer-events-none" />
-            </label>
-          )
-        }}
-      </For>
-    </div>
+    <Segments
+      label="Appearance"
+      name="appearance"
+      choices={LOOKS}
+      value={deco.appearance()}
+      onChange={deco.setAppearance}
+      vertical={props.vertical}
+    />
   )
 }
 

@@ -38,6 +38,12 @@ function Shell() {
       } else if (command && !event.altKey && /^\d$/.test(event.key)) {
         event.preventDefault()
         deco.open(SCREENS[(Number(event.key) + 9) % 10].id)
+      } else if (command && !event.shiftKey && event.key.toLowerCase() === "f") {
+        const search = document.querySelector<HTMLInputElement>("#content input[type=search]")
+        if (!search) return
+        event.preventDefault()
+        search.focus()
+        search.select()
       }
     }
     window.addEventListener("keydown", onKey)
@@ -47,7 +53,7 @@ function Shell() {
   return (
     <div
       class={[
-        "grid h-dvh",
+        "grid h-(--app-height,100dvh)",
         deco.phone() ? "grid-cols-1" : deco.rail() ? "grid-cols-[calc(3.5rem+env(safe-area-inset-left))_minmax(0,1fr)]" : "grid-cols-[13rem_minmax(0,1fr)] wide:grid-cols-[15rem_minmax(0,1fr)]",
       ]}
     >
@@ -68,7 +74,7 @@ function Shell() {
         <PageBar />
         <Banners />
         <Content />
-        <Show when={deco.phone()}>
+        <Show when={deco.phone() && !deco.keyboardOpen()}>
           <BottomBar />
         </Show>
       </div>
@@ -150,10 +156,11 @@ function Screen() {
 function DataScreen(props: { children: JSX.Element }) {
   const deco = useDeco()
   const state = () => deco.view().state
+  const waits = () => !deco.started() || state() === "connecting" || state() === "connected" || state() === "refreshing"
   const toConnection = () => deco.push({ screen: "connection" })
   return (
     <Switch fallback={props.children}>
-      <Match when={!deco.view().hasData && (!deco.started() || state() === "connecting")}>
+      <Match when={!deco.view().hasData && waits()}>
         <LoadingRows />
       </Match>
       <Match when={state() === "signed-out"}>
@@ -164,10 +171,10 @@ function DataScreen(props: { children: JSX.Element }) {
           onAction={toConnection}
         />
       </Match>
-      <Match when={state() === "failed" && !deco.view().hasData}>
+      <Match when={!deco.view().hasData}>
         <EmptyState
           title="No data yet"
-          text="The connection failed before anything was read."
+          text={state() === "failed" ? "The connection failed before anything was read." : "Nothing was read from this Deco yet."}
           action="Go to Connection"
           onAction={toConnection}
         />

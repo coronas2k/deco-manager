@@ -6,18 +6,27 @@ import { createContext, createEffect, createMemo, createSignal, flush, onSettled
 import type { SavedLoginView } from "~/bindings/SavedLoginView"
 import type { UiSnapshot } from "~/bindings/UiSnapshot"
 import { createClients } from "~/clients-state"
+import { createDiscovery } from "~/discovery"
+import { createKeyboardWatch } from "~/keyboard"
 import * as backend from "~/lib/backend"
-import { NO_FILTER } from "~/lib/clients"
-import { connectionView } from "~/lib/connection"
+import { clientName, NO_FILTER } from "~/lib/clients"
+import { connectionView, countdown } from "~/lib/connection"
 import { emptySnapshot } from "~/lib/empty-snapshot"
-import { type Place, type ScreenId, type Tab, type Trail, backTrail, currentTab, trailTo, trailToItem, visiblePlace } from "~/lib/nav"
+import { unitTitle } from "~/lib/format"
+import { type Place, type ScreenId, type Tab, type Trail, backTrail, currentTab, placeLabel, trailTo, trailToItem, visiblePlace } from "~/lib/nav"
+import { isPhoneSystem } from "~/lib/platform"
+import { ALL, unitKey } from "~/lib/units"
 
 const REFRESH_EVERY_MS = 15_000
 const REFRESH_LIMIT_MS = 30_000
 
-export const APPEARANCES = ["system", "light", "dark"] as const
+const APPEARANCES = ["system", "light", "dark"] as const
 export type Appearance = (typeof APPEARANCES)[number]
 
+const AUTO_REFRESH = ["on", "off"] as const
+export type AutoRefresh = (typeof AUTO_REFRESH)[number]
+
+const phoneSystem = isPhoneSystem(navigator.userAgent, navigator.maxTouchPoints)
 const unixNow = () => Date.now() / 1000
 
 /** A choice that survives a restart. Anything unknown in the storage counts as `initial`. */
@@ -37,16 +46,19 @@ export function createDeco() {
   const [snapshot, setSnapshot] = createSignal<UiSnapshot>(emptySnapshot())
   const [login, setLogin] = createSignal<SavedLoginView | null>(null)
   const [refreshing, setRefreshing] = createSignal(false)
+  const [returning, setReturning] = createSignal(false)
   const [announcement, setAnnouncement] = createSignal("")
   const [now, setNow] = createSignal(unixNow())
   const [visible, setVisible] = createSignal(document.visibilityState === "visible")
   const [shownAtUnix, setShownAtUnix] = createSignal(0)
 
   const [appearance, setAppearance] = stored("deco-appearance", APPEARANCES, "system")
-  // The choice itself belongs to the Connection screen, which is not built yet.
-  const [autoRefresh] = stored("deco-auto-refresh", ["on", "off"], "on")
+  const [autoRefresh, setAutoRefresh] = stored("deco-auto-refresh", AUTO_REFRESH, "on")
 
-  const phone = createMediaQuery("(width < 600px), (height < 480px)")
+  const keyboardOpen = createKeyboardWatch()
+  const small = createMediaQuery("(width < 600px), (height < 480px)")
+  // The keyboard takes height away. That does not make a tablet a phone.
+  const phone = createMemo<boolean>((before) => (keyboardOpen() && before !== undefined ? before : small()))
   const rail = createMediaQuery("(width < 720px)")
   const wide = createMediaQuery("(width >= 1200px)")
   const prefersDark = createPrefersDark()
@@ -59,7 +71,12 @@ export function createDeco() {
   const view = createMemo(() =>
     connectionView(
       snapshot(),
-      { refreshing: refreshing(), autoRefresh: autoRefresh() === "on", shownAtUnix: shownAtUnix() },
+      {
+        refreshing: refreshing(),
+        returning: returning(),
+        autoRefresh: autoRefresh() === "on",
+        shownAtUnix: shownAtUnix(),
+      },
       now(),
     ),
   )
@@ -72,17 +89,35 @@ export function createDeco() {
     setRefreshing(false)
   }
   const show = (snap: UiSnapshot) => {
+    const before = { state: view().state, focus: document.activeElement }
     setSnapshot(snap)
+    // The answer to leaving can arrive after the return. It is not the new connection yet.
+    if (snap.status !== "disconnected" || snap.connection.state) setReturning(false)
     setNow(unixNow())
-    const announce = manual
-    stopRefreshing()
+    // A refresh can first have to connect again. Then it goes on.
+    const announce = manual && snap.status === "connected"
+    if (snap.status !== "connecting") stopRefreshing()
     flush()
     if (announce) setAnnouncement(`Updated ${view().time}`)
+    if (signingIn) finishSignIn(snap)
+    if (view().state === before.state) return
+    // What was refused before is over. A refused step does not change the state.
+    setProblem("")
+    moveFocusOn(before.focus)
   }
+  /** After a change of state: to what needs an answer now, or off a control that is gone. */
+  const moveFocusOn = (from: Element | null) => {
+    flush()
+    const first = document.querySelector<HTMLElement>("[data-focus-first]")
+    if (first && (from === document.body || !from?.isConnected || content()?.contains(from))) first.focus()
+    else if (from && !from.isConnected) document.querySelector("h1")?.focus({ preventScroll: true })
+  }
+  const canRefresh = createMemo(() => ["connected", "stale", "failed", "refreshing"].includes(view().state))
   const refresh = (byUser: boolean) => {
-    if (refreshing() || snapshot().status === "disconnected" || snapshot().status === "connecting") return
+    if (refreshing() || !canRefresh()) return
     manual = byUser
     setAnnouncement("")
+    if (byUser) setProblem("")
     setRefreshing(true)
     flush()
     // A refused read changes nothing here: the data keeps its time and grows old.
@@ -95,7 +130,7 @@ export function createDeco() {
     return () => clearTimeout(timer)
   })
   const waiting = createMemo(
-    () => autoRefresh() === "on" && visible() && !refreshing() && snapshot().status === "connected",
+    () => autoRefresh() === "on" && visible() && (view().state === "connected" || view().state === "stale"),
   )
   createEffect(waiting, (isWaiting) => {
     if (!isWaiting) return
@@ -104,18 +139,103 @@ export function createDeco() {
   })
   createTimer(() => setNow(unixNow()), 5000, setInterval)
 
+  // The countdown needs every second. Nothing else does.
+  createEffect(
+    () => snapshot().connection.state === "waiting" && visible(),
+    (counts) => {
+      if (!counts) return
+      setNow(unixNow())
+      const timer = setInterval(() => setNow(unixNow()), 1000)
+      return () => clearInterval(timer)
+    },
+  )
+  const retryIn = createMemo(() => countdown(snapshot().connection.retry_at_unix, now()))
+
+  // The router has one admin session, and the TP-Link app may be opened next on
+  // the same phone. A computer keeps its session while the window is hidden.
+  let leftSession = false
+  const leaveScreen = () => {
+    // The user's own pause lasts across this: the session knows both.
+    if (view().state === "signed-out") return
+    leftSession = true
+    stopRefreshing()
+    backend.pauseSession(true).catch(() => {})
+  }
+  const returnToScreen = () => {
+    if (!leftSession) return
+    leftSession = false
+    setReturning(true)
+    backend.resumeSession().catch(() => setReturning(false))
+  }
+  createEffect(returning, (isReturning) => {
+    if (!isReturning) return
+    const timer = setTimeout(() => setReturning(false), REFRESH_LIMIT_MS)
+    return () => clearTimeout(timer)
+  })
+
   onSettled(() => {
     const onVisibility = () => {
       const isVisible = document.visibilityState === "visible"
       setVisible(isVisible)
-      if (!isVisible) return
+      if (!isVisible) return void (phoneSystem && leaveScreen())
       setShownAtUnix(unixNow())
       setNow(unixNow())
-      if (autoRefresh() === "on") refresh(false)
+      if (phoneSystem) returnToScreen()
+      else if (autoRefresh() === "on") refresh(false)
     }
     document.addEventListener("visibilitychange", onVisibility)
     return () => document.removeEventListener("visibilitychange", onVisibility)
   })
+
+  // The connection. Each step is one request of the user; nothing here tries again by itself.
+
+  const [problem, setProblem] = createSignal("")
+  // What the user typed stays while the app runs. The password never comes here.
+  const [address, setAddress] = createSignal<string>(() => login()?.host ?? "")
+  const [email, setEmail] = createSignal<string>(() => login()?.email ?? "")
+  const discovery = createDiscovery()
+  const [logOpen, setLogOpen] = createSignal(false)
+  let signingIn = false
+  let acting = false
+  const act = async (command: () => Promise<void>): Promise<boolean> => {
+    if (acting) return false
+    acting = true
+    setProblem("")
+    try {
+      await command()
+      return true
+    } catch (error) {
+      // Every command answers with a fixed sentence.
+      setProblem(typeof error === "string" ? error : "Try again.")
+      return false
+    } finally {
+      acting = false
+    }
+  }
+  const connect = async (password: string | null) => {
+    signingIn = true
+    const accepted = await act(() => backend.connect(address().trim(), email().trim(), password))
+    if (!accepted) signingIn = false
+  }
+  const readLogin = async () => {
+    // Without an answer from the login store, what we know stays.
+    const saved = await backend.savedLogin().catch(() => login())
+    setLogin(saved)
+  }
+  const finishSignIn = (snap: UiSnapshot) => {
+    if (snap.connection.state || snap.status === "failed") signingIn = false
+    else if (snap.status === "connected") {
+      signingIn = false
+      void readLogin()
+      if (place().screen === "connection") open("overview")
+    }
+  }
+  const forgetLogin = async () => {
+    if (!(await act(backend.forgetLogin))) return
+    const from = document.activeElement
+    await readLogin()
+    moveFocusOn(from)
+  }
 
   // Navigation
 
@@ -133,7 +253,9 @@ export function createDeco() {
     setTrail(next)
     flush()
     content()?.scrollTo(0, 0)
-    if (focusTitle) document.querySelector<HTMLElement>("h1")?.focus()
+    if (!focusTitle) return
+    const first = document.querySelector<HTMLElement>("[data-focus-first]") ?? document.querySelector("h1")
+    first?.focus()
   }
   /** From the navigation: the focus stays where it is. */
   const open = (screen: ScreenId) => go(trailTo(screen), false)
@@ -146,7 +268,15 @@ export function createDeco() {
     }
     go([...trail(), next], true)
   }
+  /** Open dialogs and lists, the newest last. Back closes them before it leads anywhere. */
+  const [layers, setLayers] = createSignal<(() => void)[]>([])
+  const addLayer = (close: () => void) => {
+    setLayers((all) => [...all, close])
+    return () => void setLayers((all) => all.filter((it) => it !== close))
+  }
   const back = () => {
+    const close = layers().at(-1)
+    if (close) return close()
     const next = backTrail(trail(), phone())
     if (!next) return
     const from = next.length < trail().length ? left[next.length - 1] : undefined
@@ -169,6 +299,18 @@ export function createDeco() {
   }
 
   const clients = createClients(snapshot, place, phone)
+  /** On a phone, a chosen item has the screen to itself and names it. */
+  const title = createMemo(() => {
+    const { screen, item } = place()
+    if (phone() && item !== undefined) {
+      const chosen = screen === "clients" ? clients.chosen() : undefined
+      if (chosen) return clientName(chosen.client)
+      const unit = screen === "units" ? snapshot().units.find((it) => unitKey(it) === item) : undefined
+      if (unit) return unitTitle(unit.nickname, unit.main)
+      if (item === ALL) return "All Decos"
+    }
+    return placeLabel(place())
+  })
   /** Opens Clients with the clients of one Deco. */
   const openClientsOf = (unitMac: string) => {
     clients.setFilter({ ...NO_FILTER, unit: unitMac })
@@ -177,7 +319,7 @@ export function createDeco() {
 
   // While a handler is registered, Android no longer leaves the app on Back.
   if (/Android/.test(navigator.userAgent)) {
-    createEffect(canGoBack, (needed) => {
+    createEffect(() => canGoBack() || layers().length > 0, (needed) => {
       if (!needed) return
       const listener = onBackButtonPress(back)
       return () => void listener.then((it) => it.unregister())
@@ -202,6 +344,7 @@ export function createDeco() {
       const saved = await backend.savedLogin()
       if (disposed) return
       setLogin(saved)
+      flush()
       if (!saved && !userMoved && snapshot().status === "disconnected") setTrail(trailTo("connection"))
     }
     start()
@@ -220,14 +363,34 @@ export function createDeco() {
     started,
     announcement,
     refresh: () => refresh(true),
+    canRefresh,
+    retryIn,
+    problem,
+    address,
+    setAddress,
+    email,
+    setEmail,
+    connect,
+    disconnect: () => act(backend.disconnect),
+    pause: () => act(() => backend.pauseSession(false)),
+    resume: () => act(backend.resumeSession),
+    trust: (fingerprint: string) => act(() => backend.trustHostKey(fingerprint)),
+    forgetLogin,
+    discovery,
+    logOpen,
+    setLogOpen,
     appearance,
     setAppearance,
     autoRefresh,
+    setAutoRefresh,
+    keyboardOpen,
+    addLayer,
     phone,
     rail,
     wide,
     trail,
     place,
+    title,
     tab,
     canGoBack,
     open,

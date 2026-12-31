@@ -29,7 +29,7 @@ The new connection code is written from the protocol specification, not from the
 | `crates/pydeco/` | All contact with the router: the list of reads, search, discovery, in-process SSH and framing. `Router` is the entry point; `Connector` and `Link` are the traits to test against. The feature `simulator` adds a simulated router on loopback, for tests only: never switch it on in a release build |
 | `crates/deco-core/` | Parsing, formatting, the snapshot type, the session rules (`session.rs`: lock, trusted keys, back-off, pause), and the read plan with its cache (`reads.rs`). No Tauri, no network |
 | `src-tauri/` | Thin shell: window, commands, events, saved login (`credentials.rs`), the file with the lock and the trusted keys (`record.rs`), and the one task that owns the link to the router (`session.rs`). `gen/android` is committed; `gen/apple` is *planned*, because `tauri ios init` needs a Mac |
-| `src/` | SolidJS app: `components/ui/` (Solid UI files, owned by us), `screens/`, `lib/` (rules without a screen), `state.ts` (everything the screens share), `bindings/` (generated, never edited by hand). Finished: all screens but Clients and Connection, which say so and are *planned* |
+| `src/` | SolidJS app: `components/ui/` (Solid UI files, owned by us), `screens/`, `lib/` (rules without a screen), `state.ts` (everything the screens share), `bindings/` (generated, never edited by hand). |
 | `e2e/` | Playwright tests and screenshots. They open the built `dist/` with a stand-in for the Rust side, under the app's own content security policy |
 | `archive/` | The first version. Read and port from it. Never edit it, add features to it or import from it |
 

@@ -199,6 +199,7 @@ Left aligned, no illustration. Title body 500, one line of small muted text, at 
 | Signed out, any data screen | "Not connected" | "Sign in to your Deco to see this screen." | "Go to Connection" |
 | Connecting, no data yet | LoadingRows | | |
 | Failed, no data | "No data yet" | "The connection failed before anything was read." | "Go to Connection" |
+| Locked, paused, waiting, not reachable, identity changed or unsupported, no data | "No data yet" | "Nothing was read from this Deco yet." | "Go to Connection" |
 | Whole section not reported | "Not reported" | "This Deco did not answer the request for this information." Messages has its own text (`05-screens.md`) | none |
 | Search without result | "No matching clients" | "Try another name, IP or MAC, or clear the filters." | "Clear filters" |
 
@@ -211,17 +212,18 @@ Under the page bar, on every screen. Full content width, radius 10, padding 12 1
 | Failed | danger | "Connection failed" | `snap.error`, then "Showing data from {time}." if there is data | "Go to Connection" |
 | Stale | warn | "This data may be out of date" | "Last updated {time}." | "Refresh" |
 | Partial read | warn | "Some information could not be read" | `snap.sync_summary` | "View call log" |
-| Locked, planned | danger | "Sign-in stopped" | "The Deco rejected the password. Nothing will be tried again until you enter it, because repeated attempts can lock the account." | "Enter password" |
-| Paused, planned | info | "Paused" | "The TP-Link Deco app can sign in now. Showing data from {time}." | "Resume" |
-| Waiting, planned | warn | "The TP-Link Deco app is using the Deco" | "Trying again in {m:ss}. Showing data from {time}." | "Try now", "Pause" |
-| Identity changed, planned | danger | "This Deco's identity has changed" | "Nothing was sent. Check it on the Connection screen before you continue." | "Review" |
-| Not reachable, planned | warn | "Can't reach your Deco" | "Connect to your home Wi-Fi and try again. If you are at home, check that Deco may use the local network in the system settings." then "Showing data from {time}." if there is data | "Try again" |
-| Unsupported, planned | danger | "This Deco is not supported" | "It accepts only a TLS connection, which this app cannot use yet." | "Go to Connection" |
+| Locked | danger | "Sign-in stopped" | `snap.error`, which says why (refused, or ended without an answer), then "Nothing will be tried again until you enter the password, because repeated attempts can lock the account." | "Enter password" |
+| Paused | info | "Paused" | "The TP-Link Deco app can sign in now. Showing data from {time}." | "Resume" |
+| Waiting | warn | "The TP-Link Deco app is using the Deco" | "Trying again in {m:ss}. Showing data from {time}." | "Try now", "Pause" |
+| Identity changed | danger | "This Deco's identity has changed" | "Nothing was sent. Check it on the Connection screen before you continue." | "Review" |
+| Not reachable | warn | "Can't reach your Deco" | "Connect to your home Wi-Fi and try again. If you are at home, check that Deco may use the local network in the system settings." then "Showing data from {time}." if there is data | "Try again" |
+| Unsupported | danger | "This Deco is not supported" | "It accepts only a TLS connection, which this app cannot use yet." | "Go to Connection" |
 
 - Danger banners: `role="alert"`. Others: `role="status"`. Render the text into a container that already exists, so it is announced.
 - The countdown is `aria-hidden`; the announced text is "Trying again soon". It is not repeated each second.
 - Banners cannot be dismissed. They leave when the state ends.
-- On the Connection screen the banner has no "Go to Connection" button.
+- On the Connection screen the banner has no button for a step that the screen itself offers. Only "Refresh" stays.
+- A command that is refused shows a danger banner "The app could not do that" with the sentence it answered, until the next step or snapshot. It takes the place of the partial-read notice.
 - Surfaces: `--danger-surface`, `--warn-surface`, `--info-surface`. Text `--foreground`; only the icon takes the status colour.
 
 ## C-15 LoadingRows
@@ -273,12 +275,12 @@ Height 32, radius 8, padding 0 12, body 500. Disabled only when the action is im
 
 ## C-21 ConfirmDialog
 
-Used for "Forget saved login" and, planned, "Trust this Deco". 400px wide, padding 24, elevation 1. On phones: screen width minus 32px, buttons below each other at full width, cancel last. Title, one sentence, two buttons at the right: cancel first. Focus starts on cancel, stays inside, and returns to the opener. Escape cancels.
+Used for "Forget saved login" and "Trust this Deco". 400px wide, padding 24, elevation 1. On phones: screen width minus 32px, buttons below each other at full width, cancel last. Title, one sentence, two buttons at the right: cancel first. Focus starts on cancel, stays inside, and returns to the opener. Escape cancels.
 
 | Dialog | Title | Text | Buttons |
 |---|---|---|---|
 | Forget | "Forget the saved login?" | "The address, email and password are removed from this device. You will need the password to connect again." | "Cancel", "Forget login" |
-| Trust, planned | "Trust this Deco from now on?" | "Only do this if you reset or replaced the Deco. Otherwise another device may be answering at this address." | "Cancel", "Trust this Deco" |
+| Trust | "Trust this Deco from now on?" | "Only do this if you reset or replaced the Deco. Otherwise another device may be answering at this address." | "Cancel", "Trust this Deco" |
 
 ## C-22 BottomBar and BackButton
 

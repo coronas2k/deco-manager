@@ -3,7 +3,7 @@ import { IconCheck, IconCopy } from "~/components/icons"
 import { Button } from "~/components/ui/button"
 
 /** Copies `text`. When the system refuses, it selects `source`, so that the user can copy it by hand. */
-export function CopyButton(props: { text: string; label: string; source: () => HTMLElement }) {
+export function createCopy(text: () => string, source: () => HTMLElement) {
   const [result, setResult] = createSignal<"" | "copied" | "failed">("")
   createEffect(result, (it) => {
     if (it !== "copied") return
@@ -12,13 +12,21 @@ export function CopyButton(props: { text: string; label: string; source: () => H
   })
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(props.text)
+      await navigator.clipboard.writeText(text())
       setResult("copied")
     } catch {
       setResult("failed")
-      getSelection()?.selectAllChildren(props.source())
+      getSelection()?.selectAllChildren(source())
     }
   }
+  return { result, copy }
+}
+
+export function CopyButton(props: { text: string; label: string; source: () => HTMLElement }) {
+  const { result, copy } = createCopy(
+    () => props.text,
+    () => props.source(),
+  )
   return (
     <>
       <span role="status" class={result() === "failed" ? "shrink-0 text-destructive" : "sr-only"}>

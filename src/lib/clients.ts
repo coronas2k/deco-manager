@@ -1,6 +1,7 @@
 import type { UiBlockedClient } from "~/bindings/UiBlockedClient"
 import type { UiClient } from "~/bindings/UiClient"
 import type { UiSnapshot } from "~/bindings/UiSnapshot"
+import type { UiUnit } from "~/bindings/UiUnit"
 import { connLabel, kindLabel } from "~/lib/format"
 import { clientKey } from "~/lib/overview"
 
@@ -60,6 +61,11 @@ function contains(text: string, values: string[]): boolean {
   return !wanted || values.some((value) => value.toLowerCase().includes(wanted))
 }
 
+/** The Deco with this address. A client without one belongs to no Deco. */
+export function unitOf(snap: UiSnapshot, mac: string): UiUnit | undefined {
+  return mac.trim() ? snap.units.find((unit) => sameMac(unit.mac, mac)) : undefined
+}
+
 /** The list can be narrowed to one Deco only when there is a choice between two. */
 export function canFilterByUnit(snap: UiSnapshot): boolean {
   return snap.units.length > 1 && snap.clients.some((client) => client.unit_mac)
@@ -76,7 +82,8 @@ export type ClientGroups = {
 export function clientGroups(snap: UiSnapshot, filter: Filter, sort: Sort): ClientGroups {
   // A second entry with the same address would be the same row twice.
   const clients = [...new Map(snap.clients.map((client) => [clientKey(client), client])).values()]
-  const unit = canFilterByUnit(snap) ? filter.unit : ""
+  // A Deco that left the network cannot be chosen any more.
+  const unit = canFilterByUnit(snap) ? (unitOf(snap, filter.unit)?.mac ?? "") : ""
   const shown = clients.filter(
     (client) =>
       (!unit || sameMac(client.unit_mac, unit)) &&

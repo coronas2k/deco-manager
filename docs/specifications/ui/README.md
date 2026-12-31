@@ -28,14 +28,14 @@ This folder tells the implementing agent what to build: layout, tokens, componen
 
 1. Build tokens (02), then the shell for both desktop and phone (03), then components (04), then screens in this order: Connection, Overview, Clients, Deco units, the rest.
 2. Data paths are written `snap.field`, matching `UiSnapshot` in `desktop/src/lib/types.ts`. `login.*` is `SavedLogin` in `desktop/src/lib/mesh.ts`, `found[].*` is `FoundUnit`.
-3. Paths written `planned.*` **do not exist yet**. They are a proposed contract for the connection rewrite (03, "Planned connection contract"). Build the views behind the state function so they can be tested with fixtures, but do not invent the backend.
+3. Views read the connection state from the state function only, so that every state can be tested with a fixture (03, "Connection contract").
 4. If this spec and `CLAUDE.md` disagree, `CLAUDE.md` wins. Report the conflict. It already reflects the confirmed decisions below.
 5. Pixel values are CSS pixels. Root font size is 16px. Write text sizes in `rem`, so that they can follow the system's text size.
 6. Sizes are for a mouse unless they say touch. [03, Touch](03-layout-and-navigation.md#touch) gives the touch sizes. What differs per operating system is in [`docs/platforms.md`](../../platforms.md).
 
 ## Hard limits for the implementer
 
-- The app calls only the 8 existing commands. The user approved three more (pause session, resume session, trust new host key). Add them only with the connection rewrite, together with the change to the capability file (decision 4).
+- The app calls only the ten commands that `CLAUDE.md` lists in rule 5. Three of them, pause session, resume session and trust new host key, came with the rewrite (decision 4).
 - No password is ever displayed, returned to the UI, or mentioned as "hidden". There is no Wi-Fi password row.
 - Strict CSP stays: fonts, icons and images are bundled. Icons are inline SVG.
 - Formatting follows `app/MECHANICS.md` and `desktop/src/lib/format.ts`: kbps, Mbps, Gbps with a divisor of 1000.

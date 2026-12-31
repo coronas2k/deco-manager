@@ -230,6 +230,16 @@ test.describe("connection states", () => {
     await expect(spoken).toHaveText("Updated 18:30:15")
   })
 
+  test("announces a refresh only after the connection it needed", async ({ page }) => {
+    await connected(page)
+    const spoken = page.getByRole("banner").getByRole("status")
+    await page.getByRole("button", { name: "Refresh data now" }).click()
+    await emit(page, recordedSnapshot({ status: "connecting" }))
+    await expect(spoken).toHaveText("Connecting")
+    await emit(page, recordedSnapshot({ pulled_at_unix: PULLED_AT + 4 }))
+    await expect(spoken).toHaveText("Updated 18:30:04")
+  })
+
   test("says that a value is not reported", async ({ page }) => {
     await open(page, { snapshot: { ...signedOut(), status: "connected", pulled_at_unix: PULLED_AT }, login: LOGIN })
     const content = page.getByRole("main")
@@ -404,11 +414,26 @@ for (const appearance of ["light", "dark"]) {
   }
 }
 
+/** What the app asks for itself: how to show its lists, how often to read, and how to sign in. */
+const OWN_CONTROLS: Record<string, string[]> = {
+  Clients: ["Filter clients", "Filter by Deco unit", "Filter by status", "Sort by"],
+  Connection: ["On (15 s)", "Off"],
+}
+const SIGN_IN = ["Deco address", "Account email", "Account password", "On (15 s)", "Off"]
+
 test("offers no way to change the router", async ({ page }) => {
+  const controls = page.locator("main :is(input, select, textarea, [role=switch], [contenteditable])")
+  const expectOnly = async (names: string[]) => {
+    await expect(controls).toHaveCount(names.length)
+    for (const [index, name] of names.entries()) await expect(controls.nth(index)).toHaveAccessibleName(name)
+  }
   await connected(page)
   for (const name of SCREENS) {
     await nav(page).getByRole("button", { name: new RegExp(`^${name}`) }).click()
     await expect(title(page)).toHaveText(name)
-    await expect(page.locator("main :is(input, select, textarea, [role=switch])")).toHaveCount(0)
+    await expectOnly(OWN_CONTROLS[name] ?? [])
   }
+  await nav(page).getByRole("button", { name: "Connection" }).click()
+  await emit(page, signedOut())
+  await expectOnly(SIGN_IN)
 })

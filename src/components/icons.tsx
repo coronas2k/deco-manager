@@ -2,7 +2,10 @@ import type { JSX } from "@solidjs/web"
 import {
   ArrowDown,
   ArrowUp,
+  ArrowDownNarrowWide,
+  ArrowUpNarrowWide,
   Bell,
+  ChevronDown,
   Check,
   ChevronLeft,
   ChevronRight,
@@ -11,21 +14,26 @@ import {
   Cpu,
   Cylinder,
   Ellipsis,
+  Eye,
+  EyeOff,
   Gamepad2,
   Globe,
   House,
   Info,
   Laptop,
+  Lock,
   type LucideIcon,
   Monitor,
   MonitorSmartphone,
   Moon,
   Network,
   OctagonExclamationPoint,
+  Pause,
   PcCase,
   Plug,
   Printer,
   RefreshCw,
+  Search,
   Shield,
   Smartphone,
   Sun,
@@ -34,20 +42,37 @@ import {
   Tv,
   Watch,
   Wifi,
+  X,
 } from "@lucide/solid"
+import { createRoot } from "solid-js"
 import { cn } from "~/lib/utils"
 
 export type Icon = (props: { size?: number; class?: string }) => JSX.Element
 
 function icon(Shape: LucideIcon): Icon {
-  return (props) => (
-    <Shape
-      size={props.size ?? 18}
-      strokeWidth={1.75}
-      aria-hidden="true"
-      class={cn("shrink-0", props.class)}
-    />
-  )
+  // The library takes long to build a shape, and a list shows hundreds of them:
+  // each one is built once and then copied.
+  let shape: SVGElement | undefined
+  return (props) => {
+    shape ??= createRoot(() => (<Shape />) as SVGElement)
+    const parts = [...shape.children].map((part) => part.cloneNode())
+    return (
+      <svg
+        viewBox="0 0 24 24"
+        width={props.size ?? 18}
+        height={props.size ?? 18}
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.75"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+        class={cn("shrink-0", props.class)}
+      >
+        {parts}
+      </svg>
+    )
+  }
 }
 
 export const IconOverview = icon(House)
@@ -66,6 +91,16 @@ export const IconThemeDark = icon(Moon)
 export const IconRefresh = icon(RefreshCw)
 export const IconChevronRight = icon(ChevronRight)
 export const IconChevronLeft = icon(ChevronLeft)
+export const IconChevronDown = icon(ChevronDown)
+export const IconPause = icon(Pause)
+export const IconSearch = icon(Search)
+export const IconClear = icon(X)
+export const IconSortAscending = icon(ArrowUpNarrowWide)
+export const IconSortDescending = icon(ArrowDownNarrowWide)
+export const IconEye = icon(Eye)
+export const IconEyeOff = icon(EyeOff)
+export const IconInfo = icon(Info)
+export const IconLock = icon(Lock)
 export const IconMore = icon(Ellipsis)
 export const IconDown = icon(ArrowDown)
 export const IconUp = icon(ArrowUp)

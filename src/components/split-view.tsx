@@ -49,7 +49,7 @@ function Panes(props: Parameters<typeof SplitView>[0]) {
     >
       <div
         class={[
-          "scroll-area min-h-0 min-w-0 scroll-pt-12 border-border pb-4 pl-3",
+          "scroll-area min-h-0 min-w-0 scroll-pt-12 has-[select]:scroll-pt-36 pointer-coarse:has-[select]:scroll-pt-46 border-border pb-4 pl-3",
           deco.rail() ? "border-b pr-3" : "border-r pr-1",
         ]}
       >
