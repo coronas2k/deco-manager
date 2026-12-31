@@ -19,7 +19,7 @@ This folder tells the implementing agent what to build: layout, tokens, componen
 ## Principles
 
 1. **Answer first.** Overview says whether the internet works before it shows any detail.
-2. **Read-only by construction.** Router settings are text. No switch, picker, edit field or disabled control ever stands for a router setting.
+2. **Read-only by construction.** Router settings are text. No switch, picker, edit field or disabled control ever stands for a router setting. The only exception is a safe change of `CLAUDE.md`, rule 1, in a desktop build with `safe-writes`.
 3. **Say what is not known.** "Not reported", "Off" and an empty list are three different things and always read differently.
 4. **Old data looks old.** Values from a lost or paused session stay on screen, with their time and a banner.
 5. **Quiet surface.** No cards. Hairlines, alignment and type weight do the grouping. Colour means status or "this is the current item".
@@ -36,7 +36,7 @@ This folder tells the implementing agent what to build: layout, tokens, componen
 
 ## Hard limits for the implementer
 
-- The app calls only the ten commands that `CLAUDE.md` lists in rule 5.
+- The app calls only the commands that `CLAUDE.md` lists in rule 5.
 - No password is ever displayed, returned to the UI, or mentioned as "hidden". There is no Wi-Fi password row.
 - Strict CSP stays: fonts, icons and images are bundled. Icons are inline SVG.
 - Formatting follows `docs/MECHANICS.md`, in `src/lib/format.ts`: kbps, Mbps, Gbps with a divisor of 1000.
