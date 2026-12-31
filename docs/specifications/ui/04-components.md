@@ -25,6 +25,7 @@ Tokens are defined in [02](02-foundations.md). "Plain" means native HTML with Ta
 | C-20 | Buttons | Solid UI `button` |
 | C-21 | ConfirmDialog | Solid UI `dialog` |
 | C-22 | BottomBar and BackButton (phone) | plain `<nav>`, plain `<button>` |
+| C-23 | SwitchRow | plain `<button role="switch">` |
 
 Sizes below are for a mouse. With a touch screen use the sizes in [03, Touch](03-layout-and-navigation.md#touch).
 
@@ -61,7 +62,7 @@ Three segments: System, Light, Dark. Track 32px high, `--accent` fill, radius 8,
 
 `role="radiogroup"` with `aria-label="Appearance"`; native radio inputs, visually hidden, each named "System", "Light", "Dark". Arrow keys change the choice at once. Tooltip shows the name. Stored locally. Default "System".
 
-The same component with text labels serves "Auto-refresh" on Connection. These are app preferences, the only two choice controls that change anything.
+The same component with text labels serves "Auto-refresh" on Connection. These are app preferences, the only two choice controls. Router settings use C-23.
 
 ## C-03 StatusDot
 
@@ -73,7 +74,7 @@ The same component with text labels serves "Auto-refresh" on Connection. These a
 
 ## C-05 ValueRow
 
-The read-only row that replaces every settings control.
+The read-only row for every setting that the app does not change. For the others see C-23.
 
 ```
 Label ............................................ Value [Show] [Copy]
@@ -285,3 +286,16 @@ Used for "Forget saved login" and "Trust this Deco". 400px wide, padding 24, ele
 ## C-22 BottomBar and BackButton
 
 Phone layout only; sizes and behaviour are in [03](03-layout-and-navigation.md#phone-layout). The bar is a `<nav aria-label="Main">` with three `<button>` elements; Tab moves between them. The Back button is 48px square with `IconChevronLeft`, stands before the `<h1>` in source order, and its accessible name says where it goes. Only one main navigation is in the page at a time: do not hide the sidebar with CSS and keep it in the document.
+
+## C-23 SwitchRow
+
+A ValueRow with a switch at its right edge, for a router setting that `CLAUDE.md`, rule 1, lists. Every later on/off change uses it too.
+
+- Same height, text and divider as a ValueRow. The value stays, so the row still reads as a fact.
+- Track 36 x 20, 1px `--input`, thumb 14. On: `--primary` fill, thumb `--primary-foreground` at the right. The position tells the state, not only the colour. With touch the target is 48 x 48.
+- `<button role="switch" aria-checked>` with a name that says what it turns on. A press sends the change, without a question.
+- **Saving:** the switch stands where the user put it, and the value reads "Saving…". It keeps the focus and takes no second press.
+- **Done:** nothing is added. A screen reader hears the result.
+- **Refused, or nothing sent:** the switch goes back, and the reason stands below the row.
+- **Waiting or unclear:** the switch is dimmed (when it waits for an earlier result) and the note says what to do.
+- **Cannot be changed:** no switch. The reason stands below in caption style.

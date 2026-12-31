@@ -258,7 +258,7 @@ async fn a_page_switches_night_mode_once_for_everybody() {
     let answer = one.send("set_night_mode", &press).await;
     assert_eq!(answer.status, 200, "{}", answer.body);
     other
-        .until("the change", |s| s["led_schedule"] == "On")
+        .until("the change", |s| s["led_schedule"] == "On · Night mode off")
         .await;
     let light = two.send("light_state", &json!({})).await.json();
     assert_eq!(light["night_mode"], false);

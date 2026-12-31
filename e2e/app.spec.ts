@@ -419,9 +419,13 @@ const OWN_CONTROLS: Record<string, string[]> = {
   Clients: ["Filter clients", "Filter by Deco unit", "Filter by status", "Sort by"],
   Connection: ["On (30 s)", "Off"],
 }
+/** The changes that rule 1 of CLAUDE.md lists, as far as they are built. */
+const CHANGES: Record<string, string[]> = {
+  "Deco units": ["Night mode of the unit LEDs"],
+}
 const SIGN_IN = ["Deco address", "Account email", "Account password", "On (30 s)", "Off"]
 
-test("offers no way to change the router", async ({ page }) => {
+test("offers no way to change the router except the listed changes", async ({ page }) => {
   const controls = page.locator("main :is(input, select, textarea, [role=switch], [contenteditable])")
   const expectOnly = async (names: string[]) => {
     await expect(controls).toHaveCount(names.length)
@@ -431,7 +435,7 @@ test("offers no way to change the router", async ({ page }) => {
   for (const name of SCREENS) {
     await nav(page).getByRole("button", { name: new RegExp(`^${name}`) }).click()
     await expect(title(page)).toHaveText(name)
-    await expectOnly(OWN_CONTROLS[name] ?? [])
+    await expectOnly(OWN_CONTROLS[name] ?? CHANGES[name] ?? [])
   }
   await nav(page).getByRole("button", { name: "Connection" }).click()
   await emit(page, signedOut())

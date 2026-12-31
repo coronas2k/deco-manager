@@ -19,7 +19,7 @@ This folder tells the implementing agent what to build: layout, tokens, componen
 ## Principles
 
 1. **Answer first.** Overview says whether the internet works before it shows any detail.
-2. **Only listed changes.** Router settings are text. No switch, picker, edit field or disabled control ever stands for a router setting. The only exception is a change listed in `CLAUDE.md`, rule 1. It is one button that names what it does, in every version.
+2. **Only listed changes.** Router settings are text. No switch, picker, edit field or disabled control ever stands for a router setting. The only exception is a change listed in `CLAUDE.md`, rule 1. It is a switch on the row of its value (C-23), in every version.
 3. **Say what is not known.** "Not reported", "Off" and an empty list are three different things and always read differently.
 4. **Old data looks old.** Values from a lost or paused session stay on screen, with their time and a banner.
 5. **Quiet surface.** No cards. Hairlines, alignment and type weight do the grouping. Colour means status or "this is the current item".

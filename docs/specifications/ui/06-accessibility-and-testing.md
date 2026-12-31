@@ -114,7 +114,7 @@ No single-letter shortcuts. Show each shortcut in the item's `title`.
 | UI-304 | Null CPU, RAM or rates show "—"; the other values still show |
 | UI-305 | "Show clients" opens Clients filtered to that unit |
 | UI-306 | An offline unit has the warn badge and "Satellite · Offline" |
-| UI-307 | Night mode: one press sends one change with the answer on the screen. The button is off while a change waits or its result is unclear. Nothing is shown before the light was read |
+| UI-307 | The switch on Unit LEDs sends one change for one press, with the answer on the screen. It takes no press while it saves, waits or is unclear, and goes back when nothing changed. There is no switch before the light was read |
 | UI-401 | Networks, bands and radio rows appear in the order and with the text of 05 |
 | UI-402 | Missing bands show one "Not reported" row |
 | UI-403 | The word "password" does not appear on the Wi-Fi screen |
@@ -173,7 +173,7 @@ No single-letter shortcuts. Show each shortcut in the item's `title`.
 |---|---|
 | `connectionView`, verdict, `meshTree` (loop, unknown parent, no main, 10 units), `linkLevel`, main Deco reading (none, null, negative), sort, message titles, speed format | unit |
 | Each connection state from a fixture | e2e |
-| No write controls (UI-012) on all ten screens | e2e |
+| No write controls except the listed changes (UI-012) on all ten screens | e2e |
 | Every string field emptied: no blank value, no "undefined" or "null" | e2e |
 | 60 clients, 10 units in 4 levels, 64-character and Arabic names | e2e |
 | Sizes 860x600, 960x640, 1280x800, 1440x900 without horizontal scroll | e2e |

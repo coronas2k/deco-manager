@@ -322,6 +322,8 @@ impl DetailData {
             } else {
                 parts.push("Night mode on".into());
             }
+        } else if night == Some(false) && enabled != Some(false) {
+            parts.push("Night mode off".into());
         }
         self.led_schedule = parts.join(" · ");
     }

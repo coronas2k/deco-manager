@@ -428,6 +428,10 @@ fn detail_parsers_map_all_read_domains_defensively() {
         "time_end": 390
     }));
     assert_eq!(d.led_schedule, "On · Night mode 22:00–06:30");
+    d.apply_led_schedule(&json!({ "enable": true, "enable_night_mode": false }));
+    assert_eq!(d.led_schedule, "On · Night mode off");
+    d.apply_led_schedule(&json!({ "enable": false, "enable_night_mode": false }));
+    assert_eq!(d.led_schedule, "Off");
 
     d.apply_wireless_link(&json!({
         "band2_4": { "enable": true, "channel": 6 },

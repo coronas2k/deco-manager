@@ -213,13 +213,13 @@ Same split as Clients. The list has one listbox: "All Decos" first (selected at 
 | # | Section | Label | Data | Format |
 |---|---|---|---|---|
 | 1 | Mesh | Wireless backhaul | `snap.wireless_link` | text |
-| 2 | Mesh | Unit LEDs | `snap.led_schedule` | text |
+| 2 | Mesh | Unit LEDs | `snap.led_schedule` | text, "On · Night mode 22:00–07:00" or "On · Night mode off", with a switch |
 | 3 | Mesh | System time | `snap.timezone` | text |
 | 4 | Maintenance | Auto-update | `snap.auto_update` | text |
 | 5 | Maintenance | Scheduled reboot | `snap.reboot_schedule` | text |
 | 6 | Firmware | one row per entry | `snap.firmware_list[].model`, `snap.firmware_list[].hardware` as label; `snap.firmware_list[].current_version`, `snap.firmware_list[].need_upgrade`, `snap.firmware_list[].new_version` as value | "BE63 · 1.0": "1.3.4 …", then "Update …", "Update available" or "Up to date"; version missing "—"; model missing "Deco" |
 
-**Status light** stands between Mesh and Maintenance once the light was read. It comes from the command `light_state`, not from the snapshot. "Night mode" with a caption and one button at the right, "Turn night mode off" or "Turn night mode on". One press sends the change, without a question. Below it stands the result. After an unclear result the button is off until the user presses "I have checked the light". If the light cannot be changed, the reason stands in place of the button.
+**Unit LEDs** is a SwitchRow (C-23) for night mode, named "Night mode of the unit LEDs". The value stays the text of the snapshot; the switch comes from the command `light_state`. After an unclear result the note has the button "I have checked the light".
 
 **Empty**: `snap.units_reported` false: "Not reported" in the list, "All Decos" still works. Reported and none: "No Deco units are connected to this network." `snap.firmware_reported` false or an empty list: "Not reported". The app never sends the read for this list (WCT-170), so with a real Deco it is always "Not reported".
 

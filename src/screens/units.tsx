@@ -14,8 +14,8 @@ import {
   ValueRow,
   Values,
 } from "~/components/parts"
-import { NightMode } from "~/components/night-mode"
 import { SplitView } from "~/components/split-view"
+import { UnitLeds } from "~/components/unit-leds"
 import { Badge } from "~/components/ui/badge"
 import { Button } from "~/components/ui/button"
 import { cpuLabel, memoryLabel, rateLabel, unitTitle } from "~/lib/format"
@@ -188,10 +188,9 @@ function AllDetail() {
       <h2 class="text-xl/7 font-semibold">All Decos</h2>
       <Values title="Mesh">
         <ValueRow label="Wireless backhaul" value={snap().wireless_link} />
-        <ValueRow label="Unit LEDs" value={snap().led_schedule} />
+        <UnitLeds />
         <ValueRow label="System time" value={snap().timezone} />
       </Values>
-      <NightMode />
       <Values title="Maintenance">
         <ValueRow label="Auto-update" value={snap().auto_update} />
         <ValueRow label="Scheduled reboot" value={snap().reboot_schedule} />
