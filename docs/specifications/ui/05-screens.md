@@ -213,11 +213,13 @@ Same split as Clients. The list has one listbox: "All Decos" first (selected at 
 | # | Section | Label | Data | Format |
 |---|---|---|---|---|
 | 1 | Mesh | Wireless backhaul | `snap.wireless_link` | text |
-| 2 | Mesh | Unit LEDs | `snap.led_schedule` | text |
+| 2 | Mesh | Unit LEDs | `snap.led_schedule` | text, "On · Night mode 22:00–07:00" or "On · Night mode off", with a switch |
 | 3 | Mesh | System time | `snap.timezone` | text |
 | 4 | Maintenance | Auto-update | `snap.auto_update` | text |
 | 5 | Maintenance | Scheduled reboot | `snap.reboot_schedule` | text |
 | 6 | Firmware | one row per entry | `snap.firmware_list[].model`, `snap.firmware_list[].hardware` as label; `snap.firmware_list[].current_version`, `snap.firmware_list[].need_upgrade`, `snap.firmware_list[].new_version` as value | "BE63 · 1.0": "1.3.4 …", then "Update …", "Update available" or "Up to date"; version missing "—"; model missing "Deco" |
+
+**Unit LEDs** is a SwitchRow (C-23) for night mode, named "Night mode of the unit LEDs". The value stays the text of the snapshot; the switch comes from the command `light_state`. After an unclear result the note has the button "I have checked the light".
 
 **Empty**: `snap.units_reported` false: "Not reported" in the list, "All Decos" still works. Reported and none: "No Deco units are connected to this network." `snap.firmware_reported` false or an empty list: "Not reported". The app never sends the read for this list (WCT-170), so with a real Deco it is always "Not reported".
 
@@ -461,10 +463,10 @@ Requirement: UI-951. One column. Works in every state.
 |---|---|---|
 | 1 | Version | `version` of `package.json`, put in when the app is built |
 | 2 | Data source | "TMP channel over SSH" |
-| 3 | Writes | "None" |
+| 3 | Writes | "Night mode of the status light" |
 | 4 | Refresh | "On connect, every 30 s (auto-refresh on), and on Refresh data now" or "On connect and on Refresh data now (auto-refresh off)" (local setting) |
 
-Below: "Deco shows information from your router. It cannot change router settings."
+Below: "Deco shows information from your router. The only router setting it can change is night mode of the status light."
 
 ## Needs new data
 

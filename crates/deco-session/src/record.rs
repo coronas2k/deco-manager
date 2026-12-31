@@ -95,6 +95,7 @@ mod tests {
             }),
             login_started_ms: Some(5),
             trusted_keys: [("192.0.2.1".to_owned(), "SHA256:abc".to_owned())].into(),
+            change: None,
         }
     }
 

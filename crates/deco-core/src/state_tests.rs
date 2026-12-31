@@ -418,6 +418,20 @@ fn detail_parsers_map_all_read_domains_defensively() {
         "schedule": { "time_begin": 1320, "time_end": 420 }
     }));
     assert_eq!(d.led_schedule, "On · Night mode 22:00–07:00");
+    // A BE63 with firmware 1.3.5: the times stand beside an empty list.
+    d.apply_led_schedule(&json!({
+        "enable": true,
+        "enable_night_mode": true,
+        "led_individual_control": false,
+        "schedule": [],
+        "time_begin": 1320,
+        "time_end": 390
+    }));
+    assert_eq!(d.led_schedule, "On · Night mode 22:00–06:30");
+    d.apply_led_schedule(&json!({ "enable": true, "enable_night_mode": false }));
+    assert_eq!(d.led_schedule, "On · Night mode off");
+    d.apply_led_schedule(&json!({ "enable": false, "enable_night_mode": false }));
+    assert_eq!(d.led_schedule, "Off");
 
     d.apply_wireless_link(&json!({
         "band2_4": { "enable": true, "channel": 6 },

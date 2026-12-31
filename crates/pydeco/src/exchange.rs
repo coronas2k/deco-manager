@@ -24,6 +24,7 @@ use crate::{LinkLost, Read, ReadError};
 enum Request {
     Token,
     Read(Read),
+    Change(u16),
 }
 
 impl Request {
@@ -31,6 +32,7 @@ impl Request {
         match self {
             Self::Token => 1,
             Self::Read(read) => read.code(),
+            Self::Change(code) => code,
         }
     }
 }
@@ -58,14 +60,28 @@ pub(crate) struct Requests {
     _alive: oneshot::Sender<()>,
 }
 
-type Asked = (Read, oneshot::Sender<Reply>);
+type Asked = (Order, oneshot::Sender<Reply>);
+
+enum Order {
+    Read(Read),
+    Change(crate::Change),
+}
 
 impl Requests {
     pub async fn read(&self, read: Read) -> Reply {
+        self.order(Order::Read(read)).await
+    }
+
+    /// Sent once at most, whatever happens.
+    pub async fn change(&self, change: &crate::Change) -> Reply {
+        self.order(Order::Change(change.clone())).await
+    }
+
+    async fn order(&self, order: Order) -> Reply {
         let (sender, receiver) = oneshot::channel();
         // Not kept: a failed `send` gives `sender` back, and waiting for the reply
         // while it exists would never end.
-        let sent = self.sender.send((read, sender)).await.is_ok();
+        let sent = self.sender.send((order, sender)).await.is_ok();
         if sent && let Ok(reply) = receiver.await {
             return reply;
         }
@@ -118,7 +134,7 @@ async fn serve<S: AsyncRead + AsyncWrite + Unpin>(
     lost: &OnceLock<LinkLost>,
 ) {
     loop {
-        let (read, answer) = tokio::select! {
+        let (order, answer) = tokio::select! {
             // First what the router sent, so that a goodbye is seen before another
             // request goes out.
             biased;
@@ -132,7 +148,10 @@ async fn serve<S: AsyncRead + AsyncWrite + Unpin>(
         if answer.is_closed() {
             continue; // The caller left while it was waiting.
         }
-        let reply = channel.read(read).await;
+        let reply = match order {
+            Order::Read(read) => channel.read(read).await,
+            Order::Change(change) => channel.change(&change).await,
+        };
         let cause = match &reply {
             Err(ReadError::Lost(cause)) => Some(*cause),
             _ => None,
@@ -182,6 +201,12 @@ impl<S: AsyncRead + AsyncWrite + Unpin> Channel<S> {
         let now = now.map_or(0, |now| now.as_millis());
         let body = format!(r#"{{"config_version":{now}}}"#);
         let document = self.exchange(Request::Read(read), body.as_bytes()).await?;
+        Ok((parse(&document)?, document.len()))
+    }
+
+    async fn change(&mut self, change: &crate::Change) -> Reply {
+        let request = Request::Change(change.opcode());
+        let document = self.exchange(request, change.body().as_bytes()).await?;
         Ok((parse(&document)?, document.len()))
     }
 

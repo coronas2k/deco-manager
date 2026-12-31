@@ -9,7 +9,7 @@ export function About() {
       <Values title="Deco">
         <ValueRow label="Version" value={version} />
         <ValueRow label="Data source" value="TMP channel over SSH" />
-        <ValueRow label="Writes" value="None" />
+        <ValueRow label="Writes" value="Night mode of the status light" />
         <ValueRow
           label="Refresh"
           value={
@@ -20,7 +20,7 @@ export function About() {
         />
       </Values>
       <p class="text-muted-foreground">
-        Deco shows information from your router. It cannot change router settings.
+        Deco shows information from your router. The only router setting it can change is night mode of the status light.
       </p>
     </Sections>
   )

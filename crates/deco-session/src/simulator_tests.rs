@@ -269,3 +269,60 @@ async fn a_closed_port_is_no_failed_login() {
     app.until_connected().await;
     assert_eq!(router.counts().logins, 1);
 }
+
+/// The real sockets, SSH and file under one change, its undo and a lost answer.
+#[tokio::test]
+async fn night_mode_goes_off_and_on_again() {
+    use crate::{LightStage, LightState};
+    use pydeco::simulator::ChangeAnswer;
+
+    const CHANGE: u16 = 0x401B;
+
+    async fn light(app: &App) -> LightState {
+        let (sender, light) = tokio::sync::oneshot::channel();
+        let sent = app.session.send(Command::Light(sender)).await;
+        assert_eq!(sent, Ok(()));
+        light.await.expect("an answer")
+    }
+    async fn press(app: &App, on: bool) -> Result<(), &'static str> {
+        let seen = light(app).await.reply.expect("a reply");
+        let seen = crate::arguments::light_reply(&seen).expect("JSON");
+        app.session.send(Command::NightMode { on, seen }).await
+    }
+    let changes = |router: &Simulator| {
+        let requests = router.counts().requests;
+        requests.iter().filter(|it| it.opcode == CHANGE).count()
+    };
+
+    let router = simulator().await;
+    let folder = TestFolder::new("night-mode");
+    let answer = router.reply(Read::LedSchedule);
+
+    let mut app = App::start(&router, &folder);
+    app.connect(login(&router)).await.expect("accepted");
+    let shown = app.until(|s| !s.led_schedule.is_empty()).await;
+    assert_eq!(shown.led_schedule, "On · Night mode 22:00–07:00");
+    assert_eq!(light(&app).await.night_mode, Some(true));
+    assert_eq!(press(&app, false).await, Ok(()));
+    let after = light(&app).await;
+    assert_eq!(after.night_mode, Some(false));
+    assert_eq!(after.change.expect("a change").stage, LightStage::Done);
+    assert_eq!(press(&app, true).await, Ok(()));
+    assert_eq!(router.reply(Read::LedSchedule), answer, "all as before");
+    assert_eq!(changes(&router), 2);
+
+    router.change(|now| now.change = ChangeAnswer::CutAfterApplying);
+    assert_eq!(press(&app, false).await, Ok(()));
+    let stage = light(&app).await.change.expect("a change").stage;
+    assert_eq!(stage, LightStage::Checking);
+    let file = std::fs::read_to_string(folder.0.join("session.json")).expect("a file");
+    assert!(file.contains("\"wanted\""), "the note is on the disk");
+    timeout(Duration::from_secs(60), async {
+        while light(&app).await.change.expect("a change").stage != LightStage::Done {
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+    })
+    .await
+    .expect("the result is read");
+    assert_eq!((changes(&router), router.counts().logins), (3, 2));
+}

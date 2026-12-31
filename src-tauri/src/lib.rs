@@ -183,6 +183,30 @@ async fn forget_login(logins: State<'_, Logins>) -> Result<(), String> {
     }
 }
 
+/// What is known about the status light and its change. Asks the Deco nothing.
+#[tauri::command]
+async fn light_state(session: State<'_, Handle>) -> Result<deco_session::LightState, String> {
+    let (sender, light) = tokio::sync::oneshot::channel();
+    session.send(Command::Light(sender)).await?;
+    light
+        .await
+        .map_err(|_| deco_session::text::CLOSING.to_owned())
+}
+
+/// Sends one change at most. An error means that nothing was sent; the result is
+/// in `light_state`. `seen` is the answer that was on the screen.
+#[tauri::command]
+async fn set_night_mode(session: State<'_, Handle>, on: bool, seen: String) -> Result<(), String> {
+    let seen = arguments::light_reply(&seen)?;
+    Ok(session.send(Command::NightMode { on, seen }).await?)
+}
+
+/// The user has looked at the unclear change with this time.
+#[tauri::command]
+async fn clear_change(session: State<'_, Handle>, since_ms: u64) -> Result<(), String> {
+    Ok(session.send(Command::ForgiveChange(since_ms)).await?)
+}
+
 /// Starts the session and, with a saved login, one sign-in. The login store can
 /// wait for the user, so the session does not wait for the store.
 fn start(
@@ -300,7 +324,10 @@ fn app<R: RecordStore + Send + 'static>(
             resume_session,
             trust_host_key,
             saved_login,
-            forget_login
+            forget_login,
+            light_state,
+            set_night_mode,
+            clear_change
         ])
         .build(tauri::generate_context!())
         .expect("error while starting Deco")

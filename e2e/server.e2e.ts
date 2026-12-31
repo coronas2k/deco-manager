@@ -136,6 +136,21 @@ async function secondTab(context: BrowserContext, server: Server): Promise<Page>
   return page
 }
 
+test("one press on one page switches night mode for all of them", async ({ page, context, server }) => {
+  await connected(page, server)
+  const other = await secondTab(context, server)
+  for (const it of [page, other]) await show(it, "Deco units")
+  const nightMode = (it: Page) => it.getByRole("switch", { name: "Night mode of the unit LEDs" })
+  await expect(nightMode(other)).toBeChecked()
+  await nightMode(page).click()
+  await expect(main(page)).toContainText("On · Night mode off")
+  await expect(nightMode(other)).not.toBeChecked()
+  await nightMode(other).click()
+  await expect(main(page)).toContainText("On · Night mode 22:00–07:00")
+  await expect(nightMode(page)).toBeChecked()
+  expect((await server.counts()).attempts).toBe(1)
+})
+
 /** Headless browsers never hide a page by themselves. */
 const turn = (page: Page, state: "hidden" | "visible") =>
   page.evaluate((it) => {

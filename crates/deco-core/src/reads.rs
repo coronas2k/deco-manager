@@ -196,6 +196,15 @@ impl ReadCache {
         }
     }
 
+    /// The last good reply to one read, as it arrived.
+    pub fn reply(&self, name: &str) -> Option<&Value> {
+        let (_, entry) = PLAN
+            .iter()
+            .zip(&self.entries)
+            .find(|(read, _)| read.name == name)?;
+        entry.kept.as_ref().map(|kept| &kept.reply)
+    }
+
     pub fn fail(&mut self, name: &str, failure: Failure, now: Instant) {
         let Some((read, entry)) = self.entry(name) else {
             return;

@@ -383,6 +383,8 @@
   "led_schedule": {
     "enable": true,
     "enable_night_mode": true,
+    "led_individual_control": false,
+    "schedule": [],
     "time_begin": 1320,
     "time_end": 420
   },

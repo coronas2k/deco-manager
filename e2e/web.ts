@@ -1,8 +1,9 @@
 import type { Page } from "@playwright/test"
+import type { LightState } from "../src/bindings/LightState.ts"
 import type { SavedLoginView } from "../src/bindings/SavedLoginView.ts"
 import type { UiSnapshot } from "../src/bindings/UiSnapshot.ts"
 import { emptySnapshot } from "../src/lib/empty-snapshot.ts"
-import { PULLED_AT } from "./fixtures.ts"
+import { light, PULLED_AT } from "./fixtures.ts"
 
 type Refusal = [status: number, text: string]
 type Start = {
@@ -32,7 +33,7 @@ declare global {
 export async function openWeb(page: Page, start: Start): Promise<void> {
   await page.clock.install({ time: (PULLED_AT + 5) * 1000 })
   await page.addInitScript(
-    ({ snapshot, login, appearance, gone = false, refuse = {}, empty }: Start & { empty: UiSnapshot }) => {
+    ({ snapshot, login, appearance, gone = false, refuse = {}, light, empty }: Start & { light: LightState; empty: UiSnapshot }) => {
       if (appearance) localStorage.setItem("deco-appearance", appearance)
       let current = snapshot
       const open = new Set<Stream>()
@@ -70,6 +71,7 @@ export async function openWeb(page: Page, start: Start): Promise<void> {
         const refusal = server.refuse[cmd]
         if (refusal) return refusal
         if (cmd === "current_snapshot") return [200, current]
+        else if (cmd === "light_state") return [200, light]
         else if (cmd === "saved_login") return [200, login ?? null]
         else if (cmd === "forget_login") login = null
         else if (cmd === "disconnect") server.emit(empty)
@@ -87,7 +89,7 @@ export async function openWeb(page: Page, start: Start): Promise<void> {
         },
       })
     },
-    { ...start, empty: emptySnapshot() },
+    { ...start, light: light(), empty: emptySnapshot() },
   )
   await page.goto("/")
 }

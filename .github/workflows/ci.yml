@@ -161,6 +161,8 @@ jobs:
           retention-days: 14
           if-no-files-found: error
 
+      # The build for the safe changes of rule 1 in CLAUDE.md. A person uses it by hand.
+
   android:
     name: Android
     runs-on: ubuntu-24.04

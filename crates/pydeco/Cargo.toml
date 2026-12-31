@@ -1,6 +1,6 @@
 [package]
 name = "pydeco"
-description = "Read-only access to a TP-Link Deco router. Descends from pydeco (github.com/mthsg/pydeco, MIT)."
+description = "Access to a TP-Link Deco router: reads, and a short list of changes. Descends from pydeco (github.com/mthsg/pydeco, MIT)."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

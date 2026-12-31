@@ -13,6 +13,9 @@ use tokio::time::sleep;
 use super::*;
 use crate::lock;
 
+#[path = "session/changes_tests.rs"]
+mod changes_tests;
+
 const SECRET: &str = "synthetic-secret";
 const KEY: &str = "SHA256:first";
 const OTHER_KEY: &str = "SHA256:second";
@@ -56,6 +59,7 @@ struct World {
     reads: Mutex<Vec<&'static str>>,
     failing_read: Mutex<Option<(&'static str, ReadError)>>,
     lost: Mutex<Option<LinkLost>>,
+    changes: changes_tests::Light,
     open: AtomicUsize,
 
     record: Mutex<Option<Record>>,
@@ -85,7 +89,7 @@ impl Connector for FakeRouter {
     }
 
     async fn check_port(&self, _: &str) -> Result<(), PortCheckError> {
-        unreachable!("sign_in does this")
+        self.0.changes.check_port()
     }
 
     async fn sign_in<F, Fut>(
@@ -149,6 +153,9 @@ impl Link for FakeLink {
         {
             return Err(error.clone());
         }
+        if let Some(reply) = self.0.changes.reply(read) {
+            return reply;
+        }
         Ok(match read {
             Read::DeviceList => json!({ "device_list": [
                 { "mac": "02-00-00-00-00-01", "role": "master", "inet_status": "online" }
@@ -156,6 +163,19 @@ impl Link for FakeLink {
             Read::ClientList => json!({ "client_list": [] }),
             _ => json!({}),
         })
+    }
+
+    async fn change(&mut self, change: &pydeco::Change) -> Result<(), ReadError> {
+        sleep(READ_TIME).await;
+        // The note has to be on the disk by now.
+        let record = lock(&self.0.record).clone().expect("a record");
+        let note = record.change.expect("a note");
+        assert_eq!((&note.wanted, note.unclear), (change.wanted(), None));
+        let result = self.0.changes.change(change);
+        if let Err(ReadError::Lost(lost)) = result {
+            *lock(&self.0.lost) = Some(lost);
+        }
+        result
     }
 
     fn take_record(&mut self) -> Option<CallRecord> {

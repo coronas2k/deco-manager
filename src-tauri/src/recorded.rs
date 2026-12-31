@@ -91,6 +91,10 @@ impl Link for RecordedLink {
         result
     }
 
+    async fn change(&mut self, _: &pydeco::Change) -> Result<(), ReadError> {
+        Err(ReadError::NotPresent)
+    }
+
     fn take_record(&mut self) -> Option<CallRecord> {
         self.record.take()
     }

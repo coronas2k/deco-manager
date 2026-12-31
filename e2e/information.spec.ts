@@ -512,10 +512,10 @@ test.describe("About", () => {
     expect(await rows(main(page))).toEqual([
       `Version: ${version}`,
       "Data source: TMP channel over SSH",
-      "Writes: None",
+      "Writes: Night mode of the status light",
       "Refresh: On connect, every 30 s (auto-refresh on), and on Refresh data now",
     ])
-    await expect(main(page)).toContainText("Deco shows information from your router. It cannot change router settings.")
+    await expect(main(page)).toContainText("Deco shows information from your router. The only router setting it can change is night mode of the status light.")
   })
 
   test("follows the choice for auto-refresh", async ({ page }) => {

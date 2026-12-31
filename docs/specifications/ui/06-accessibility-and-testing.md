@@ -65,7 +65,7 @@ No single-letter shortcuts. Show each shortcut in the item's `title`.
 | UI-009 | Failed with data keeps the data and shows the danger banner with `snap.error` and the time, on every data screen |
 | UI-010 | Failed without data, connecting without data, and signed out show their own view, never empty rows |
 | UI-011 | A non-empty `snap.sync_summary` shows the partial-read banner on every screen |
-| UI-012 | No rendered page contains `role="switch"`, a checkbox, or an input, select or button for a router setting |
+| UI-012 | Apart from the changes listed in `CLAUDE.md`, rule 1, no rendered page contains `role="switch"`, a checkbox, or an input, select or button for a router setting |
 | UI-013 | All fonts, icons and images come from the bundle; no CSP error in the console |
 | UI-014 | With reduced motion, nothing moves |
 | UI-015 | Empty strings show "Not reported"; "Off" is never used for missing data |
@@ -114,6 +114,7 @@ No single-letter shortcuts. Show each shortcut in the item's `title`.
 | UI-304 | Null CPU, RAM or rates show "—"; the other values still show |
 | UI-305 | "Show clients" opens Clients filtered to that unit |
 | UI-306 | An offline unit has the warn badge and "Satellite · Offline" |
+| UI-307 | The switch on Unit LEDs sends one change for one press, with the answer on the screen. It takes no press while it saves, waits or is unclear, and goes back when nothing changed. There is no switch before the light was read |
 | UI-401 | Networks, bands and radio rows appear in the order and with the text of 05 |
 | UI-402 | Missing bands show one "Not reported" row |
 | UI-403 | The word "password" does not appear on the Wi-Fi screen |
@@ -172,7 +173,7 @@ No single-letter shortcuts. Show each shortcut in the item's `title`.
 |---|---|
 | `connectionView`, verdict, `meshTree` (loop, unknown parent, no main, 10 units), `linkLevel`, main Deco reading (none, null, negative), sort, message titles, speed format | unit |
 | Each connection state from a fixture | e2e |
-| No write controls (UI-012) on all ten screens | e2e |
+| No write controls except the listed changes (UI-012) on all ten screens | e2e |
 | Every string field emptied: no blank value, no "undefined" or "null" | e2e |
 | 60 clients, 10 units in 4 levels, 64-character and Arabic names | e2e |
 | Sizes 860x600, 960x640, 1280x800, 1440x900 without horizontal scroll | e2e |

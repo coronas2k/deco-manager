@@ -1,8 +1,8 @@
 # Deco
 
-Deco shows what your TP-Link Deco mesh Wi-Fi is doing. It runs on macOS, Windows, Linux, Android and iOS, or [in a browser](#in-a-browser) from a computer at home. It talks to the router directly on your home network, and only reads: it cannot change a router setting. It is not made by TP-Link.
+Deco shows what your TP-Link Deco mesh Wi-Fi is doing. It runs on macOS, Windows, Linux, Android and iOS, or [in a browser](#in-a-browser) from a computer at home. It talks to the router directly on your home network. It can change one router setting: night mode of the status light. Everything else it only reads. It is not made by TP-Link.
 
-> **Status: in development.** There is no release yet. The screens are built and tested with recorded router replies and against a simulated router, and so is the web version. On 2026-12-31 the web version signed in to a real Deco for the first time and read it. The apps use the same code but were not tried on a real router yet.
+> **Status: in development.** There is no release yet. The screens are built and tested with recorded router replies and against a simulated router, and so is the web version. On 2026-12-31 the web version signed in to a real Deco for the first time and read it. On 2027-01-01 the Mac app did too. The other apps use the same code but were not tried on a real router yet.
 
 ## What it shows
 
@@ -56,7 +56,7 @@ npm run tauri dev -- --features recorded-replies
 
 A small server runs on one computer in your home network, such as a home server, and shows the same ten screens to every browser at home. Everybody shares its one connection to the Deco.
 
-**There is no sign-in.** Everyone on your home network can open the page, see all the data and use its buttons. That includes disconnecting, and connecting again with the TP-Link login that the server knows. Each press of Connect with a wrong TP-Link password is one attempt, and several of them can make the Deco refuse sign-ins for a while. Never make it reachable from the internet, also not through a proxy without a sign-in of its own.
+**There is no sign-in.** Everyone on your home network can open the page, see all the data and use its buttons. That includes night mode of the status light, disconnecting, and connecting again with the TP-Link login that the server knows. Each press of Connect with a wrong TP-Link password is one attempt, and several of them can make the Deco refuse sign-ins for a while. Never make it reachable from the internet, also not through a proxy without a sign-in of its own.
 
 The server keeps the TP-Link password in memory only, so after a restart somebody types it again (or see `DECO_LOGIN_FILE`).
 

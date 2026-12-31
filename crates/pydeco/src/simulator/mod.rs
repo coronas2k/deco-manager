@@ -97,6 +97,7 @@ pub struct Behaviour {
     /// Before each part comes a heartbeat.
     pub heartbeats: bool,
     pub faults: HashMap<Read, Fault>,
+    pub change: ChangeAnswer,
 }
 
 impl Default for Behaviour {
@@ -119,6 +120,7 @@ impl Default for Behaviour {
             stray_packets: false,
             heartbeats: false,
             faults: HashMap::new(),
+            change: ChangeAnswer::Apply,
         }
     }
 }
@@ -142,6 +144,24 @@ pub enum SessionAnswer {
     RefuseAssociation,
     Goodbye(u8),
     EmptyToken,
+}
+
+/// What the router does with the change `0x401B`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ChangeAnswer {
+    #[default]
+    Apply,
+    /// Refused, nothing applied.
+    ErrorCode(i64),
+    /// Accepted and then ignored.
+    AcceptOnly,
+    /// Applied, and `time_end` changes too.
+    ApplyMore,
+    /// Applied without an answer.
+    Silent,
+    /// The connection ends in place of an answer.
+    CutAfterApplying,
+    CutWithoutApplying,
 }
 
 /// What happens to one read instead of its reply.

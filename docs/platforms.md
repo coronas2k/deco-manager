@@ -99,7 +99,7 @@ A browser cannot open the SSH connection to the router. So a small server progra
 |---|---|
 | WEB-01 | It is a separate program. The desktop and phone apps do not contain it and never listen on the network |
 | WEB-02 | It uses the same router crate, core, session rules and screens as the apps. All ten screens show the same data. There is no second copy of the session rules |
-| WEB-03 | It offers the same commands as the app (`CLAUDE.md`, rule 5) and pushes new snapshots to open pages. It has no command that the app does not have |
+| WEB-03 | It offers the same commands as the app (`CLAUDE.md`, rule 5) and pushes new snapshots to open pages. It has no command that the app does not have. It can send the same changes as the app (`CLAUDE.md`, rule 1), by the owner's decision of 2027-01-01 |
 | WEB-04 | It runs on Linux, as a plain program and as a container. The container does not run as root |
 | WEB-05 | The pages load nothing from the internet |
 
@@ -117,7 +117,7 @@ A browser cannot open the SSH connection to the router. So a small server progra
 
 | Number | Requirement |
 |---|---|
-| WEB-20 | Without configuration it listens on loopback only. The owner can choose another address. There is no sign-in, so the server then writes one line to its log: everyone on that network can open the page and use it |
+| WEB-20 | Without configuration it listens on loopback only. The owner can choose another address. There is no sign-in, so the server then writes one line to its log: everyone on that network can open the page and use it, also to change the Deco |
 | WEB-21 | *Removed by the owner on 2026-12-31.* It asked for an access password |
 | WEB-22 | On any other address it uses HTTPS: with the owner's certificate, or with one it makes itself at the first start. A reverse proxy that handles HTTPS is possible, but the owner has to name it. There is no setting that sends passwords over plain HTTP between two devices |
 | WEB-23 | *Removed by the owner on 2026-12-31.* It asked for a sign-in with every request |

@@ -16,6 +16,7 @@ mod session;
 mod simulator_tests;
 
 pub use login::{SavedLogin, SavedLoginView, connect_command};
+pub use session::changes::{LightChange, LightStage, LightState};
 pub use session::{Command, Handle, Shell, Task, session, text};
 
 const NO_NETWORK: &str = "Deco is not connected to a home network.";

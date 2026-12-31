@@ -15,6 +15,9 @@
     "allow-resume-session",
     "allow-trust-host-key",
     "allow-saved-login",
-    "allow-forget-login"
+    "allow-forget-login",
+    "allow-light-state",
+    "allow-set-night-mode",
+    "allow-clear-change"
   ]
 }

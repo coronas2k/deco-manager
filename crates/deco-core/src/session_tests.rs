@@ -503,3 +503,77 @@ fn saved_record_has_a_fixed_form() {
     let empty: Record = serde_json::from_str("{}").unwrap();
     assert_eq!(empty, Record::default());
 }
+
+fn note() -> ChangeNote {
+    ChangeNote {
+        since_ms: 5,
+        host_key: KEY.into(),
+        before: serde_json::json!({ "on": true }),
+        wanted: serde_json::json!({ "on": false }),
+        unclear: None,
+    }
+}
+
+/// WSF-041, WSF-120: the note is on the disk first, and a restart finds it.
+#[test]
+fn a_change_is_noted_before_it_goes_out() {
+    let mut case = Case::new();
+    case.disk.broken.set(true);
+    assert_eq!(case.session.change_goes_out(note()), Err(StorageError));
+    assert_eq!(case.session.change(), None);
+    case.disk.broken.set(false);
+    assert_eq!(case.session.change_goes_out(note()), Ok(()));
+    assert_eq!(case.disk.saved().change, Some(note()));
+
+    let mut again = Case::on(case.disk.clone());
+    assert_eq!(again.session.change(), Some(&note()));
+    assert_eq!(again.session.change_goes_out(note()), Err(StorageError));
+    assert_eq!(again.session.change_ended(), Ok(()));
+    assert_eq!(case.disk.saved().change, None);
+}
+
+/// WSF-110, WSF-111.
+#[test]
+fn only_the_user_ends_an_unclear_change() {
+    let mut case = Case::new();
+    case.session.change_goes_out(note()).expect("saved");
+    case.session.forgive_change(5).expect("nothing to do");
+    assert!(
+        case.session.change().is_some(),
+        "its result is not read yet"
+    );
+    case.session
+        .change_unclear(Unclear::Different)
+        .expect("saved");
+    let mut again = Case::on(case.disk.clone());
+    let unclear = |case: &Case| case.session.change().and_then(|note| note.unclear);
+    assert_eq!(unclear(&again), Some(Unclear::Different));
+    again.session.forgive_change(4).expect("nothing to do");
+    assert_eq!(unclear(&again), Some(Unclear::Different), "an older one");
+    case.disk.broken.set(true);
+    assert_eq!(again.session.forgive_change(5), Err(StorageError));
+    assert!(again.session.change().is_some());
+    case.disk.broken.set(false);
+    assert_eq!(again.session.forgive_change(5), Ok(()));
+    assert_eq!(case.disk.saved().change, None);
+}
+
+/// A login must not lose the note, and an unreadable record may have held one.
+#[test]
+fn the_note_survives_everything_else() {
+    let mut case = Case::new();
+    case.session.change_goes_out(note()).expect("saved");
+    case.session.password_goes_out(6).expect("saved");
+    let now = case.now;
+    let ended = case
+        .session
+        .attempt_ended(now, 7, Outcome::Rejected, Some(KEY));
+    assert_eq!(ended, Ok(()));
+    assert_eq!(case.disk.saved().change, Some(note()));
+
+    let disk = Disk::default();
+    disk.broken.set(true);
+    let case = Case::on(disk);
+    let unclear = case.session.change().and_then(|note| note.unclear);
+    assert_eq!(unclear, Some(Unclear::RecordUnreadable));
+}
