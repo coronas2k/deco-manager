@@ -3,7 +3,7 @@
 Source: the TP-Link Deco app for iOS, bundle `com.tplink.aria`, version 3.10.791 (build 2696).
 The rules come from its localization files, theme lists, class and function names and
 decompiled code. Hexadecimal numbers such as `0x1006d4258` are addresses in its main
-program. Rule 6 of `CLAUDE.md` lists what Deco does differently.
+program. Rule 6 of `CLAUDE.md` names the main exception.
 
 ## Identity
 
@@ -262,7 +262,7 @@ from the main program and is cited by entry address:
 | Kbps→Mbps helpers (legacy) | `VMBandwidth` divides by **1024** (`ucvtf …,#0xa`) with `%.0f/%.1f/%.2f` by fraction, empty below 1; the Internet-Backup cell divides by **1000** (double `1000.0`) with the same format selection. The general display path (`NetworkUIUtils`) is the ÷1000 one. | `+[VMBandwidth transKbpsToMbps:]` / `-[TAUInternetBackupSpeedUpCell transKbpsToMbps:]` | `0x100606f58` / `0x100872094` |
 | Bandwidth ≥ 1 Mbps copy | `QosBandwidthAtLeast1Mbps` / `bandwidthAtLeastOneMbps` keys | `__cstring` | `0x10350c351` / `0x103521fcf` |
 
-Lifter caveats (recorded in the evidence ledger): register-level variables, assumed
+Lifter caveats: register-level variables, assumed
 calling convention, branch conditions rebuilt from flags, and Ghidra unavailable for
 this binary — so each row above is cross-checked against a second function or a
 constant-pool read before being trusted. ObjC call sites are invisible to plain

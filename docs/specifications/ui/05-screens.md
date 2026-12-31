@@ -245,7 +245,7 @@ Fast Roaming (802.11r)                                                 On
 | 2 | Networks | Guest | `snap.guest` | text as received |
 | 3 | Networks | IoT | `snap.iot` | text as received |
 | 4 | Networks | MLO | `snap.mlo` | text as received |
-| 5 | Bands | `snap.wifi_bands[].label` | `snap.wifi_bands[].ssid`, `snap.wifi_bands[].channel`, `snap.wifi_bands[].width`, `snap.wifi_bands[].enabled`, `snap.wifi_bands[].guest_on`, `snap.wifi_bands[].guest_ssid` | "ssid · ch N · width", then "Off" if `enabled` is false, then "Guest name" or "Guest on" if `guest_on` is true. Same text as today |
+| 5 | Bands | `snap.wifi_bands[].label` | `snap.wifi_bands[].ssid`, `snap.wifi_bands[].channel`, `snap.wifi_bands[].width`, `snap.wifi_bands[].enabled`, `snap.wifi_bands[].guest_on`, `snap.wifi_bands[].guest_ssid` | "ssid · ch N · width", then "Off" if `enabled` is false, then "Guest name" or "Guest on" if `guest_on` is true |
 | 6 | Radio behaviour | Fast Roaming (802.11r) | `snap.fast_roaming` | text |
 | 7 | Radio behaviour | Beamforming | `snap.beamforming` | text |
 | 8 | Radio behaviour | Client Isolation | `snap.client_isolation` | text |
@@ -395,7 +395,7 @@ Order as received. Rows are an `<ul>`, not clickable; reading here does not mark
 
 ## Connection
 
-Requirements: UI-901 to UI-912. In a browser, [07](07-web.md#connection-screen) changes three texts. One column, form 416 wide, rows 704 maximum.
+Requirements: UI-901 to UI-912. In a browser, [07](07-web.md#where-the-login-is-kept) changes three texts. One column, form 416 wide, rows 704 maximum.
 
 ```
 Signed out                              Connected

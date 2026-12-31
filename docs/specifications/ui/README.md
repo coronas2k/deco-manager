@@ -47,7 +47,7 @@ This folder tells the implementing agent what to build: layout, tokens, componen
 |---|---|---|
 | 1 | Public IP address | Always shown in full. There is no Show or Hide control. |
 | 2 | Speed test format | The live-rate format, `rateLabel`: `942 Mbps`. Zero stays "--". |
-| 3 | Clients screen | A list with a detail pane. All 7 sort keys stay, in a "Sort by" menu. |
+| 3 | Clients screen | A list with a detail pane. All 7 sort keys are in a "Sort by" menu. |
 | 4 | New commands | Pause session, resume session and trust new host key are allowed. None of them writes a router setting. |
 | 5 | Network screen | Split into Internet and Local network, giving 10 destinations. |
 | 6 | Big Download and Upload figures | The main Deco's own reading, `down_kbps` and `up_kbps` of the unit with `main` true. The label says so. |
