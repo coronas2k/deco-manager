@@ -221,5 +221,8 @@ fn the_program() {
         assert!(!program(&["health"], &address).status().unwrap().success());
     }
     #[cfg(not(unix))]
-    server.kill().unwrap();
+    {
+        server.kill().unwrap();
+        server.wait().unwrap();
+    }
 }
