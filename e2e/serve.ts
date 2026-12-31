@@ -2,8 +2,9 @@
 import { readFile } from "node:fs/promises"
 import { createServer } from "node:http"
 import { extname, join, normalize } from "node:path"
+import { fileURLToPath } from "node:url"
 
-const root = new URL("..", import.meta.url).pathname
+const root = fileURLToPath(new URL("..", import.meta.url))
 const config = JSON.parse(await readFile(join(root, "src-tauri/tauri.conf.json"), "utf8"))
 const policy = Object.entries(config.app.security.csp)
   .map(([name, value]) => `${name} ${value}`)
@@ -18,7 +19,7 @@ const TYPES: Record<string, string> = {
 
 createServer(async (request, response) => {
   const path = normalize(new URL(request.url ?? "/", "http://localhost").pathname)
-  const file = path === "/" ? "/index.html" : path
+  const file = path === normalize("/") ? "index.html" : path
   try {
     const body = await readFile(join(root, "dist", file))
     response.writeHead(200, {

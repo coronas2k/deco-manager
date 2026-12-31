@@ -1,6 +1,6 @@
 # Deco
 
-> **Status:** the app described here is the first version. It is kept in [`archive/`](archive/README.md) and still builds and passes its tests from there, while a rewrite for macOS, Windows, Linux, Android and iOS (Tauri 2, SolidJS, Solid UI) is prepared. The rewrite has no code yet; its plans are in [`docs/platforms.md`](docs/platforms.md), [`docs/specifications/ui/`](docs/specifications/ui/README.md) and [`docs/specifications/protocol/`](docs/specifications/protocol/README.md).
+> **Status:** the app described here is the first version. It is kept in [`archive/`](archive/README.md) and still builds and passes its tests from there, while a rewrite for macOS, Windows, Linux, Android and iOS (Tauri 2, SolidJS, Solid UI) is prepared. The rewrite lives in `crates/`, `src-tauri/` and `src/`. It shows the Overview screen from recorded router replies and does not connect to a router yet; how to build it is in [`CLAUDE.md`](CLAUDE.md#rewrite), and its plans are in [`docs/platforms.md`](docs/platforms.md), [`docs/specifications/ui/`](docs/specifications/ui/README.md) and [`docs/specifications/protocol/`](docs/specifications/protocol/README.md).
 
 Read-only macOS desktop monitor for TP-Link Deco mesh Wi-Fi networks, powered by your Deco unit's local TMP-over-SSH control channel.
 
@@ -109,7 +109,7 @@ cd archive/desktop && npm run build
 cd archive/desktop && npm run test:e2e
 ```
 
-To intentionally refresh visual baselines after a UI change, run `cd archive/desktop && npm run test:e2e:update` and inspect the updated PNGs in `archive/desktop/e2e/__screenshots__/`. All six checks also run automatically on `macos-latest` in `.github/workflows/ci.yml`, uploading the Playwright HTML report and any screenshot diffs as artifacts.
+To intentionally refresh visual baselines after a UI change, run `cd archive/desktop && npm run test:e2e:update` and inspect the updated PNGs in `archive/desktop/e2e/__screenshots__/`. All six checks also run automatically on `macos-latest` in the "First version" job of `.github/workflows/ci.yml`, uploading the Playwright HTML report and any screenshot diffs as artifacts.
 
 ## Security and Read-Only Design
 

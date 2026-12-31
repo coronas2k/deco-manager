@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url"
 import solid from "@solidjs/vite-plugin"
 import tailwindcss from "@tailwindcss/vite"
 import { defineConfig } from "vitest/config"
@@ -7,7 +8,7 @@ const host = process.env.TAURI_DEV_HOST
 
 export default defineConfig({
   plugins: [solid(), tailwindcss()],
-  resolve: { alias: { "~": new URL("./src", import.meta.url).pathname } },
+  resolve: { alias: { "~": fileURLToPath(new URL("./src", import.meta.url)) } },
   clearScreen: false,
   server: {
     port: 1420,
