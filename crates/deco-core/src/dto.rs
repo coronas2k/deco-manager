@@ -7,6 +7,7 @@ use crate::state::{DecoUnit, NetData, TmpData};
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, ts_rs::TS)]
 pub struct UiLogLine {
+    /// Unix seconds, written as text.
     pub when: String,
     pub endpoint: String,
     pub note: String,
