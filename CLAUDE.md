@@ -49,6 +49,7 @@ Run from the repository root.
 | Type check and build | `npm run build` |
 | Browser tests and screenshots | `npm run build && npm run test:e2e`, in the image `mcr.microsoft.com/playwright:v1.65.0-noble` |
 | Desktop app with the recorded replies instead of a router | `npm run tauri dev -- --features recorded-replies` |
+| The real window with the simulated router, for looking at it by hand | See `src-tauri/src/window_test.rs`. Only in a container without a network |
 | Android debug app | `npm run tauri android build -- --debug --apk --target aarch64` |
 
 Run `npm ci` first, and `npm run build` before any Cargo command: the app embeds `dist/`. Lint and test once more with `--features deco/recorded-replies`.

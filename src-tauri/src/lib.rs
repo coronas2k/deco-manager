@@ -4,6 +4,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use deco_core::session::RecordStore;
 use deco_core::{NetData, UiFoundDeco, UiSnapshot};
 use pydeco::{Connector, SearchError};
 use tauri::async_runtime::{block_on, spawn, spawn_blocking};
@@ -19,8 +20,15 @@ mod recorded;
 mod session;
 #[cfg(test)]
 mod simulator_tests;
+#[cfg(all(test, target_os = "linux", not(feature = "recorded-replies")))]
+mod window_test;
 
-use credentials::{LoginStore, SavedLogin, SavedLoginView, SystemStore};
+#[cfg(not(test))]
+use credentials::SystemStore;
+/// No test touches the login store of the system.
+#[cfg(test)]
+use credentials::tests::FakeStore as SystemStore;
+use credentials::{LoginStore, SavedLogin, SavedLoginView};
 use session::{Command, Handle, Shell};
 
 /// Event that carries a new `UiSnapshot` to the interface.
@@ -237,14 +245,17 @@ fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 
 /// Starts the session and, with a saved login, one sign-in. The login store can
 /// wait for the user, so the session does not wait for the store.
-fn start(app: &AppHandle) {
-    let logins = Logins::default();
-    let router = Arc::new(Deco::default());
+fn start(
+    app: &AppHandle,
+    router: Arc<Deco>,
+    logins: Logins,
+    records: impl RecordStore + Send + 'static,
+) {
     let shell = AppShell {
         app: app.clone(),
         logins: Arc::clone(&logins),
     };
-    let (session, task) = session::session(Arc::clone(&router), record_store(app), shell);
+    let (session, task) = session::session(Arc::clone(&router), records, shell);
 
     app.manage(Shown(Mutex::new(disconnected())));
     app.manage(Closing {
@@ -312,7 +323,15 @@ fn on_event(app: &AppHandle, event: RunEvent) {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let builder = tauri::Builder::default();
+    app(builder, Deco::default(), Logins::default(), record_store).run(on_event);
+}
 
+fn app<R: RecordStore + Send + 'static>(
+    builder: tauri::Builder<tauri::Wry>,
+    router: Deco,
+    logins: Logins,
+    records: impl FnOnce(&AppHandle) -> R + Send + 'static,
+) -> tauri::App {
     // Single instance has to be the first plugin.
     #[cfg(desktop)]
     let builder = builder
@@ -327,7 +346,8 @@ pub fn run() {
     builder
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
-            start(app.handle());
+            let app = app.handle();
+            start(app, Arc::new(router), logins, records(app));
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -344,7 +364,6 @@ pub fn run() {
         ])
         .build(tauri::generate_context!())
         .expect("error while starting Deco")
-        .run(on_event);
 }
 
 #[cfg(test)]

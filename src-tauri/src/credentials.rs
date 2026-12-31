@@ -201,14 +201,14 @@ fn open() -> Result<Arc<CredentialStore>, Error> {
 }
 
 #[cfg(test)]
-mod tests {
+pub mod tests {
     use super::*;
 
     const SECRET: &str = "synthetic-secret";
 
     /// Stands in for the store of the system, which tests must not touch.
     #[derive(Default)]
-    struct FakeStore {
+    pub struct FakeStore {
         entry: Mutex<Option<String>>,
         failure: Option<fn() -> Error>,
     }
