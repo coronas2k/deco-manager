@@ -28,7 +28,7 @@ The new connection code is written from the protocol specification, not from the
 |---|---|
 | `crates/pydeco/` | All contact with the router. Holds the list of reads; discovery, SSH and framing are *planned* |
 | `crates/deco-core/` | Parsing, formatting and the snapshot type; session rules are *planned*. No Tauri, no network |
-| `src-tauri/` | Thin shell: window, commands, events, saved login. `gen/android` and `gen/apple` are *planned* |
+| `src-tauri/` | Thin shell: window, commands, events, saved login. `gen/android` is committed; `gen/apple` is *planned*, because `tauri ios init` needs a Mac |
 | `src/` | SolidJS app: `components/ui/` (Solid UI files, owned by us), `screens/`, `lib/` (rules without a screen), `state.ts` (everything the screens share), `bindings/` (generated, never edited by hand). Only Overview is finished; the other nine screens say so and are *planned* |
 | `e2e/` | Playwright tests and screenshots. They open the built `dist/` with a stand-in for the Rust side, under the app's own content security policy |
 | `archive/` | The first version. Read and port from it. Never edit it, add features to it or import from it |
@@ -49,12 +49,13 @@ Run from the repository root.
 | Type check and build | `npm run build` |
 | Browser tests and screenshots | `npm run build && npm run test:e2e`, in the image `mcr.microsoft.com/playwright:v1.65.0-noble` |
 | Desktop app with the recorded replies instead of a router | `npm run tauri dev -- --features recorded-replies` |
+| Android debug app | `npm run tauri android build -- --debug --apk --target aarch64` |
 
 Run `npm ci` first, and `npm run build` before any Cargo command: the app embeds `dist/`. Lint and test once more with `--features deco/recorded-replies`.
 
 The reference images come from that Playwright image, which has the same version as `@playwright/test`. Other systems draw text differently, so compare and update them (`-- --update-snapshots`) only there.
 
-Linux needs the packages from Tauri's [prerequisites](https://v2.tauri.app/start/prerequisites/).
+Linux needs the packages from Tauri's [prerequisites](https://v2.tauri.app/start/prerequisites/). Android needs JDK 17, SDK platform 37, build tools 36.0.0 and NDK r30.
 
 ### Archive
 
