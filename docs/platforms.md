@@ -1,6 +1,6 @@
 # Platforms
 
-Deco runs on macOS, Windows, Linux, Android and iOS (iPad included) from one code base. This file holds what differs. Router behaviour is in `specifications/protocol/`, screens are in `specifications/ui/`.
+Deco runs on macOS, Windows, Linux, Android and iOS (iPad included) from one code base. A sixth target, the [web](#web), is planned. This file holds what differs. Router behaviour is in `specifications/protocol/`, screens are in `specifications/ui/`.
 
 Written on 2026-12-31 from public documentation and from test builds. Nothing here has run on a phone, on Windows or on macOS yet. See [What was checked](#what-was-checked).
 
@@ -86,6 +86,53 @@ The router has one admin session. On a phone the TP-Link Deco app may be opened 
 The router keeps a session for a while when nobody says goodbye, so the app does it. Tauri's exit request is held back once, the session is closed (5 seconds at most), and then the app exits. Quit in the macOS menu can skip that request; the same is then done during the exit.
 
 Closing on Android and iOS is left to the system: the session has already ended when the app left the screen.
+
+## Web
+
+*Planned.* Deco in a browser, on any computer, tablet or phone at home, without installing an app.
+
+A browser cannot open the SSH connection to the router. So a small server program runs on one computer in the home network, for example a home server, holds the router session and serves the same screens. It is meant for one household. It is not a cloud service and must not be opened to the internet.
+
+**What it must do**
+
+| Number | Requirement |
+|---|---|
+| WEB-01 | It is a separate program. The desktop and phone apps do not contain it and never listen on the network |
+| WEB-02 | It uses the same router crate, core, session rules and screens as the apps. All ten screens show the same data. There is no second copy of the session rules |
+| WEB-03 | It offers the same commands as the app (`CLAUDE.md`, rule 5) and pushes new snapshots to open pages. It has no command that the app does not have, apart from signing in to and out of the server itself |
+| WEB-04 | It runs on Linux, as a plain program and as a container. The container does not run as root |
+| WEB-05 | The pages load nothing from the internet |
+
+**One session for everybody**
+
+| Number | Requirement |
+|---|---|
+| WEB-10 | One task in the server owns the router session. All browsers share it, with one lock, one cache and one snapshot |
+| WEB-11 | While the session is open, or a sign-in is running, loading, reloading, a second tab, a lost connection to the server, or several people pressing a button at once never adds a password attempt. One press of Connect makes at most one attempt |
+| WEB-12 | The router is read only while at least one signed-in page is visible. A page that is hidden or closed does not end the session while another one is visible. When the last one goes, the session ends after about a minute, so that a reload does not cause a new sign-in. The next visible page then reconnects once, for everybody, by the rules for a phone app that returns: never while locked, paused or waiting |
+| WEB-13 | The login lock, the marker "a password is on its way" and the trusted host keys are kept in the server's data folder and survive a restart. A server that restarts again and again makes no further attempt. If the folder cannot be written, no password is sent |
+| WEB-14 | On a stop signal the server ends the router session before it exits, within 5 seconds |
+
+**Who may open it**
+
+| Number | Requirement |
+|---|---|
+| WEB-20 | Without configuration it listens on loopback only |
+| WEB-21 | On any other address it starts only with an access password. It keeps a slow, salted hash of it, never the text. Wrong guesses are slowed down. The access password is not the router password |
+| WEB-22 | On any other address it uses HTTPS: with the owner's certificate, or with one it makes itself at the first start. A reverse proxy that handles HTTPS is possible, but the owner has to name it. There is no setting that sends passwords over plain HTTP between two devices |
+| WEB-23 | Every request apart from the sign-in page and its files needs a valid sign-in, checked on the server. When in doubt it refuses |
+| WEB-24 | The sign-in cookie is `HttpOnly`, `SameSite=Strict`, and `Secure` with HTTPS. Requests that change something check the origin. The server answers only to host names and addresses it knows, against DNS rebinding |
+| WEB-25 | The content security policy is as strict as the app's, with `connect-src 'self'` |
+
+**Router login**
+
+| Number | Requirement |
+|---|---|
+| WEB-30 | The router password typed in a browser stays in the server's memory. The server never writes it to disk, and never sends it back to a browser. The screens say so instead of "stored in this device's secure storage" |
+| WEB-31 | The owner can provide the login in a file that the server only reads, such as a container secret. It counts as the saved login: one sign-in at start, never while locked |
+| WEB-32 | No password, cookie or access token appears in logs, errors, addresses or command-line arguments |
+
+Searching for Decos uses the network of the server. In a container without the host's network it finds nothing; the address can always be typed.
 
 ## Files
 

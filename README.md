@@ -2,7 +2,7 @@
 
 Deco shows what your TP-Link Deco mesh Wi-Fi is doing. It runs on macOS, Windows, Linux, Android and iOS, talks to the router directly on your home network, and only reads: it cannot change a router setting. It is not made by TP-Link.
 
-> **Status: in development.** There is no release yet. The screens are built and tested with recorded router replies and against a simulated router. Nothing here was ever tried on a real router. The first version, for macOS only, still works and is kept in [`archive/`](archive/README.md).
+> **Status: in development.** There is no release yet. A web version, for a browser on your home network, is planned. The screens are built and tested with recorded router replies and against a simulated router. Nothing here was ever tried on a real router. The first version, for macOS only, still works and is kept in [`archive/`](archive/README.md).
 
 ## What it shows
 
@@ -87,7 +87,7 @@ cargo test --workspace   # Rust
 |---|---|
 | [`docs/specifications/ui/`](docs/specifications/ui/README.md) | Screens, wording, colours, accessibility |
 | [`docs/specifications/protocol/`](docs/specifications/protocol/README.md) | How the router is read, sessions, the login lock |
-| [`docs/platforms.md`](docs/platforms.md) | What differs between the five systems |
+| [`docs/platforms.md`](docs/platforms.md) | What differs between the systems, and the planned web version |
 | [`archive/README.md`](archive/README.md) | The first version |
 
 The router code goes back to [`mthsg/pydeco`](https://github.com/mthsg/pydeco) (MIT).

@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Deco is a read-only monitor for TP-Link Deco mesh Wi-Fi, for macOS, Windows, Linux, Android and iOS. It talks to the router on the local network only.
+Deco is a read-only monitor for TP-Link Deco mesh Wi-Fi, for macOS, Windows, Linux, Android and iOS, and in a browser through a small server on the home network (*planned*). It talks to the router on the local network only.
 
 **Status: rewrite started.** The first version (macOS, React, Chakra UI) is frozen in `archive/` and is still the only version that was used with a real router. The rewrite uses Tauri 2, SolidJS 2, Solid UI and a Rust core. Everything marked *planned* does not exist yet. Whoever builds it removes the mark in the same commit.
 
@@ -10,13 +10,13 @@ Deco is a read-only monitor for TP-Link Deco mesh Wi-Fi, for macOS, Windows, Lin
 |---|---|
 | Router protocol, sessions, login lock, polling | `docs/specifications/protocol/` (start with its `README.md`) |
 | Screens, wording, colours, accessibility | `docs/specifications/ui/` |
-| What differs per system: permissions, background, login storage, minimum versions, signing | `docs/platforms.md` |
+| What differs per system: permissions, background, login storage, minimum versions, signing. The web target and its access rules | `docs/platforms.md` |
 | Rate, speed-test and latency formatting | `archive/app/MECHANICS.md`, with the exception in rule 6 |
 | Expected parsing results | `archive/desktop/e2e/fixtures/`: recorded router replies and the snapshot they produce |
 
 If a specification disagrees with this file, this file wins. Report the conflict. The UI specification writes old paths as `desktop/…` and `app/…`; read them as `archive/desktop/…` and `archive/app/…`.
 
-The protocol specification describes everything an existing control panel does, including router changes. Skip every item tagged `WRITE`. For phones, `docs/platforms.md` replaces its section on Android: that describes a different kind of app.
+The protocol specification describes everything an existing control panel does, including router changes. Skip every item tagged `WRITE`. For phones, `docs/platforms.md` replaces its section on Android: that describes a different kind of app. For the web target, the section "Web" of `docs/platforms.md` wins over the panel's own server, accounts and storage.
 
 ### Clean room
 
@@ -92,13 +92,18 @@ Run `npm --prefix archive/desktop ci` first. Never regenerate the archive's snap
 8. **Know the network.** Send a password only to a device whose host key is trusted. Phones change networks all day: no answer from the router is "not reachable", never a failed login.
 9. **Tests never touch the real keychain or a real router.** Use injected functions, recorded replies or a simulator.
 
+10. **Web: one server, same rules** (*planned*). A browser cannot reach the router, so a separate server program does, with the same core, the same session rules and the same screens. The desktop and phone apps never listen on the network.
+   - All browsers share the one router session, one lock and one snapshot. While that session is open, nothing a browser does, such as reloading or opening a second tab, causes a password attempt. After the last page has gone, the session ends, and the next visible page reconnects once for everybody, as on a phone.
+   - The server listens on this computer only, unless the owner sets another address. On any other address it needs an access password and HTTPS. The router password never crosses the network unencrypted.
+   - It never writes the router password to disk. Details: `docs/platforms.md`, section "Web".
+
 ## Dependencies
 
 - Rust 1.95, with `resolver = "3"` and `rust-version = "1.95"` in the workspace, and a committed `Cargo.lock`. Without that resolver, Cargo picks a Tauri dependency that needs Rust 1.97.
 - Pin exact versions, in Cargo and npm.
 - Solid 2 only. Use `@lucide/solid` for icons, not `lucide-solid`. Solid UI is the only UI kit.
 - `ts-rs` generates `src/bindings/`. Set `TS_RS_LARGE_INT=number`, or 64-bit integers become `bigint`.
-- Check every new package on all five systems before adding it. Put a package that is missing on some system under a target-specific dependency.
+- Check every new package on all five systems before adding it. Packages that only the web server needs stay out of the desktop and phone apps. Put a package that is missing on some system under a target-specific dependency.
 - Saved login: `keyring-core` with one store crate per system (`docs/platforms.md`). Do not use the `keyring` crate: its defaults do not work on phones.
   - Any store can be missing or locked. The app must still work: say that the login cannot be saved, keep it in memory, and ask again next time. Never fall back to a file.
   - An unlock prompt can block the call. Never call the store on the main thread.
