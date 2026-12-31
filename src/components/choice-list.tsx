@@ -1,5 +1,5 @@
 import type { JSX } from "@solidjs/web"
-import { type Accessor, createEffect, For, Show } from "solid-js"
+import { type Accessor, createEffect, createMemo, For, Show } from "solid-js"
 import { useDeco } from "~/state"
 
 type ChoiceListProps<T> = {
@@ -40,8 +40,11 @@ export function ChoiceList<T>(props: ChoiceListProps<T>) {
 function Options<T>(props: ChoiceListProps<T>) {
   const deco = useDeco()
   let list!: HTMLDivElement
-  const keys = () => props.items.map(props.itemKey)
-  const tabStop = () => (props.chosen !== undefined && keys().includes(props.chosen) ? props.chosen : keys()[0])
+  // Every row asks for these, so they are worked out once.
+  const keys = createMemo(() => props.items.map(props.itemKey))
+  const tabStop = createMemo(() =>
+    props.chosen !== undefined && keys().includes(props.chosen) ? props.chosen : keys()[0],
+  )
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.ctrlKey || event.metaKey || event.altKey) return
     const at = [...list.children].indexOf(document.activeElement!)
@@ -73,7 +76,7 @@ function Options<T>(props: ChoiceListProps<T>) {
               tabindex={key() === tabStop() ? 0 : -1}
               onClick={() => deco.choose(key())}
               class={[
-                "choice group flex min-h-13 cursor-default items-center gap-3 px-3 py-1.5 select-none focus-visible:-outline-offset-2",
+                "choice group flex min-h-13 [contain-intrinsic-block-size:auto_4.25rem] [content-visibility:auto] cursor-default items-center gap-3 px-3 py-1.5 select-none focus-visible:-outline-offset-2",
                 key() === props.chosen && "marker before:inset-y-2 before:left-0 before:w-0.75",
               ]}
             >

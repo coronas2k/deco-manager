@@ -240,7 +240,6 @@ test.describe("beside the detail", () => {
       const ms = performance.now() - from
       expect(shown).toBe(found)
       expect(ms).toBeLessThan(100)
-      console.log(`${found} rows: ${Math.round(ms)} ms`)
     }
   })
 })
