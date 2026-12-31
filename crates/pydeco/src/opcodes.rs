@@ -4,6 +4,10 @@
 //! scan. Only reads whose reply a screen shows are listed. The first version's
 //! registry held more: numbers that nothing showed, that start a scan or test,
 //! or that return keys or account data were left out.
+//!
+//! Two more were taken off the list, because the protocol specification forbids
+//! them: `0x4028` (router messages; reading them may mark them as read, WCT-162)
+//! and `0x4301` (latest firmware list; recorded, but never to be sent, WCT-170).
 
 /// A number that is not on the list of reads. It must not be sent.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
@@ -44,7 +48,6 @@ reads! {
     ClientListSpeed = 0x4014, "client_list_speed";
     BlockedList = 0x4018, "blocked_list";
     LedSchedule = 0x401A, "led_schedule";
-    Messages = 0x4028, "messages";
     OperationMode = 0x40A0, "operation_mode";
     PortForwarding = 0x40B0, "port_forwarding";
     Reservations = 0x40C0, "reservations";
@@ -70,7 +73,6 @@ reads! {
     StaticRoutes = 0x4294, "static_routes";
     RebootSchedule = 0x42E0, "reboot_schedule";
     WifiBands = 0x42F0, "wifi_bands";
-    Firmware = 0x4301, "firmware";
     ClientIsolation = 0x4302, "client_isolation";
     DeviceResourceInfo = 0x4317, "device_resource_info";
     WirelessLink = 0x4318, "wireless_link";
@@ -142,7 +144,7 @@ mod tests {
         for code in [
             0x0001, 0x4040, 0x4090, 0x4207, 0x4228, 0x4229, 0x424E, 0x424F, 0x4250, 0x4263, 0x4280,
             0x4369, 0x436A, 0x436D, 0x436E, 0x4380, 0x43BB, 0x43C6, 0x43D3, 0x43E2, 0x43EA, 0x401C,
-            0x401E,
+            0x401E, 0x4028, 0x4301,
         ] {
             assert_eq!(Read::try_from(code), Err(NotARead(code)), "0x{code:04X}");
         }
