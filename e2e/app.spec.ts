@@ -260,6 +260,38 @@ test.describe("phone", () => {
     await expect(nav(page).getByRole("button", { name: "More, 1 unread message" })).toBeVisible()
   })
 
+  test("keeps the same margin on both sides", async ({ page }) => {
+    await connected(page)
+    const main = page.getByRole("main")
+    const margins = () =>
+      main.evaluate((it) =>
+        [...it.children].map((child) => {
+          const box = child.getBoundingClientRect()
+          return [box.left, innerWidth - box.right]
+        }),
+      )
+    const even = async () => {
+      const found = await margins()
+      expect(found.length).toBeGreaterThan(0)
+      for (const sides of found) expect(sides).toEqual([16, 16])
+    }
+    await even()
+    await nav(page).getByRole("button", { name: /^More/ }).tap()
+    await even()
+  })
+
+  test("shows the unread count next to the arrow", async ({ page }) => {
+    await connected(page)
+    await nav(page).getByRole("button", { name: /^More/ }).tap()
+    const row = page.getByRole("main").getByRole("button", { name: "Messages, 1 unread" })
+    const count = await row.getByText("1", { exact: true }).boundingBox()
+    const arrow = await row.locator("svg").last().boundingBox()
+    const whole = await row.boundingBox()
+    if (!count || !arrow || !whole) throw new Error("The row is not on the screen")
+    expect(arrow.x - (count.x + count.width)).toBeCloseTo(12, 0)
+    expect(whole.x + whole.width - (arrow.x + arrow.width)).toBeCloseTo(0, 0)
+  })
+
   test("opens a screen from More and comes back to the same row", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 500 })
     await connected(page)

@@ -281,9 +281,9 @@ export function MoreList() {
                         class="flex min-h-13 w-full items-center gap-3 text-left focus-visible:-outline-offset-2 active:bg-accent"
                       >
                         <Shape class="text-muted-foreground" />
-                        <span class="truncate">{item.label}</span>
+                        <span class="min-w-0 flex-1 truncate">{item.label}</span>
                         <ItemBadge id={item.id} small={false} />
-                        <IconChevronRight class="text-muted-foreground not-first:last:ml-auto" />
+                        <IconChevronRight class="shrink-0 text-muted-foreground" />
                       </button>
                     </li>
                   )
@@ -293,7 +293,7 @@ export function MoreList() {
           </section>
         )}
       </For>
-      <div class="mt-6 max-w-80 border-t border-border pt-4">
+      <div class="mt-6 border-t border-border pt-4 sm:max-w-80">
         <Account />
         <AppearanceControl />
       </div>

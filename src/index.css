@@ -168,11 +168,14 @@
   }
 }
 
-/* The content is the only part that scrolls. */
+/* The content is the only part that scrolls. The phone layout keeps no room for a
+   scrollbar: phones draw it over the content, and the room would make the right margin wider. */
 @utility scroll-area {
   overflow: auto;
   overscroll-behavior: contain;
-  scrollbar-gutter: stable;
+  @media (width >= 37.5rem) and (height >= 30rem) {
+    scrollbar-gutter: stable;
+  }
 }
 
 /* Side padding that also clears a notch when the phone is on its side. */
