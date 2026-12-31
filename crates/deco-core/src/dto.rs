@@ -130,9 +130,47 @@ pub struct UiStaticRoute {
     pub enabled: Option<bool>,
 }
 
+/// Why the app stays away from the router. It decides what is shown before
+/// `status` does.
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq, ts_rs::TS)]
+#[serde(rename_all = "snake_case")]
+pub enum UiConnectionState {
+    #[default]
+    #[serde(rename = "")]
+    None,
+    Locked,
+    Paused,
+    Waiting,
+    Unreachable,
+    HostKeyChanged,
+    Unsupported,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq, ts_rs::TS)]
+pub struct UiConnection {
+    pub state: UiConnectionState,
+    /// The next automatic try, for `waiting`.
+    pub retry_at_unix: Option<i64>,
+    /// SHA-256 fingerprints, for `host_key_changed`.
+    pub old_fingerprint: String,
+    pub new_fingerprint: String,
+    /// The login store is missing or locked: the login lives in memory only.
+    pub login_not_saved: bool,
+}
+
+/// A Deco that answered the search on the local network.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq, ts_rs::TS)]
+#[ts(export)]
+pub struct UiFoundDeco {
+    pub ip: String,
+    /// Empty when the Deco did not name its network.
+    pub ssid: String,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, ts_rs::TS)]
 #[ts(export)]
 pub struct UiSnapshot {
+    pub connection: UiConnection,
     pub status: String,
     pub host: String,
     pub error: String,
@@ -393,6 +431,7 @@ impl UiSnapshot {
             .collect();
 
         Self {
+            connection: UiConnection::default(),
             status: status.to_string(),
             host: host.to_string(),
             error: error.unwrap_or("").to_string(),
@@ -588,6 +627,33 @@ fn map_internet(raw: &str) -> String {
 mod tests {
     use super::*;
     use crate::state::{Client, DecoMessage, SpeedTest};
+
+    #[test]
+    fn connection_states_have_the_agreed_names() {
+        use UiConnectionState::*;
+        let names = [
+            None,
+            Locked,
+            Paused,
+            Waiting,
+            Unreachable,
+            HostKeyChanged,
+            Unsupported,
+        ]
+        .map(|state| serde_json::to_value(state).expect("serialises"));
+        assert_eq!(
+            names,
+            [
+                "",
+                "locked",
+                "paused",
+                "waiting",
+                "unreachable",
+                "host_key_changed",
+                "unsupported"
+            ]
+        );
+    }
 
     #[test]
     fn unreported_internet_is_not_offline() {
