@@ -12,6 +12,7 @@
     "build": "tsc --noEmit && vite build",
     "test": "vitest run",
     "test:e2e": "playwright test",
+    "test:server": "playwright test -c playwright.server.config.ts",
     "tauri": "tauri"
   },
   "dependencies": {

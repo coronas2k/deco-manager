@@ -29,10 +29,10 @@ The new connection code is written from the protocol specification, not from the
 | `crates/pydeco/` | All contact with the router: the list of reads, search, discovery, in-process SSH and framing. `Router` is the entry point; `Connector` and `Link` are the traits to test against. The feature `simulator` adds a simulated router on loopback, for tests only: never switch it on in a release build |
 | `crates/deco-core/` | Parsing, formatting, the snapshot type, the session rules (`session.rs`: lock, trusted keys, back-off, pause), and the read plan with its cache (`reads.rs`). No Tauri, no network |
 | `crates/deco-session/` | What every version does with the router: the one task that owns the link (`session.rs`; `Shell` is what it needs around it, and `Shell::shared` is true where several pages share the link), the check of every argument (`arguments.rs`), the file with the lock and the trusted keys (`record.rs`), and the login type. No Tauri, no login store |
-| `crates/deco-server/` | The web version: HTTP and HTTPS, who may use it (`access.rs`, `gate.rs`), the commands (`api.rs`), which pages are visible (`pages.rs`), settings (`config.rs`). It embeds `dist/`. Its packages never get into the apps |
+| `crates/deco-server/` | The web version: HTTP and HTTPS, who may use it (`access.rs`, `gate.rs`), the commands (`api.rs`), which pages are visible (`pages.rs`), settings (`config.rs`). It embeds `dist/`. Its packages never get into the apps. `examples/simulated.rs` is the server with a simulated router |
 | `src-tauri/` | Thin shell: window, commands, events, saved login (`credentials.rs`). `gen/android` is committed; `gen/apple` is *planned*, because `tauri ios init` needs a Mac |
 | `src/` | SolidJS app: `components/ui/` (Solid UI files, owned by us), `screens/`, `lib/` (rules without a screen), `state.ts` (everything the screens share), `bindings/` (generated, never edited by hand). |
-| `e2e/` | Playwright tests and screenshots. They open the built `dist/` with a stand-in for the Rust side, under the app's own content security policy |
+| `e2e/` | Playwright tests and screenshots. They open the built `dist/` with a stand-in for the Rust side, under the app's own content security policy. `web.ts` is the stand-in for the server; `server.e2e.ts` uses the real server and a simulated router |
 | `archive/` | The first version. Read and port from it. Never edit it, add features to it or import from it |
 
 One Cargo workspace and one npm project, both at the root. Do not port the old LuCI HTTP code in `archive/app/src/api.rs`.
@@ -50,6 +50,7 @@ Run from the repository root.
 | Interface tests | `npm test` |
 | Type check and build | `npm run build` |
 | Browser tests and screenshots | `npm run build && npm run test:e2e`, in the image `mcr.microsoft.com/playwright:v1.65.0-noble` |
+| Browser tests with the real server and a simulated router | `npm run build && cargo build -p deco-server --example simulated && npm run test:server`, in the same image. `DECO_TEST_SERVER` names the program if it was built elsewhere |
 | Desktop app with the recorded replies instead of a router | `npm run tauri dev -- --features recorded-replies` |
 | The real window with the simulated router, for looking at it by hand | See `src-tauri/src/window_test.rs`. Only in a container without a network |
 | Android debug app | `npm run tauri android build -- --debug --apk --target aarch64` |

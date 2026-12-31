@@ -28,11 +28,13 @@ mod files;
 mod gate;
 mod logins;
 mod pages;
+mod signal;
 mod tls;
 
 pub use access::{first_line, set_password};
 pub use config::Config;
 pub use doors::is_healthy;
+pub use signal::stop_signal;
 
 use access::Access;
 use logins::Logins;

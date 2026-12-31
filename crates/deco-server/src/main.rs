@@ -2,7 +2,7 @@ use std::io::{IsTerminal, stdin};
 use std::process::ExitCode;
 use std::sync::Arc;
 
-use deco_server::{Config, Times, first_line, is_healthy, serve, set_password};
+use deco_server::{Config, Times, first_line, is_healthy, serve, set_password, stop_signal};
 
 const HELP: &str = "\
 Deco in the browser, for the home network.
@@ -58,28 +58,6 @@ fn run() -> Result<(), String> {
     runtime()?.block_on(async {
         let stop = stop_signal()?;
         serve(config, Times::default(), log, router, stop, |_| {}).await
-    })
-}
-
-/// Docker and systemd send SIGTERM, a terminal sends SIGINT.
-#[cfg(unix)]
-fn stop_signal() -> Result<impl Future<Output = ()>, String> {
-    use tokio::signal::unix::{SignalKind, signal};
-    let on = |kind| signal(kind).map_err(|_| "the program cannot listen for signals");
-    let mut terminate = on(SignalKind::terminate())?;
-    let mut interrupt = on(SignalKind::interrupt())?;
-    Ok(async move {
-        tokio::select! {
-            _ = terminate.recv() => {}
-            _ = interrupt.recv() => {}
-        }
-    })
-}
-
-#[cfg(not(unix))]
-fn stop_signal() -> Result<impl Future<Output = ()>, String> {
-    Ok(async {
-        let _ = tokio::signal::ctrl_c().await;
     })
 }
 
