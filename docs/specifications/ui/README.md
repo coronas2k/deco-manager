@@ -14,6 +14,7 @@ This folder tells the implementing agent what to build: layout, tokens, componen
 | [04-components.md](04-components.md) | Every shared component: anatomy, sizes, states, keyboard, screen reader |
 | [05-screens.md](05-screens.md) | Each screen: wireframes, field order, data path, format, wording, states; "Needs new data" |
 | [06-accessibility-and-testing.md](06-accessibility-and-testing.md) | WCAG requirements, acceptance criteria (UI-###), e2e changes, screenshot list |
+| [07-web.md](07-web.md) | What differs in a browser: the sign-in to the server, "Server not reachable", wording, keys and Back |
 
 ## Principles
 
@@ -35,7 +36,7 @@ This folder tells the implementing agent what to build: layout, tokens, componen
 
 ## Hard limits for the implementer
 
-- The app calls only the ten commands that `CLAUDE.md` lists in rule 5. Three of them, pause session, resume session and trust new host key, came with the rewrite (decision 4).
+- The app calls only the ten commands that `CLAUDE.md` lists in rule 5. Three of them, pause session, resume session and trust new host key, came with the rewrite (decision 4). In a browser it also signs in to and out of the server ([07](07-web.md)).
 - No password is ever displayed, returned to the UI, or mentioned as "hidden". There is no Wi-Fi password row.
 - Strict CSP stays: fonts, icons and images are bundled. Icons are inline SVG.
 - Formatting follows `app/MECHANICS.md` and `desktop/src/lib/format.ts`: kbps, Mbps, Gbps with a divisor of 1000.

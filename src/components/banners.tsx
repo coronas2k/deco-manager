@@ -63,6 +63,9 @@ export function Banners() {
       </div>
       <div role="status">
         <Switch>
+          <Match when={state() === "server_gone"}>
+            <Banner tone="warn" title="Server not reachable" text={join("This page tries again by itself.", since())} />
+          </Match>
           <Match when={state() === "stale"}>
             <Banner
               tone="warn"

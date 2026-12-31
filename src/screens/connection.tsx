@@ -9,8 +9,23 @@ import { Row, SectionHeading, Sections, ValueRow } from "~/components/parts"
 import { Segments } from "~/components/segments"
 import { Button } from "~/components/ui/button"
 import { isSavedLogin } from "~/lib/connection"
+import { onWeb } from "~/lib/platform"
 import { type AutoRefresh, useDeco } from "~/state"
 
+/** What happens to the login of the Deco. On the web, everybody shares what the server knows. */
+const TEXT = onWeb
+  ? {
+      saved: "The server still knows this login. Leave the password blank to use it.",
+      typed: "Used only to sign in to the Deco. The server keeps it in memory and never saves it.",
+      forget:
+        "The server forgets the address, email and password, for everybody who uses it. You will need the password to connect again.",
+    }
+  : {
+      saved: "Saved on this device. Leave the password blank to use it.",
+      typed: "Used only to sign in. Stored in this device's secure storage.",
+      forget:
+        "The address, email and password are removed from this device. You will need the password to connect again.",
+    }
 const CANNOT_SAVE = "This device cannot save the password. You will need it again next time."
 
 export function Connection() {
@@ -20,6 +35,9 @@ export function Connection() {
   return (
     <Sections>
       <Switch fallback={<SignIn />}>
+        <Match when={state() === "server_gone"}>
+          <ServerGone />
+        </Match>
         <Match when={state() === "host_key_changed"}>
           <Identity />
         </Match>
@@ -28,6 +46,9 @@ export function Connection() {
         </Match>
       </Switch>
       <Refresh />
+      <Show when={onWeb && state() !== "server_gone"}>
+        <ThisServer />
+      </Show>
       <CallLog />
     </Sections>
   )
@@ -78,9 +99,9 @@ function SignIn() {
     void deco.connect(typed || null)
   }
   const help = () => {
-    if (blankIsSaved()) return "Saved on this device. Leave the password blank to use it."
+    if (blankIsSaved()) return TEXT.saved
     if (deco.snapshot().connection.login_not_saved) return CANNOT_SAVE
-    return "Used only to sign in. Stored in this device's secure storage."
+    return TEXT.typed
   }
   return (
     <section class="grid max-w-104 gap-4">
@@ -127,6 +148,7 @@ function SignIn() {
         <EmailField
           ref={(it) => (inputs.email = it)}
           label="Account email"
+          autocomplete={onWeb ? "email" : undefined}
           value={deco.email()}
           onInput={change("email", deco.setEmail)}
           error={errors().email}
@@ -140,6 +162,8 @@ function SignIn() {
           error={errors().password}
           readOnly={busy()}
           focusFirst={locked()}
+          // The password that a browser remembers for this page opens the server, not the Deco.
+          autocomplete={onWeb ? "new-password" : undefined}
         />
         <p class="text-[0.8125rem]/[1.125rem] text-muted-foreground">{help()}</p>
         <div class="flex flex-wrap gap-2">
@@ -164,7 +188,7 @@ function ForgetLogin() {
       <ConfirmDialog
         open={asking()}
         title="Forget the saved login?"
-        text="The address, email and password are removed from this device. You will need the password to connect again."
+        text={TEXT.forget}
         confirm="Forget login"
         onClose={() => setAsking(false)}
         onConfirm={() => void deco.forgetLogin()}
@@ -228,6 +252,37 @@ function Session() {
         </Show>
         <ForgetLogin />
       </div>
+      <Show when={onWeb}>
+        <p class="text-[0.8125rem]/[1.125rem] text-muted-foreground">
+          Everybody who uses this server shares this connection. These buttons work for all of them.
+        </p>
+      </Show>
+    </section>
+  )
+}
+
+function ServerGone() {
+  return (
+    <section class="grid gap-2">
+      <Heading text="Server not reachable" />
+      <p>
+        The server that shows this page does not answer. Check that it runs, and that this device is in your home
+        network.
+      </p>
+    </section>
+  )
+}
+
+/** The sign-in to the server is not the connection to the Deco. */
+function ThisServer() {
+  const deco = useDeco()
+  return (
+    <section class="grid justify-items-start gap-2">
+      <SectionHeading title="This server" />
+      <p>You are signed in to the server that shows this page. Signing out does not disconnect the Deco.</p>
+      <Button variant="outline" onClick={() => void deco.signOut()}>
+        Sign out of this server
+      </Button>
     </section>
   )
 }

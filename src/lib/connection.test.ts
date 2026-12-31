@@ -11,6 +11,7 @@ function view(
     age = 5,
     refreshing = false,
     returning = false,
+    serverGone = false,
     autoRefresh = true,
     shownFor = 1000,
     read = READ as number | null,
@@ -20,10 +21,18 @@ function view(
   const now = READ + age
   return connectionView(
     { ...emptySnapshot(), status, pulled_at_unix: read, connection: { ...emptySnapshot().connection, state: away } },
-    { refreshing, returning, autoRefresh, shownAtUnix: now - shownFor },
+    { refreshing, returning, serverGone, autoRefresh, shownAtUnix: now - shownFor },
     now,
   )
 }
+
+it("says first that the server of the page is gone, and keeps the data", () => {
+  for (const away of ["", "locked", "paused"] as const) {
+    const shown = view("connected", { serverGone: true, refreshing: true, away })
+    expect(shown).toMatchObject({ state: "server_gone", word: "Server not reachable", hasData: true, outdated: true })
+    expect(shown.attention).toBe("warn")
+  }
+})
 
 it("follows the status of the snapshot", () => {
   expect(view("disconnected", { read: null })).toMatchObject({ state: "signed-out", word: "Signed out", time: "" })

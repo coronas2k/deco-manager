@@ -18,7 +18,7 @@ mod simulator_tests;
 pub use login::{SavedLogin, SavedLoginView, connect_command};
 pub use session::{Command, Handle, Shell, Task, session, text};
 
-const NO_NETWORK: &str = "This device is not connected to a home network.";
+const NO_NETWORK: &str = "Deco is not connected to a home network.";
 const SEARCH_BLOCKED: &str = "The system did not allow the search of the local network.";
 
 /// What the screens show before the session says anything.

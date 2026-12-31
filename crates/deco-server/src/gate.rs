@@ -11,7 +11,7 @@ use axum::http::header::{
 };
 use axum::http::{HeaderMap, HeaderName, HeaderValue, Method, StatusCode};
 use axum::middleware::Next;
-use axum::response::Response;
+use axum::response::{IntoResponse, Response};
 use tokio::time::Instant;
 
 use crate::Server;
@@ -55,6 +55,7 @@ pub async fn check(
 ) -> Response {
     // Says only that the program runs (WEB-04).
     let health = request.uri().path() == "/health";
+    let api = request.uri().path().starts_with("/api/");
     let result = if health {
         Ok(())
     } else {
@@ -62,7 +63,9 @@ pub async fn check(
     };
     let mut response = match result {
         Ok(()) => next.run(request).await,
-        Err((status, text)) => refusal(status, text),
+        Err((status, text)) if api => refusal(status, text),
+        // A person reads this one, in the browser's window.
+        Err((status, text)) => (status, text).into_response(),
     };
     for (name, value) in [
         (CONTENT_SECURITY_POLICY, POLICY),

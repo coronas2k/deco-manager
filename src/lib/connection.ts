@@ -2,12 +2,14 @@ import type { SavedLoginView } from "~/bindings/SavedLoginView"
 import type { UiConnectionState } from "~/bindings/UiConnectionState"
 import type { UiSnapshot } from "~/bindings/UiSnapshot"
 import { readTime } from "~/lib/format"
+import { onWeb } from "~/lib/platform"
 
 export type Tone = "ok" | "warn" | "destructive" | "idle"
 /** Why the app stays away from the router. While one applies, nothing else decides what is shown. */
 type StayAway = Exclude<UiConnectionState, "">
 export type ConnectionState =
   | StayAway
+  | "server_gone"
   | "signed-out"
   | "connecting"
   | "failed"
@@ -32,6 +34,8 @@ type Local = {
   refreshing: boolean
   /** A phone app came back to the screen and waits for its connection. */
   returning: boolean
+  /** On the web: the server of this page does not answer, so nobody knows the state. */
+  serverGone: boolean
   autoRefresh: boolean
   /** When the window was last shown. A refresh gets 5 seconds before old data is called old. */
   shownAtUnix: number
@@ -44,6 +48,7 @@ const LOOK: Record<ConnectionState, [Tone, string]> = {
   unreachable: ["warn", "Not reachable"],
   host_key_changed: ["destructive", "Not trusted"],
   unsupported: ["destructive", "Not supported"],
+  server_gone: ["warn", "Server not reachable"],
   "signed-out": ["idle", "Signed out"],
   connecting: ["idle", "Connecting"],
   failed: ["destructive", "Connection failed"],
@@ -69,6 +74,7 @@ export function connectionView(snap: UiSnapshot, local: Local, nowUnix: number):
 }
 
 function connectionState(snap: UiSnapshot, local: Local, nowUnix: number): ConnectionState {
+  if (local.serverGone) return "server_gone"
   if (snap.connection.state) return snap.connection.state
   if (snap.status === "connecting" || local.returning) return "connecting"
   if (snap.status === "failed") return "failed"
@@ -82,8 +88,9 @@ function isOld(snap: UiSnapshot, local: Local, nowUnix: number): boolean {
   return snap.pulled_at_unix !== null && nowUnix - snap.pulled_at_unix > limit
 }
 
-export const UNREACHABLE_ADVICE =
-  "Connect to your home Wi-Fi and try again. If you are at home, check that Deco may use the local network in the system settings."
+export const UNREACHABLE_ADVICE = onWeb
+  ? "Check that the Deco is on, and that the server is in the same network."
+  : "Connect to your home Wi-Fi and try again. If you are at home, check that Deco may use the local network in the system settings."
 
 /** Minutes and seconds until a time. Never below zero. */
 export function countdown(untilUnix: number | null, nowUnix: number): string {

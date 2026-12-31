@@ -149,6 +149,15 @@ async fn only_known_host_names_are_answered() {
         all_refused(&browser, &browser.own_headers(), 421, &host).await;
         let answer = browser.get("/").await;
         assert_eq!(answer.status, 421, "{host}: not even the page");
+        assert!(
+            answer.body.starts_with("This server does not know"),
+            "{}",
+            answer.body
+        );
+        assert_eq!(
+            answer.header("content-type"),
+            Some("text/plain; charset=utf-8")
+        );
         assert!(answer.body.contains("DECO_HOSTS"), "{}", answer.body);
         assert!(!format!("{answer:?}").contains("evil"), "{answer:?}");
         assert!(!answer.body.contains("192.0.2.10"), "{answer:?}");

@@ -106,6 +106,8 @@ Right side, in this order: dot, state word, time, Pause button (while Connected,
 
 Time is `formatClockTime(snap.pulled_at_unix)`. If it is null, leave it out. When the date is not today, show `formatTimestamp` instead, so yesterday's data is not mistaken for today's.
 
+In a browser there is one more state, "Server not reachable" ([07](07-web.md#server-not-reachable)).
+
 ## State function
 
 One pure function `connectionView(snap, local, now)` decides the state. Everything else reads its result. First match wins.

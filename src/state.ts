@@ -1,10 +1,11 @@
-import { createMediaQuery, createPrefersDark } from "@solid-primitives/media"
-import { makePersisted } from "@solid-primitives/storage"
+import { createMediaQuery } from "@solid-primitives/media"
 import { createTimer } from "@solid-primitives/timer"
 import { onBackButtonPress } from "@tauri-apps/api/app"
 import { createContext, createEffect, createMemo, createSignal, flush, onSettled, useContext } from "solid-js"
 import type { SavedLoginView } from "~/bindings/SavedLoginView"
 import type { UiSnapshot } from "~/bindings/UiSnapshot"
+import { type createAppearance, stored } from "~/appearance"
+import { createBrowserBack } from "~/browser-back"
 import { createClients } from "~/clients-state"
 import { createDiscovery } from "~/discovery"
 import { createKeyboardWatch } from "~/keyboard"
@@ -14,7 +15,8 @@ import { connectionView, countdown } from "~/lib/connection"
 import { emptySnapshot } from "~/lib/empty-snapshot"
 import { unitTitle } from "~/lib/format"
 import { type Place, type ScreenId, type Tab, type Trail, backTrail, currentTab, placeLabel, trailTo, trailToItem, visiblePlace } from "~/lib/nav"
-import { isPhoneSystem } from "~/lib/platform"
+import { isPhoneSystem, onWeb } from "~/lib/platform"
+import { signOut } from "~/lib/server"
 import { ALL, unitKey } from "~/lib/units"
 
 // How often the interface asks; the session serves from cache within its 30 s
@@ -22,29 +24,15 @@ import { ALL, unitKey } from "~/lib/units"
 const REFRESH_EVERY_MS = 15_000
 const REFRESH_LIMIT_MS = 30_000
 
-const APPEARANCES = ["system", "light", "dark"] as const
-export type Appearance = (typeof APPEARANCES)[number]
-
 const AUTO_REFRESH = ["on", "off"] as const
 export type AutoRefresh = (typeof AUTO_REFRESH)[number]
 
-const phoneSystem = isPhoneSystem(navigator.userAgent, navigator.maxTouchPoints)
+// In a browser the server takes care of the session: it knows all pages.
+const phoneSystem = !onWeb && isPhoneSystem(navigator.userAgent, navigator.maxTouchPoints)
 const unixNow = () => Date.now() / 1000
 
-/** A choice that survives a restart. Anything unknown in the storage counts as `initial`. */
-function stored<T extends string>(name: string, allowed: readonly T[], initial: T) {
-  const [text, setText] = makePersisted(createSignal<string>(initial), {
-    name,
-    storage: localStorage,
-    serialize: (value) => value,
-    deserialize: (value) => value,
-  })
-  const choice = () => allowed.find((value) => value === text()) ?? initial
-  return [choice, (value: string) => void setText(value)] as const
-}
-
 /** Everything the screens share. Call it once, inside the root component. */
-export function createDeco() {
+export function createDeco({ appearance, setAppearance }: ReturnType<typeof createAppearance>) {
   const [snapshot, setSnapshot] = createSignal<UiSnapshot>(emptySnapshot())
   const [login, setLogin] = createSignal<SavedLoginView | null>(null)
   const [refreshing, setRefreshing] = createSignal(false)
@@ -53,8 +41,9 @@ export function createDeco() {
   const [now, setNow] = createSignal(unixNow())
   const [visible, setVisible] = createSignal(document.visibilityState === "visible")
   const [shownAtUnix, setShownAtUnix] = createSignal(0)
+  /** Only on the web: the server of this page does not answer. */
+  const [serverGone, setServerGone] = createSignal(false)
 
-  const [appearance, setAppearance] = stored("deco-appearance", APPEARANCES, "system")
   const [autoRefresh, setAutoRefresh] = stored("deco-auto-refresh", AUTO_REFRESH, "on")
 
   const keyboardOpen = createKeyboardWatch()
@@ -63,12 +52,6 @@ export function createDeco() {
   const phone = createMemo<boolean>((before) => (keyboardOpen() && before !== undefined ? before : small()))
   const rail = createMediaQuery("(width < 720px)")
   const wide = createMediaQuery("(width >= 1200px)")
-  const prefersDark = createPrefersDark()
-
-  const theme = createMemo(() => (appearance() === "system" ? (prefersDark() ? "dark" : "light") : appearance()))
-  createEffect(theme, (name) => {
-    document.documentElement.className = name
-  })
 
   const view = createMemo(() =>
     connectionView(
@@ -76,6 +59,7 @@ export function createDeco() {
       {
         refreshing: refreshing(),
         returning: returning(),
+        serverGone: serverGone(),
         autoRefresh: autoRefresh() === "on",
         shownAtUnix: shownAtUnix(),
       },
@@ -102,10 +86,22 @@ export function createDeco() {
     flush()
     if (announce) setAnnouncement(`Updated ${view().time}`)
     if (signingIn) finishSignIn(snap)
+    // On the web, somebody else can have signed in to the Deco.
+    else if (onWeb && snap.status === "connected" && before.state !== view().state) void readLogin()
     if (view().state === before.state) return
     // What was refused before is over. A refused step does not change the state.
     setProblem("")
     moveFocusOn(before.focus)
+  }
+  const reachable = (is: boolean) => {
+    if (is !== serverGone()) return
+    const focus = document.activeElement
+    stopRefreshing()
+    setServerGone(!is)
+    setProblem("")
+    setNow(unixNow())
+    moveFocusOn(focus)
+    if (is) void readLogin()
   }
   /** After a change of state: to what needs an answer now, or off a control that is gone. */
   const moveFocusOn = (from: Element | null) => {
@@ -219,7 +215,10 @@ export function createDeco() {
   const connect = async (password: string | null) => {
     signingIn = true
     const accepted = await act(() => backend.connect(address().trim(), email().trim(), password))
-    if (!accepted) signingIn = false
+    if (accepted) return
+    signingIn = false
+    // Somebody else can have made the server forget the login.
+    if (onWeb) void readLogin()
   }
   const readLogin = async () => {
     // Without an answer from the login store, what we know stays.
@@ -322,7 +321,14 @@ export function createDeco() {
   }
 
   // While a handler is registered, Android no longer leaves the app on Back.
-  if (/Android/.test(navigator.userAgent)) {
+  if (onWeb) {
+    const steps = createMemo(() => {
+      let count = layers().length
+      for (let next = backTrail(trail(), phone()); next; next = backTrail(next, phone())) count++
+      return count
+    })
+    createBrowserBack(steps, back)
+  } else if (/Android/.test(navigator.userAgent)) {
     createEffect(() => canGoBack() || layers().length > 0, (needed) => {
       if (!needed) return
       const listener = onBackButtonPress(back)
@@ -341,7 +347,7 @@ export function createDeco() {
       stop = await backend.onSnapshot((snap) => {
         received = true
         show(snap)
-      })
+      }, reachable)
       if (disposed) return stop()
       const first = await backend.currentSnapshot()
       if (!received && !disposed) show(first)
@@ -380,6 +386,7 @@ export function createDeco() {
     resume: () => act(backend.resumeSession),
     trust: (fingerprint: string) => act(() => backend.trustHostKey(fingerprint)),
     forgetLogin,
+    signOut: () => act(signOut),
     discovery,
     logOpen,
     setLogOpen,

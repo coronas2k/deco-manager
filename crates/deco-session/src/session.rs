@@ -39,7 +39,7 @@ pub mod text {
         "Another app is using the Deco. Deco waits before it tries again.";
     pub const TOO_SOON: &str = "Wait a few seconds and try again.";
     pub const NOT_THIS_KEY: &str = "This is not the identity the Deco showed last.";
-    pub const NOT_STORED: &str = "Deco could not save its state on this device.";
+    pub const NOT_STORED: &str = "Deco could not save its state.";
     pub const REJECTED: &str = "The Deco refused the email or password.";
     pub const UNCERTAIN: &str =
         "The connection ended before the Deco answered the sign-in. It may count as a failed one.";

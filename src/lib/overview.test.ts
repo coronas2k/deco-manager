@@ -13,7 +13,7 @@ const client = (mac: string, down: number, up = 0, online = true) =>
 
 function answer(changes: Partial<UiSnapshot>, age = 5) {
   const snap = { ...emptySnapshot(), status: "connected", pulled_at_unix: READ, ...changes }
-  return verdict(snap, connectionView(snap, { refreshing: false, returning: false, autoRefresh: true, shownAtUnix: 0 }, READ + age))
+  return verdict(snap, connectionView(snap, { refreshing: false, returning: false, serverGone: false, autoRefresh: true, shownAtUnix: 0 }, READ + age))
 }
 
 it("answers whether the internet works", () => {

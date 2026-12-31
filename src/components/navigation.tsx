@@ -22,7 +22,9 @@ import { StatusDot } from "~/components/parts"
 import { Segments } from "~/components/segments"
 import { Tooltip, TooltipContent, TooltipTrigger } from "~/components/ui/tooltip"
 import { NAV, SCREENS, type ScreenId, type Tab } from "~/lib/nav"
-import { type Appearance, type Deco, useDeco } from "~/state"
+import type { Appearance } from "~/appearance"
+import { onWeb } from "~/lib/platform"
+import { type Deco, useDeco } from "~/state"
 
 const ICONS: Record<ScreenId, Icon> = {
   overview: IconOverview,
@@ -39,9 +41,11 @@ const ICONS: Record<ScreenId, Icon> = {
 
 const isMac = /Mac/.test(navigator.platform)
 
-function shortcut(id: ScreenId): string {
+/** The name of an item with its shortcut. In a browser these keys belong to the browser. */
+function hint(id: ScreenId, label: string): string {
+  if (onWeb) return label
   const digit = (SCREENS.findIndex((screen) => screen.id === id) + 1) % 10
-  return isMac ? `⌘${digit}` : `Ctrl+${digit}`
+  return isMac ? `${label} (⌘${digit})` : `${label} (Ctrl+${digit})`
 }
 
 const unread = (deco: Deco) => deco.snapshot().messages.filter((message) => !message.read).length
@@ -123,10 +127,10 @@ function NavItem(props: { id: ScreenId; label: string }) {
     </button>
   )
   return (
-    <Show when={deco.rail()} fallback={button({ title: `${props.label} (${shortcut(props.id)})` })}>
+    <Show when={deco.rail()} fallback={button({ title: hint(props.id, props.label) })}>
       <Tooltip>
         <TooltipTrigger render={(part) => button(part as JSX.ButtonHTMLAttributes<HTMLButtonElement>)} />
-        <TooltipContent side="right">{`${props.label} (${shortcut(props.id)})`}</TooltipContent>
+        <TooltipContent side="right">{hint(props.id, props.label)}</TooltipContent>
       </Tooltip>
     </Show>
   )
