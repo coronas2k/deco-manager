@@ -4,7 +4,9 @@ import { Button } from "~/components/ui/button"
 import { Skeleton } from "~/components/ui/skeleton"
 import type { Tone } from "~/lib/connection"
 import { rateLabel } from "~/lib/format"
+import { placeLabel } from "~/lib/nav"
 import { cn } from "~/lib/utils"
+import { useDeco } from "~/state"
 
 const TONES: Record<Tone, string> = {
   ok: "bg-ok",
@@ -95,6 +97,11 @@ export function EmptyState(props: { title: string; text: string; action?: string
       </Show>
     </div>
   )
+}
+
+export function NotBuiltYet() {
+  const deco = useDeco()
+  return <EmptyState title={placeLabel(deco.place())} text="This screen is not built yet." />
 }
 
 /** Stands in for a screen without data. A short wait shows nothing at all. */

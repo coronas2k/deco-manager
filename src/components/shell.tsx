@@ -4,8 +4,17 @@ import { Banners } from "~/components/banners"
 import { BottomBar, MoreList, Sidebar } from "~/components/navigation"
 import { PageBar } from "~/components/page-bar"
 import { EmptyState, LoadingRows } from "~/components/parts"
-import { placeLabel, SCREENS } from "~/lib/nav"
+import { SCREENS } from "~/lib/nav"
+import { About } from "~/screens/about"
+import { Clients } from "~/screens/clients"
+import { Connection } from "~/screens/connection"
+import { Internet } from "~/screens/internet"
+import { LocalNetwork } from "~/screens/local-network"
+import { Messages } from "~/screens/messages"
 import { Overview } from "~/screens/overview"
+import { Security } from "~/screens/security"
+import { Units } from "~/screens/units"
+import { Wifi } from "~/screens/wifi"
 import { createDeco, DecoContext, useDeco } from "~/state"
 
 export function App() {
@@ -75,20 +84,43 @@ function Screen() {
     <Switch
       fallback={
         <DataScreen>
-          <Placeholder />
+          <Switch>
+            <Match when={screen() === "overview"}>
+              <Overview />
+            </Match>
+            <Match when={screen() === "clients"}>
+              <Clients />
+            </Match>
+            <Match when={screen() === "units"}>
+              <Units />
+            </Match>
+            <Match when={screen() === "wifi"}>
+              <Wifi />
+            </Match>
+            <Match when={screen() === "internet"}>
+              <Internet />
+            </Match>
+            <Match when={screen() === "local-network"}>
+              <LocalNetwork />
+            </Match>
+            <Match when={screen() === "security"}>
+              <Security />
+            </Match>
+            <Match when={screen() === "messages"}>
+              <Messages />
+            </Match>
+          </Switch>
         </DataScreen>
       }
     >
       <Match when={screen() === "more"}>
         <MoreList />
       </Match>
-      <Match when={screen() === "connection" || screen() === "about"}>
-        <Placeholder />
+      <Match when={screen() === "connection"}>
+        <Connection />
       </Match>
-      <Match when={screen() === "overview"}>
-        <DataScreen>
-          <Overview />
-        </DataScreen>
+      <Match when={screen() === "about"}>
+        <About />
       </Match>
     </Switch>
   )
@@ -122,9 +154,4 @@ function DataScreen(props: { children: JSX.Element }) {
       </Match>
     </Switch>
   )
-}
-
-function Placeholder() {
-  const deco = useDeco()
-  return <EmptyState title={placeLabel(deco.place())} text="This screen is not built yet." />
 }
