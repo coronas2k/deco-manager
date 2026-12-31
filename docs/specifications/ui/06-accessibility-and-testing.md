@@ -13,7 +13,7 @@ Target: WCAG 2.2 level AA in both themes, on WebView2 (Windows), WebKitGTK (Linu
 | 1.4.4 Text size, 1.4.10 Reflow | At 200% scaling a 960px window is 480 CSS pixels: phone layout, one column, nothing cut off. Everything works at 320px width. On phones, text at 200% of the system size stays readable and usable; Android WebView follows that setting by itself, on iOS it has to be tried. Only tables may scroll sideways |
 | 1.4.12 Text spacing | Use minimum heights, never fixed heights, on elements that contain text (exceptions: list rows with one-line ellipsis) |
 | 1.4.13 Hover content | Tooltips open on focus too, close with Escape, and stay while hovered |
-| 2.1.1 Keyboard | Everything works without a mouse, including map nodes and side-scrolling tables |
+| 2.1.1 Keyboard | Everything works without a mouse, including map nodes and side-scrolling tables. The content, a detail or a table takes the focus while there is something to scroll in it, and only then |
 | 2.4.7, 2.4.11 Focus | 2px ring, never covered by the page bar or list toolbar (`scroll-padding-top` 48px in list panes) |
 | 2.5.8 Target size | Mouse: 24x24px at least; our smallest is the 24px search clear button. Touch: 48x48px |
 | 1.3.4 Orientation | Both directions work. Do not lock one |
@@ -120,7 +120,7 @@ No single-letter shortcuts. Show each shortcut in the item's `title`.
 | UI-501 | All 19 entries of the Internet table are present |
 | UI-502 | WAN, gateway and IPv6 addresses are shown in full |
 | UI-503 | Speed test values use `rateLabel` ("942 Mbps"); zero is "--" |
-| UI-504 | No speed test shows "No result" and no start button |
+| UI-504 | No speed test shows "No result", no answer shows "Not reported", and neither shows a start button |
 | UI-601 | LAN IP uses `snap.lan_config`, else `snap.lan` |
 | UI-602 | Four tables have captions, column headers and today's columns |
 | UI-603 | Each table tells "Not reported" from its empty sentence |
@@ -130,7 +130,7 @@ No single-letter shortcuts. Show each shortcut in the item's `title`.
 | UI-703 | Each list tells "Not reported" from its empty sentence |
 | UI-801 | Known raw titles are translated; unread messages have the "Unread" badge and are counted in the sidebar |
 | UI-802 | The three empty cases in 05 are distinct; the read-only note is always there |
-| UI-951 | About shows the three rows; "Writes" is "None"; the refresh text follows the auto-refresh setting |
+| UI-951 | About shows the version and the three rows about reading; "Writes" is "None"; the refresh text follows the auto-refresh setting |
 
 ### Connection
 
