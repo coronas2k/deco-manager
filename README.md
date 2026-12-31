@@ -25,19 +25,26 @@ The app follows the light or dark appearance of the system, or your choice. It w
 
 ## Install a development build
 
-Nobody builds or signs packages for you yet, so you build the app yourself. You need Rust 1.95, Node.js 22.18 or newer, and the packages that [Tauri asks for](https://v2.tauri.app/start/prerequisites/) on your system.
+Every green CI run saves unsigned debug builds for Windows, macOS (Apple silicon), Linux and Android, kept for 14 days. They are not signed for store or release distribution.
+
+To download one: sign in to GitHub (required to download workflow artifacts), open the **Actions** tab, open the newest green **CI** run, and scroll down to **Artifacts**:
+
+- **Windows** (`deco-windows`): unzip the download and run the `-setup.exe` installer. Windows Defender SmartScreen will warn **"Windows protected your PC"** because the installer is unsigned. Choose **More info**, then **Run anyway**.
+- **macOS, Apple silicon** (`deco-macos-apple-silicon`): unzip the download, then double-click `Deco.app.zip` to unpack `Deco.app` (it is packed twice so its permissions and symlinks survive the download) and move `Deco.app` to **Applications**. The app is ad-hoc signed only, so macOS will warn **"Apple could not verify 'Deco'"** (or that the developer cannot be verified). Click **Done** (or **Cancel**), open **System Settings → Privacy & Security**, scroll to Security and click **Open Anyway**.
+- **Linux** (`deco-linux`): unzip the download and install the `.deb` package on Debian- or Ubuntu-based distributions with `sudo apt install ./Deco_*.deb` (or open it in your software installer). It needs WebKitGTK 4.1, version 2.40 or newer; saving the login needs a login service such as GNOME Keyring or KWallet.
+- **Android** (`deco-android-arm64`, Android 7.0 or newer, 64-bit ARM): unzip the download, copy `app-universal-debug.apk` to the phone and open it. Allow **Install unknown apps** for the browser or file manager you use; if Google Play Protect warns about an unknown developer, choose **More details → Install anyway**. If an earlier CI debug APK is already installed, uninstall it first: each run can sign the APK with a different debug key, which stops Android from updating in place.
+- **iOS** (16.4 or newer): CI only builds for the iOS simulator, which cannot be installed on a phone. A real iPhone needs a Mac and your own Apple developer account. See [`docs/platforms.md`](docs/platforms.md).
+
+### Build it yourself
+
+You need Rust 1.95, Node.js 22.18 or newer, and the packages that [Tauri asks for](https://v2.tauri.app/start/prerequisites/) on your system.
 
 ```bash
 npm ci
 npm run tauri build -- --debug
 ```
 
-The packages are written to `target/debug/bundle/`.
-
-- **macOS and Windows**: the app is not signed. Expect a warning when you copy it to another computer.
-- **Linux** needs WebKitGTK 4.1, version 2.40 or newer. Saving the login needs a login service such as GNOME Keyring or KWallet.
-- **Android** (7.0 or newer): build with `npm run tauri android build -- --debug --apk --target aarch64`, copy the APK from `src-tauri/gen/android/app/build/outputs/apk/` to the phone and allow the installation. This also needs JDK 17, the Android SDK and the NDK.
-- **iOS** (16.4 or newer) can only be built on a Mac, and a real iPhone needs your own Apple developer account. See [`docs/platforms.md`](docs/platforms.md).
+The packages are written to `target/debug/bundle/`. For Android, run `npm run tauri android build -- --debug --apk --target aarch64` (this also needs JDK 17, the Android SDK and the NDK); the APK is written to `src-tauri/gen/android/app/build/outputs/apk/universal/debug/app-universal-debug.apk`.
 
 To look at the app without a router, start it with recorded replies:
 

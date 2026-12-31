@@ -75,7 +75,50 @@ jobs:
       - name: Check that the generated types are committed
         if: runner.os == 'Linux'
         run: test -z "$(git status --porcelain src/bindings)"
-      - run: npm run tauri build -- --debug --no-bundle
+      - name: Build the Linux debug package
+        if: runner.os == 'Linux'
+        run: |
+          rm -rf target/debug/bundle
+          npm run tauri build -- --debug --bundles deb --ci
+      - name: Build and pack the macOS debug app
+        if: runner.os == 'macOS'
+        env:
+          # Apple silicon refuses unsealed bundles; "-" signs ad hoc without a certificate.
+          APPLE_SIGNING_IDENTITY: "-"
+        run: |
+          rm -rf target/debug/bundle
+          npm run tauri build -- --debug --bundles app --ci
+          ditto -c -k --sequesterRsrc --keepParent target/debug/bundle/macos/Deco.app target/debug/bundle/macos/Deco.app.zip
+      - name: Build the Windows debug installer
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          if (Test-Path target/debug/bundle) { Remove-Item -Recurse -Force target/debug/bundle }
+          npm run tauri build -- --debug --bundles nsis --ci
+      - name: Upload the Linux debug package
+        if: runner.os == 'Linux'
+        uses: actions/upload-artifact@v7
+        with:
+          name: deco-linux
+          path: target/debug/bundle/deb/*.deb
+          retention-days: 14
+          if-no-files-found: error
+      - name: Upload the macOS debug app
+        if: runner.os == 'macOS'
+        uses: actions/upload-artifact@v7
+        with:
+          name: deco-macos-apple-silicon
+          path: target/debug/bundle/macos/Deco.app.zip
+          retention-days: 14
+          if-no-files-found: error
+      - name: Upload the Windows debug installer
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v7
+        with:
+          name: deco-windows
+          path: target/debug/bundle/nsis/*-setup.exe
+          retention-days: 14
+          if-no-files-found: error
 
   android:
     name: Android
@@ -104,6 +147,13 @@ jobs:
           key: android-${{ hashFiles('Cargo.lock', 'src-tauri/gen/android/**/*.kts') }}
       - run: npm ci
       - run: npm run tauri android build -- --debug --apk --target aarch64 --ci
+      - name: Upload the Android debug APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: deco-android-arm64
+          path: src-tauri/gen/android/app/build/outputs/apk/universal/debug/app-universal-debug.apk
+          retention-days: 14
+          if-no-files-found: error
 
   ios:
     name: iOS simulator
