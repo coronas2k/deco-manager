@@ -140,7 +140,7 @@ The types are `UiConnection` and `UiConnectionState` in `src/bindings/`.
 | Command | Used by | Note |
 |---|---|---|
 | `pause_session` | Pause, and a phone app that leaves the screen (`background`) | Ends the SSH session, keeps the last data and the login |
-| `resume_session` | Resume, "Try now", and a phone app that returns | |
+| `resume_session` | Resume, "Try now", "Try again" in the banner, and a phone app that returns | |
 | `trust_host_key` | "Trust this Deco" | Must send the fingerprint that was shown, so another key cannot be accepted by accident |
 
 These are local session decisions, not router writes. The user approved them (README, decision 4) and `CLAUDE.md` lists them. A command that is refused answers with a sentence, which the danger banner "The app could not do that" shows (C-14).

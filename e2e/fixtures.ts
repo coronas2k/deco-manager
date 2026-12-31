@@ -27,8 +27,8 @@ export function signedOut(): UiSnapshot {
 
 /** The recorded data, and a reason to stay away from the router. */
 export function away(connection: Partial<UiConnection>, changes: Partial<UiSnapshot> = {}): UiSnapshot {
-  const status = connection.state === "paused" ? "disconnected" : "failed"
-  return recordedSnapshot({ status, ...changes, connection: { ...emptySnapshot().connection, ...connection } })
+  const error = connection.state === "locked" ? "The Deco refused the email or password." : ""
+  return recordedSnapshot({ status: "disconnected", error, ...changes, connection: { ...emptySnapshot().connection, ...connection } })
 }
 
 export function unit(changes: Partial<UiUnit>): UiUnit {

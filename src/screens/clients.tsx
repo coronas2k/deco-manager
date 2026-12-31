@@ -73,7 +73,7 @@ function List() {
       </Show>
       <For each={["online", "offline"] as const}>
         {(group) => (
-          <Show when={groups()[group].length > 0}>
+          <div hidden={groups()[group].length === 0}>
             <Disclosure
               title={group === "online" ? "Online" : "Offline"}
               note={String(groups()[group].length)}
@@ -90,7 +90,7 @@ function List() {
                 {(client) => <ClientItem client={client()} />}
               </ChoiceList>
             </Disclosure>
-          </Show>
+          </div>
         )}
       </For>
       <Show when={groups().blocked.length > 0}>
@@ -131,7 +131,7 @@ function Toolbar() {
   ]
   const chosenUnit = () => unitOf(deco.snapshot(), filter().unit)?.mac ?? ""
   return (
-    <div class={["grid gap-2 pb-2", !deco.phone() && "sticky top-0 z-10 bg-background px-3 pt-3"]}>
+    <div class={["grid grid-cols-[minmax(0,1fr)] gap-2 pb-2", !deco.phone() && "sticky top-0 z-10 bg-background px-3 pt-3"]}>
       <SearchField
         label="Filter clients"
         placeholder="Filter by name, IP, MAC, or type…"
@@ -156,7 +156,7 @@ function Toolbar() {
           class="flex-1"
         />
       </div>
-      <div class="flex items-center justify-between gap-3">
+      <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <Count text={`Showing ${groups().shown} of ${groups().total}`} />
         <SortControl
           choices={SORT_CHOICES}
@@ -208,12 +208,12 @@ function ClientItem(props: { client: UiClient }) {
   return (
     <>
       <Dynamic component={clientIcon(props.client.kind)} class="mt-1 self-start text-muted-foreground" />
-      <span class="@container min-h-14 min-w-0 flex-1 content-center">
+      <span class="min-h-14 min-w-0 flex-1 content-center">
         {/* Where only a few letters of the name would be left, the badges get a line of their own. */}
-        <span class="flex items-center gap-2 @max-[10.5rem]:flex-wrap @max-[10.5rem]:gap-y-0.5">
+        <span class="flex flex-wrap items-center gap-x-2 gap-y-0.5">
           <RouterText
             text={clientName(props.client)}
-            class={`font-medium group-aria-selected:font-semibold ${online() ? "" : "text-muted-foreground"}`}
+            class={`max-w-max min-w-0 flex-[1_1_5rem] font-medium group-aria-selected:font-semibold ${online() ? "" : "text-muted-foreground"}`}
           />
           <For each={badges()} keyed={false}>
             {(badge) => <Badge variant={badge()[1]}>{badge()[0]}</Badge>}

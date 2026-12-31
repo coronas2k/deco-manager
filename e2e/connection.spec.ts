@@ -38,7 +38,7 @@ const STATES: {
     loud: true,
     banner: [
       "Sign-in stopped",
-      "The Deco rejected the password. Nothing will be tried again until you enter it, because repeated attempts can lock the account.",
+      "The Deco refused the email or password. Nothing will be tried again until you enter the password, because repeated attempts can lock the account.",
     ],
     buttons: ["Enter password"],
   },
@@ -128,7 +128,8 @@ test.describe("reasons to stay away from the router", () => {
   test("tries again only when asked", async ({ page }) => {
     await open(page, { snapshot: away({ state: "unreachable" }), login: LOGIN })
     await page.getByRole("button", { name: "Try again" }).click()
-    expect(await sent(page, "connect")).toEqual([{ host: LOGIN.host, email: LOGIN.email, password: null }])
+    expect(await calls(page, "resume_session")).toBe(1)
+    await emit(page, recordedSnapshot({ status: "connecting" }))
     await expect(status(page)).toContainText("Connecting")
   })
 
@@ -137,6 +138,18 @@ test.describe("reasons to stay away from the router", () => {
     await open(page, { snapshot: away({ state: "waiting", retry_at_unix: NOW + 42 }), login: LOGIN, refuse })
     await page.getByRole("button", { name: "Try now" }).click()
     await expect(page.getByRole("alert")).toContainText(refuse.resume_session)
+    // The state is reported again, before or after the refusal.
+    await emit(page, away({ state: "waiting", retry_at_unix: NOW + 42 }))
+    await expect(page.getByRole("alert")).toContainText(refuse.resume_session)
+    await emit(page, recordedSnapshot())
+    await expect(page.getByRole("alert")).toHaveText("")
+  })
+
+  test("says why the sign-in stopped, also when nobody refused the password", async ({ page }) => {
+    const error = "The connection ended before the Deco answered the sign-in. It may count as a failed one."
+    await open(page, { snapshot: away({ state: "locked" }, { error }), login: LOGIN })
+    await expect(page.getByRole("alert")).toContainText(`${error} Nothing will be tried again`)
+    await expect(page.getByRole("alert")).not.toContainText("refused")
   })
 })
 
@@ -171,11 +184,14 @@ test.describe("a phone that leaves the app", () => {
 
   test("leaves the user's own pause alone", async ({ page }) => {
     await open(page, { snapshot: away({ state: "paused" }), login: LOGIN })
+    // The session hears of both, and keeps the pause until Resume.
     await turn(page, "hidden")
     await turn(page, "visible")
-    expect(await calls(page, "pause_session")).toBe(0)
-    expect(await calls(page, "resume_session")).toBe(0)
+    expect(await sent(page, "pause_session")).toEqual([{ background: true }])
+    expect(await calls(page, "resume_session")).toBe(1)
     await expect(status(page)).toContainText("Paused")
+    await page.getByRole("button", { name: "Resume" }).click()
+    expect(await calls(page, "resume_session")).toBe(2)
   })
 })
 

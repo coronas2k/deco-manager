@@ -35,7 +35,7 @@ export function Banners() {
               tone="danger"
               locked
               title="Sign-in stopped"
-              text="The Deco rejected the password. Nothing will be tried again until you enter it, because repeated attempts can lock the account."
+              text={join(deco.snapshot().error, STOPPED)}
               actions={elsewhere(["Enter password", toConnection])}
             />
           </Match>
@@ -96,7 +96,7 @@ export function Banners() {
               tone="warn"
               title="Can't reach your Deco"
               text={join(UNREACHABLE_ADVICE, since())}
-              actions={elsewhere(["Try again", deco.tryAgain])}
+              actions={elsewhere(["Try again", deco.resume])}
             />
           </Match>
         </Switch>
@@ -112,6 +112,9 @@ export function Banners() {
     </div>
   )
 }
+
+const STOPPED =
+  "Nothing will be tried again until you enter the password, because repeated attempts can lock the account."
 
 const join = (...sentences: string[]) => sentences.filter(Boolean).join(" ")
 

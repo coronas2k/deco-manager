@@ -5,7 +5,7 @@ import { IconError } from "~/components/icons"
 import { EmptyLine } from "~/components/parts"
 import { ScrollRegion } from "~/components/scroll-region"
 import { Button } from "~/components/ui/button"
-import { callSummary, logText } from "~/lib/call-log"
+import { callSummary, callTime, logText } from "~/lib/call-log"
 import { useDeco } from "~/state"
 
 /** What the app asked the router, the newest call first. */
@@ -39,7 +39,7 @@ export function CallLog() {
               <For each={lines()} keyed={false}>
                 {(line) => (
                   <tr class="align-top [&>td]:px-3 [&>td]:py-1.5">
-                    <td class="whitespace-nowrap text-muted-foreground">{line().when}</td>
+                    <td class="whitespace-nowrap text-muted-foreground">{callTime(line().when)}</td>
                     <td class="wrap-anywhere">{line().endpoint}</td>
                     <td class="wrap-anywhere text-muted-foreground">{line().note}</td>
                     <td class="text-right whitespace-nowrap">

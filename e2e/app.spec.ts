@@ -230,6 +230,16 @@ test.describe("connection states", () => {
     await expect(spoken).toHaveText("Updated 18:30:15")
   })
 
+  test("announces a refresh only after the connection it needed", async ({ page }) => {
+    await connected(page)
+    const spoken = page.getByRole("banner").getByRole("status")
+    await page.getByRole("button", { name: "Refresh data now" }).click()
+    await emit(page, recordedSnapshot({ status: "connecting" }))
+    await expect(spoken).toHaveText("Connecting")
+    await emit(page, recordedSnapshot({ pulled_at_unix: PULLED_AT + 4 }))
+    await expect(spoken).toHaveText("Updated 18:30:04")
+  })
+
   test("says that a value is not reported", async ({ page }) => {
     await open(page, { snapshot: { ...signedOut(), status: "connected", pulled_at_unix: PULLED_AT }, login: LOGIN })
     const content = page.getByRole("main")

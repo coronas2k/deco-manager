@@ -212,7 +212,7 @@ Under the page bar, on every screen. Full content width, radius 10, padding 12 1
 | Failed | danger | "Connection failed" | `snap.error`, then "Showing data from {time}." if there is data | "Go to Connection" |
 | Stale | warn | "This data may be out of date" | "Last updated {time}." | "Refresh" |
 | Partial read | warn | "Some information could not be read" | `snap.sync_summary` | "View call log" |
-| Locked | danger | "Sign-in stopped" | "The Deco rejected the password. Nothing will be tried again until you enter it, because repeated attempts can lock the account." | "Enter password" |
+| Locked | danger | "Sign-in stopped" | `snap.error`, which says why (refused, or ended without an answer), then "Nothing will be tried again until you enter the password, because repeated attempts can lock the account." | "Enter password" |
 | Paused | info | "Paused" | "The TP-Link Deco app can sign in now. Showing data from {time}." | "Resume" |
 | Waiting | warn | "The TP-Link Deco app is using the Deco" | "Trying again in {m:ss}. Showing data from {time}." | "Try now", "Pause" |
 | Identity changed | danger | "This Deco's identity has changed" | "Nothing was sent. Check it on the Connection screen before you continue." | "Review" |

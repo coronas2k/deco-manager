@@ -91,16 +91,19 @@ export function createDeco() {
   const show = (snap: UiSnapshot) => {
     const before = { state: view().state, focus: document.activeElement }
     setSnapshot(snap)
-    setProblem("")
     // The answer to leaving can arrive after the return. It is not the new connection yet.
     if (snap.status !== "disconnected" || snap.connection.state) setReturning(false)
     setNow(unixNow())
-    const announce = manual
-    stopRefreshing()
+    // A refresh can first have to connect again. Then it goes on.
+    const announce = manual && snap.status === "connected"
+    if (snap.status !== "connecting") stopRefreshing()
     flush()
     if (announce) setAnnouncement(`Updated ${view().time}`)
     if (signingIn) finishSignIn(snap)
-    if (view().state !== before.state) moveFocusOn(before.focus)
+    if (view().state === before.state) return
+    // What was refused before is over. A refused step does not change the state.
+    setProblem("")
+    moveFocusOn(before.focus)
   }
   /** After a change of state: to what needs an answer now, or off a control that is gone. */
   const moveFocusOn = (from: Element | null) => {
@@ -114,6 +117,7 @@ export function createDeco() {
     if (refreshing() || !canRefresh()) return
     manual = byUser
     setAnnouncement("")
+    if (byUser) setProblem("")
     setRefreshing(true)
     flush()
     // A refused read changes nothing here: the data keeps its time and grows old.
@@ -151,9 +155,8 @@ export function createDeco() {
   // the same phone. A computer keeps its session while the window is hidden.
   let leftSession = false
   const leaveScreen = () => {
-    const state = view().state
-    // The user's own pause lasts until Resume, also across this.
-    if (state === "signed-out" || state === "paused") return
+    // The user's own pause lasts across this: the session knows both.
+    if (view().state === "signed-out") return
     leftSession = true
     stopRefreshing()
     backend.pauseSession(true).catch(() => {})
@@ -232,12 +235,6 @@ export function createDeco() {
     const from = document.activeElement
     await readLogin()
     moveFocusOn(from)
-  }
-  /** After "not reachable". Without a saved login the user has to type the password first. */
-  const tryAgain = () => {
-    const saved = login()
-    if (!saved) return push({ screen: "connection" })
-    void act(() => backend.connect(saved.host, saved.email, null))
   }
 
   // Navigation
@@ -379,7 +376,6 @@ export function createDeco() {
     resume: () => act(backend.resumeSession),
     trust: (fingerprint: string) => act(() => backend.trustHostKey(fingerprint)),
     forgetLogin,
-    tryAgain,
     discovery,
     logOpen,
     setLogOpen,
