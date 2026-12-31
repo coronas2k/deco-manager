@@ -41,6 +41,7 @@ const SHOTS: Shot[] = [
   { name: "units-all-dark", appearance: "dark", screen: "Deco units" },
   { name: "units-detail-light", screen: "Deco units", row: "Study", changes: { units: withUpdate } },
   { name: "phone-units-light", size: [390, 844], screen: "Deco units", changes: { units: withUpdate } },
+  { name: "wifi-dark", appearance: "dark", screen: "Wi-Fi" },
 ]
 
 for (const { name, size = [960, 640], appearance = "light", changes, tab, screen, row } of SHOTS) {

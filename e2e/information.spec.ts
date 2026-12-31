@@ -209,8 +209,35 @@ test.describe("Deco units", () => {
   })
 })
 
+test.describe("Wi-Fi", () => {
+  test("shows networks, bands and radio in order", async ({ page }) => {
+    await connected(page)
+    await show(page, "Wi-Fi")
+    await expect(main(page).getByRole("heading")).toHaveText(["Networks", "Bands", "Radio behaviour"])
+    expect(await rows(main(page))).toEqual([
+      "Main: Home Mesh",
+      "Guest: Off · Home Mesh_Guest",
+      "IoT: Off · Home Mesh_IoT",
+      "MLO: Off · Home Mesh_MLO · 5 GHz, 6 GHz",
+      "2.4 GHz: Home Mesh · ch 2 · 40MHz",
+      "5 GHz: Home Mesh · ch 48 · 160MHz",
+      "6 GHz: Home Mesh 6Ghz · ch 69 · 320MHz",
+      "Fast Roaming (802.11r): On",
+      "Beamforming: On",
+      "Client Isolation: Off",
+    ])
+    await expect(page.locator("body")).not.toContainText(/password/i)
+  })
+
+  test("says once that the bands are missing", async ({ page }) => {
+    await nothing(page)
+    await show(page, "Wi-Fi")
+    expect((await rows(main(page))).filter((it) => it.startsWith("Bands"))).toEqual(["Bands: Not reported"])
+  })
+})
+
 // What every one of these screens has to do. A new screen is added to this list.
-const SCREENS = ["Deco units"]
+const SCREENS = ["Deco units", "Wi-Fi"]
 
 const long = "Very-long-name-without-a-space-0123456789-0123456789-0123456789-01"
 const arabic = "الطابق الثالث"
