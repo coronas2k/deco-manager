@@ -1,0 +1,120 @@
+import { expect, type Page, test as base } from "@playwright/test"
+import { readFileSync } from "node:fs"
+import type { SavedLoginView } from "../src/bindings/SavedLoginView.ts"
+import type { UiClient } from "../src/bindings/UiClient.ts"
+import type { UiSnapshot } from "../src/bindings/UiSnapshot.ts"
+import type { UiUnit } from "../src/bindings/UiUnit.ts"
+import { emptySnapshot } from "../src/lib/empty-snapshot.ts"
+
+export const PULLED_AT = 1797705000
+
+/** What the Rust core makes of the recorded replies. A Rust test keeps this file right. */
+const recorded = JSON.parse(
+  readFileSync(new URL("../archive/desktop/e2e/fixtures/tmp-parity-snapshot.json", import.meta.url), "utf8"),
+) as UiSnapshot
+
+export function recordedSnapshot(changes: Partial<UiSnapshot> = {}): UiSnapshot {
+  return { ...structuredClone(recorded), pulled_at_unix: PULLED_AT, ...changes }
+}
+
+export function signedOut(): UiSnapshot {
+  return emptySnapshot()
+}
+
+export function unit(changes: Partial<UiUnit>): UiUnit {
+  return { ...structuredClone(recorded.units[1]), main: false, online: true, ...changes }
+}
+
+export function client(changes: Partial<UiClient>): UiClient {
+  return { ...structuredClone(recorded.clients[0]), online: true, ...changes }
+}
+
+type Call = { cmd: string; args?: unknown }
+type Start = { snapshot: UiSnapshot; login?: SavedLoginView | null; nextPull?: UiSnapshot | null; appearance?: string }
+
+declare global {
+  interface Window {
+    __CALLS__: Call[]
+    __EMIT__: (snap: UiSnapshot) => void
+  }
+}
+
+/** Opens the app with a stand-in for the Rust side. The clock stands 5 seconds after the last read. */
+export async function open(page: Page, start: Start): Promise<void> {
+  await page.clock.install({ time: (PULLED_AT + 5) * 1000 })
+  await page.addInitScript(
+    ({ snapshot, login, nextPull, appearance }: Start) => {
+      if (appearance) localStorage.setItem("deco-appearance", appearance)
+      const callbacks = new Map<number, (payload: unknown) => void>()
+      const listeners = new Map<number, number>()
+      let nextId = 1
+      let current = snapshot
+      window.__CALLS__ = []
+      window.__EMIT__ = (snap) => {
+        current = snap
+        for (const [id, handler] of listeners) callbacks.get(handler)?.({ event: "snapshot", id, payload: snap })
+      }
+      const invoke = async (cmd: string, args: Record<string, unknown> = {}) => {
+        window.__CALLS__.push({ cmd, args })
+        switch (cmd) {
+          case "plugin:event|listen": {
+            const id = nextId++
+            listeners.set(id, args.handler as number)
+            return id
+          }
+          case "current_snapshot":
+            return current
+          case "saved_login":
+            return login ?? null
+          case "pull":
+            if (nextPull) setTimeout(() => window.__EMIT__(nextPull), 10)
+            return null
+          default:
+            return null
+        }
+      }
+      Object.assign(window, {
+        __TAURI_INTERNALS__: {
+          invoke,
+          transformCallback(callback: (payload: unknown) => void) {
+            const id = nextId++
+            callbacks.set(id, callback)
+            return id
+          },
+          unregisterCallback: (id: number) => callbacks.delete(id),
+        },
+        __TAURI_EVENT_PLUGIN_INTERNALS__: { unregisterListener: (_: string, id: number) => listeners.delete(id) },
+      })
+    },
+    start,
+  )
+  await page.goto("/")
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible()
+}
+
+export const LOGIN: SavedLoginView = { host: "192.168.68.1", email: "home@example.com" }
+
+export const connected = (page: Page, changes: Partial<UiSnapshot> = {}, start: Partial<Start> = {}) =>
+  open(page, { snapshot: recordedSnapshot(changes), login: LOGIN, ...start })
+
+export async function calls(page: Page, cmd: string): Promise<number> {
+  return page.evaluate((name) => window.__CALLS__.filter((call) => call.cmd === name).length, cmd)
+}
+
+/** Fails a test on any error, blocked style or blocked request, whatever else it checks. */
+export const test = base.extend<{ quiet: void }>({
+  quiet: [
+    async ({ page }, use) => {
+      const problems: string[] = []
+      page.on("pageerror", (error) => problems.push(String(error)))
+      page.on("console", (message) => {
+        if (message.type() === "error" || message.type() === "warning") problems.push(message.text())
+      })
+      await use()
+      expect(problems).toEqual([])
+    },
+    { auto: true },
+  ],
+})
+
+export { expect }

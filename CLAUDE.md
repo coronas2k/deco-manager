@@ -30,7 +30,7 @@ The new connection code is written from the protocol specification, not from the
 | `crates/deco-core/` | Parsing, formatting and the snapshot type; session rules are *planned*. No Tauri, no network |
 | `src-tauri/` | Thin shell: window, commands, events, saved login. `gen/android` and `gen/apple` are *planned* |
 | `src/` | SolidJS app: `components/ui/` (Solid UI files, owned by us), `screens/`, `lib/` (rules without a screen), `state.ts` (everything the screens share), `bindings/` (generated, never edited by hand). Only Overview is finished; the other nine screens say so and are *planned* |
-| `e2e/` *planned* | Playwright tests and screenshots |
+| `e2e/` | Playwright tests and screenshots. They open the built `dist/` with a stand-in for the Rust side, under the app's own content security policy |
 | `archive/` | The first version. Read and port from it. Never edit it, add features to it or import from it |
 
 One Cargo workspace and one npm project, both at the root. Do not port the old LuCI HTTP code in `archive/app/src/api.rs`.
@@ -47,9 +47,12 @@ Run from the repository root.
 | Rust tests, and type generation into `src/bindings/` | `cargo test --workspace` |
 | Interface tests | `npm test` |
 | Type check and build | `npm run build` |
+| Browser tests and screenshots | `npm run build && npm run test:e2e`, in the image `mcr.microsoft.com/playwright:v1.65.0-noble` |
 | Desktop app with the recorded replies instead of a router | `npm run tauri dev -- --features recorded-replies` |
 
 Run `npm ci` first, and `npm run build` before any Cargo command: the app embeds `dist/`. Lint and test once more with `--features deco/recorded-replies`.
+
+The reference images come from that Playwright image, which has the same version as `@playwright/test`. Other systems draw text differently, so compare and update them (`-- --update-snapshots`) only there.
 
 Linux needs the packages from Tauri's [prerequisites](https://v2.tauri.app/start/prerequisites/).
 
