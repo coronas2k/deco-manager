@@ -1,21 +1,9 @@
 import type { Page } from "@playwright/test"
 import { connected, expect, test } from "./fixtures.ts"
-import { main, show, title } from "./pages.ts"
+import { main, SCREENS, show, title } from "./pages.ts"
 
 // What a keyboard, large text and wide text spacing need, on every screen.
 // Names, roles and contrast are checked next to the tests of each screen.
-const SCREENS = [
-  "Overview",
-  "Clients",
-  "Deco units",
-  "Wi-Fi",
-  "Internet",
-  "Local network",
-  "Security",
-  "Messages",
-  "Connection",
-  "About",
-]
 
 /** The element with the focus, and what is wrong with it. */
 const focused = (page: Page) =>
@@ -49,8 +37,7 @@ for (const [width, height] of [
     await page.setViewportSize({ width, height })
     await connected(page)
     for (const name of SCREENS) {
-      if (!(width === 390 && ["Overview", "Clients"].includes(name))) await show(page, name)
-      else await page.getByRole("navigation").getByRole("button", { name }).click()
+      await show(page, name)
       await title(page).focus()
       const seen: string[] = []
       for (let i = 0; i < 80; i++) {
@@ -119,8 +106,7 @@ for (const [change, widths, apply] of [
       await connected(page)
       await page.evaluate(apply)
       for (const name of SCREENS) {
-        if (!(width === 390 && ["Overview", "Clients"].includes(name))) await show(page, name)
-        else await page.getByRole("navigation").getByRole("button", { name }).click()
+        await show(page, name)
         expect.soft(await cutOff(page), name).toEqual([])
       }
     })

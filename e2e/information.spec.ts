@@ -3,7 +3,7 @@ import type { Locator, Page } from "@playwright/test"
 import { readFileSync } from "node:fs"
 import type { UiSnapshot } from "../src/bindings/UiSnapshot.ts"
 import { connected, expect, LOGIN, open, PULLED_AT, recordedSnapshot, signedOut, test, unit } from "./fixtures.ts"
-import { main, show, title } from "./pages.ts"
+import { main, SCREENS, show, title } from "./pages.ts"
 
 const emit = (page: Page, snap: UiSnapshot) => page.evaluate((it) => window.__EMIT__(it), snap)
 
@@ -527,8 +527,6 @@ test.describe("About", () => {
 })
 
 // What every one of these screens has to do. A new screen is added to this list.
-const SCREENS = ["Deco units", "Wi-Fi", "Internet", "Local network", "Security", "Messages", "About"]
-
 const long = "Very-long-name-without-a-space-0123456789-0123456789-0123456789-01"
 const arabic = "الطابق الثالث"
 const html = '<b onclick="alert(1)">Hall</b>'
@@ -561,15 +559,16 @@ function difficult(): UiSnapshot {
     access_control_list: three(snap.access_control_list, "name"),
     blocked_clients: three(snap.blocked_clients, "name"),
     messages: three(snap.messages, "title"),
+    clients: three(snap.clients, "name").map((client, i) => ({ ...client, mac: `02:00:00:00:01:0${i}`, unit_mac: `02:00:00:00:00:0${i}` })),
   }
 }
 
-/** Opens the details of the first Deco where a phone shows only the list. */
+/** Opens the details of the first Deco or client, on a phone and beside the list. */
 async function openFirst(page: Page, name: string): Promise<void> {
-  if (name !== "Deco units") return
-  const first = main(page).getByRole("button", { name: long })
+  if (name !== "Deco units" && name !== "Clients") return
+  const first = main(page).getByRole("button", { name: long }).first()
   if (await first.isVisible()) await first.click()
-  else await option(page, new RegExp(`^${long}`)).click()
+  else await main(page).getByRole("listbox").getByRole("option", { name: new RegExp(`^${long}`) }).click()
 }
 
 for (const [width, height, touch] of [
@@ -600,7 +599,7 @@ for (const [width, height, touch] of [
             })
             const small = [...document.querySelectorAll("main button, main [role=option]")].filter((it) => {
               const box = it.getBoundingClientRect()
-              return box.width < 47.9 || box.height < 47.9
+              return box.width > 0 && (box.width < 47.9 || box.height < 47.9)
             })
             return {
               outside: outside.slice(0, 5).map((it) => it.outerHTML.slice(0, 120)),
@@ -608,7 +607,7 @@ for (const [width, height, touch] of [
               images: document.querySelectorAll("main [onclick]").length,
             }
           })
-          expect(found, `${name}, ${step}`).toEqual({ outside: [], small: [], images: 0 })
+          expect.soft(found, `${name}, ${step}`).toEqual({ outside: [], small: [], images: 0 })
         }
       }
     })
@@ -629,7 +628,7 @@ for (const appearance of ["light", "dark"]) {
         for (const step of ["first", "chosen"]) {
           if (step === "chosen") await openFirst(page, name)
           const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze()
-          expect(violations.map((it) => `${name}: ${it.id}: ${it.nodes.map((node) => node.target).join(", ")}`)).toEqual([])
+          expect.soft(violations.map((it) => `${name}: ${it.id}: ${it.nodes.map((node) => node.target).join(", ")}`)).toEqual([])
         }
       }
     })
