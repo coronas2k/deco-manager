@@ -314,8 +314,8 @@ test.describe("signing in", () => {
 test.describe("finding a Deco", () => {
   test.use({ viewport: { width: 960, height: 640 } })
   const FOUND = [
-    { ip: "192.168.68.1", ssid: "Home" },
-    { ip: "192.168.68.9", ssid: "" },
+    { ip: "192.168.68.1", model: "X55Pro" },
+    { ip: "192.168.68.9", model: "" },
   ]
   const status = (page: Page, text: string) => page.locator("form").getByRole("status").filter({ hasText: text })
 
@@ -325,7 +325,7 @@ test.describe("finding a Deco", () => {
     await page.keyboard.press("ArrowDown")
     await expect(address(page)).toHaveAttribute("aria-expanded", "true")
     await expect(status(page, "2 Decos found")).toHaveCount(1)
-    await expect(page.getByRole("option")).toHaveText(["192.168.68.1Home", "192.168.68.9"])
+    await expect(page.getByRole("option")).toHaveText(["192.168.68.1X55Pro", "192.168.68.9"])
     await page.keyboard.press("ArrowDown")
     await page.keyboard.press("ArrowDown")
     await expect(page.getByRole("option").nth(1)).toHaveAttribute("aria-selected", "true")
@@ -339,7 +339,7 @@ test.describe("finding a Deco", () => {
   test("picks one with the mouse", async ({ page }) => {
     await open(page, { snapshot: signedOut(), found: FOUND })
     await page.getByRole("button", { name: "Toggle suggestions" }).click()
-    await page.getByRole("option", { name: "Home" }).click()
+    await page.getByRole("option", { name: "X55Pro" }).click()
     await expect(address(page)).toHaveValue("192.168.68.1")
     await expect(address(page)).toHaveAttribute("aria-expanded", "false")
   })
@@ -557,7 +557,7 @@ for (const appearance of ["light", "dark"]) {
     test(`every state is accessible on a ${name} in ${appearance}`, async ({ page }) => {
       test.slow()
       await page.setViewportSize({ width: size[0], height: size[1] })
-      await open(page, { snapshot: signedOut(), appearance, found: [{ ip: "192.168.68.1", ssid: "Home" }] })
+      await open(page, { snapshot: signedOut(), appearance, found: [{ ip: "192.168.68.1", model: "X55Pro" }] })
       for (const [, snapshot] of LOOKS) {
         await emit(page, snapshot)
         await expectAccessible(page)
@@ -581,7 +581,7 @@ test.describe("with a finger", () => {
   test.use({ viewport: { width: 360, height: 640 }, hasTouch: true })
 
   test("every control is large enough and nothing scrolls sideways", async ({ page }) => {
-    await open(page, { snapshot: signedOut(), login: LOGIN, found: [{ ip: "192.168.68.1", ssid: "N".repeat(32) }] })
+    await open(page, { snapshot: signedOut(), login: LOGIN, found: [{ ip: "192.168.68.1", model: "N".repeat(32) }] })
     await page.getByRole("button", { name: /^More/ }).tap()
     await page.getByRole("main").getByRole("button", { name: /^Connection/ }).tap()
     await page.getByRole("button", { name: /^TMP call log/ }).tap()

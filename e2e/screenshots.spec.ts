@@ -59,8 +59,8 @@ const identity = away({
 })
 const signIn = { snapshot: signedOut(), login: null }
 const found = [
-  { ip: "192.168.68.1", ssid: "Home" },
-  { ip: "192.168.68.57", ssid: "" },
+  { ip: "192.168.68.1", model: "X55Pro" },
+  { ip: "192.168.68.57", model: "" },
 ]
 
 /** Connected, but the router reported nothing. */
