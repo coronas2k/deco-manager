@@ -4,6 +4,7 @@ mod detail;
 mod dto;
 mod fields;
 mod format;
+pub mod reads;
 mod replies;
 pub mod session;
 mod state;

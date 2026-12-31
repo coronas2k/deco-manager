@@ -410,11 +410,10 @@ impl NetData {
                 }
             })
             .collect();
-        if self.internet.raw.is_empty()
-            && let Some(status) = list
-                .iter()
-                .find(|d| str_field(d, "role").eq_ignore_ascii_case("master"))
-                .and_then(|d| text_field(d, "inet_status"))
+        if let Some(status) = list
+            .iter()
+            .find(|d| str_field(d, "role").eq_ignore_ascii_case("master"))
+            .and_then(|d| text_field(d, "inet_status"))
         {
             self.set_internet_status(&status);
         }
