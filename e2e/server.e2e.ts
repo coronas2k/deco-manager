@@ -3,7 +3,7 @@
 import { type ChildProcess, spawn } from "node:child_process"
 import { once } from "node:events"
 import { createInterface } from "node:readline"
-import { test as base, type BrowserContext, expect, type Page } from "@playwright/test"
+import { test as base, type BrowserContext, errors, expect, type Page } from "@playwright/test"
 import { main, SCREENS, show } from "./pages.ts"
 
 const PROGRAM = process.env.DECO_TEST_SERVER ?? "target/debug/examples/simulated"
@@ -88,9 +88,26 @@ const test = base.extend<{ away: number; server: Server; quiet: void }>({
 
 const status = (page: Page) => page.getByTestId("connection-status")
 
+/**
+ * Playwright's WebKit now and then stops for good after it received a page with the
+ * header `Cross-Origin-Opener-Policy`, whoever sends it. No script of the page ran
+ * then, so opening it once more hides nothing from the counts. The report says so.
+ */
+async function open(page: Page, server: Server): Promise<void> {
+  const webkit = page.context().browser()?.browserType().name() === "webkit"
+  try {
+    await page.goto(server.facts.url, webkit ? { timeout: 8000 } : {})
+  } catch (error) {
+    if (!webkit || !(error instanceof errors.TimeoutError)) throw error
+    test.info().annotations.push({ type: "WebKit stopped", description: "The page was opened once more." })
+    test.setTimeout(test.info().timeout + 8000)
+    await page.goto(server.facts.url)
+  }
+}
+
 /** The address leads straight to the screens. */
 async function visit(page: Page, server: Server): Promise<void> {
-  await page.goto(server.facts.url)
+  await open(page, server)
   await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible()
 }
 
@@ -115,7 +132,7 @@ async function connected(page: Page, server: Server): Promise<void> {
 /** Another tab of the same browser. */
 async function secondTab(context: BrowserContext, server: Server): Promise<Page> {
   const page = await context.newPage()
-  await page.goto(server.facts.url)
+  await open(page, server)
   return page
 }
 
