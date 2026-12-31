@@ -23,17 +23,33 @@ export function speedTestLabel(down: number | null, up: number | null, whenUnix:
   return [`Down ${speedLabel(down)}`, `Up ${speedLabel(up)}`, when].filter(Boolean).join(" · ")
 }
 
-function percentText(percent: number | null): string {
-  if (percent === null || !Number.isFinite(percent) || percent < 0 || percent > 100) return "Not reported"
+function percentLabel(percent: number | null): string | null {
+  if (percent === null || !Number.isFinite(percent) || percent < 0 || percent > 100) return null
   return `${Math.round(percent)}%`
 }
 
-/** The snapshot holds the CPU as a percentage and memory as a fraction. */
-export function resourceLabel(cpu: number | null, mem: number | null): string {
-  const c = percentText(cpu)
-  const m = percentText(mem !== null && mem <= 1 ? mem * 100 : mem)
-  return c === m && c === "Not reported" ? c : `${c} / ${m}`
+/** The snapshot holds the CPU load as a percentage. Null when there is no usable value. */
+export const cpuLabel = percentLabel
+
+/** The snapshot holds the memory in use as a fraction. */
+export function memoryLabel(mem: number | null): string | null {
+  return percentLabel(mem !== null && mem <= 1 ? mem * 100 : mem)
 }
+
+export function resourceLabel(cpu: number | null, mem: number | null): string {
+  const missing = "Not reported"
+  const c = cpuLabel(cpu) ?? missing
+  const m = memoryLabel(mem) ?? missing
+  return c === m && c === missing ? c : `${c} / ${m}`
+}
+
+/** The address inside a text such as "Dynamic IP · 203.0.113.42". Empty when there is none. */
+export function addressIn(text: string): string {
+  return text.split(" · ").find((part) => IPV4.test(part) || IPV6.test(part)) ?? ""
+}
+
+const IPV4 = /^\d{1,3}(\.\d{1,3}){3}$/
+const IPV6 = /^(?=.*:.*:)[\da-f:]+(\.\d{1,3}){0,3}(\/\d{1,3})?$/i
 
 export function connLabel(iface: string): string {
   switch (iface) {

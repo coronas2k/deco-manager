@@ -7,8 +7,28 @@ rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 
+[features]
+# The simulated router, for tests in other crates. Never in a release build.
+simulator = []
+
 [dependencies]
+crc32fast.workspace = true
+flate2.workspace = true
+hex.workspace = true
+if-addrs.workspace = true
+russh.workspace = true
+secrecy.workspace = true
+serde_json.workspace = true
+sha1.workspace = true
 thiserror.workspace = true
+tokio = { workspace = true, features = ["io-util", "macros", "net", "rt", "sync", "time"] }
+tracing.workspace = true
+
+[dev-dependencies]
+# The SSH library logs through `log`: the leak tests listen to it.
+log.workspace = true
+tokio = { workspace = true, features = ["rt-multi-thread", "test-util"] }
+tracing = { workspace = true, features = ["log"] }
 
 [lints]
 workspace = true

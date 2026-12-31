@@ -1,5 +1,6 @@
 import type { JSX } from "@solidjs/web"
 import { createEffect, Show } from "solid-js"
+import { ScrollRegion } from "~/components/scroll-region"
 import { useDeco } from "~/state"
 
 /**
@@ -54,13 +55,13 @@ function Panes(props: Parameters<typeof SplitView>[0]) {
       >
         {props.list}
       </div>
-      <section
+      <ScrollRegion
         ref={(it) => (detail = it)}
-        aria-label={props.label}
+        label={props.label}
         class="scroll-area min-h-0 min-w-0 px-6 pt-5 pb-8 wide:px-8 wide:pt-6"
       >
         <div class="max-w-[44rem]">{props.detail}</div>
-      </section>
+      </ScrollRegion>
     </div>
   )
 }

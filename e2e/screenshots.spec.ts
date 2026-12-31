@@ -1,5 +1,6 @@
 import type { UiSnapshot } from "../src/bindings/UiSnapshot.ts"
-import { connected, expect, test, unit } from "./fixtures.ts"
+import { connected, expect, recordedSnapshot, test, unit } from "./fixtures.ts"
+import { main, show } from "./pages.ts"
 
 type Shot = {
   name: string
@@ -7,6 +8,9 @@ type Shot = {
   appearance?: string
   changes?: Partial<UiSnapshot>
   tab?: string
+  screen?: string
+  /** The row to choose on that screen. */
+  row?: string
 }
 
 const failed = { status: "failed", error: "The Deco did not answer." }
@@ -14,6 +18,10 @@ const manyUnits = [
   unit({ mac: "0", main: true, nickname: "Main Hall" }),
   ...Array.from({ length: 9 }, (_, i) => unit({ mac: `${i + 1}`, parent_mac: `${i >> 1}`, nickname: `Deco ${i + 1}` })),
 ]
+
+const withUpdate = recordedSnapshot().units.map((it) =>
+  it.main ? it : { ...it, need_upgrade: true, new_version: "1.3.6 Build 26111812 Rel. 22591" },
+)
 
 const SHOTS: Shot[] = [
   { name: "overview-dark", appearance: "dark" },
@@ -30,13 +38,20 @@ const SHOTS: Shot[] = [
   { name: "phone-overview-360-light", size: [360, 640] },
   { name: "phone-more-dark", size: [390, 844], appearance: "dark", tab: "More" },
   { name: "phone-landscape-dark", size: [844, 390], appearance: "dark" },
+  { name: "units-all-dark", appearance: "dark", screen: "Deco units" },
+  { name: "units-detail-light", screen: "Deco units", row: "Study", changes: { units: withUpdate } },
+  { name: "phone-units-light", size: [390, 844], screen: "Deco units", changes: { units: withUpdate } },
 ]
 
-for (const { name, size = [960, 640], appearance = "light", changes, tab } of SHOTS) {
+for (const { name, size = [960, 640], appearance = "light", changes, tab, screen, row } of SHOTS) {
   test(name, async ({ page }) => {
     await page.setViewportSize({ width: size[0], height: size[1] })
     await connected(page, changes, { appearance })
     if (tab) await page.getByRole("navigation").getByRole("button", { name: tab }).click()
+    if (screen) await show(page, screen)
+    if (row) await main(page).getByRole("option", { name: row }).click()
+    // No row may look hovered.
+    if (screen) await page.mouse.move(0, 0)
     await page.evaluate(() => document.fonts.ready)
     await expect(page).toHaveScreenshot(`${name}.png`)
   })
