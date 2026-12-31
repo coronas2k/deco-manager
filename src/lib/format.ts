@@ -61,6 +61,48 @@ export function connLabel(iface: string): string {
   }
 }
 
+/** The client type in words. Empty when the router gave none. */
+export function kindLabel(kind: string): string {
+  switch (kind.toLowerCase().replace(/[\s_-]/g, "")) {
+    case "phone":
+      return "Phone"
+    case "tablet":
+      return "Tablet"
+    case "laptop":
+      return "Laptop"
+    case "pc":
+    case "desktop":
+    case "computer":
+      return "PC"
+    case "printer":
+      return "Printer"
+    case "iot":
+    case "iotdevice":
+      return "IoT"
+    case "tv":
+    case "smarttv":
+    case "entertainment":
+      return "TV"
+    case "game":
+    case "gameconsole":
+    case "console":
+      return "Game console"
+    case "watch":
+    case "wearable":
+      return "Watch"
+    default:
+      return kind.replace(/_/g, " ").trim()
+  }
+}
+
+/** A made-up address that a phone or laptop uses in place of its own. */
+export function isPrivateMac(mac: string): boolean {
+  const hex = mac.replace(/[^0-9a-f]/gi, "")
+  if (hex.length !== 12) return false
+  const firstOctet = Number.parseInt(hex.slice(0, 2), 16)
+  return (firstOctet & 0x02) !== 0 && (firstOctet & 0x01) === 0
+}
+
 export function unitTitle(nickname: string, main: boolean): string {
   if (nickname.trim()) return nickname
   return main ? "Main Deco" : "Deco satellite"
