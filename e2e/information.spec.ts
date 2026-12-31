@@ -466,8 +466,45 @@ test.describe("Security", () => {
   })
 })
 
+test.describe("Messages", () => {
+  const NOTE = /^Read-only\. Approving requests stays in the Deco mobile app\./
+
+  test("shows each message with its title in words", async ({ page }) => {
+    await connected(page)
+    await show(page, "Messages")
+    const items = main(page).getByRole("listitem")
+    await expect(items).toHaveCount(2)
+    await expect(items.nth(0)).toContainText("New device joined")
+    await expect(items.nth(0)).toContainText("Unread")
+    await expect(items.nth(0)).toContainText("Studio Tablet joined the network")
+    await expect(items.nth(1)).toContainText("Firmware update available")
+    await expect(items.nth(1)).not.toContainText("Unread")
+    await expect(main(page).getByRole("button")).toHaveCount(0)
+    await expect(main(page).getByText(NOTE)).toBeVisible()
+  })
+
+  test("leaves out a time and a detail that are missing", async ({ page }) => {
+    await connected(page, { messages: [{ title: "", detail: "", time_unix: 0, read: true }] })
+    await show(page, "Messages")
+    await expect(main(page).getByRole("listitem")).toHaveText("Message")
+  })
+
+  test("tells no answer, a count without text, and no messages apart", async ({ page }) => {
+    await nothing(page)
+    await show(page, "Messages")
+    await expect(main(page)).toContainText("Not reported")
+    await expect(main(page).getByText(NOTE)).toBeVisible()
+    await emit(page, recordedSnapshot({ messages: [], message_count: 3 }))
+    await expect(main(page)).toContainText("3 messagesThe Deco reported a count but no text.")
+    await expect(main(page).getByText(NOTE)).toBeVisible()
+    await emit(page, recordedSnapshot({ messages: [], message_count: 0 }))
+    await expect(main(page)).toContainText("No messages")
+    await expect(main(page).getByText(NOTE)).toBeVisible()
+  })
+})
+
 // What every one of these screens has to do. A new screen is added to this list.
-const SCREENS = ["Deco units", "Wi-Fi", "Internet", "Local network", "Security"]
+const SCREENS = ["Deco units", "Wi-Fi", "Internet", "Local network", "Security", "Messages"]
 
 const long = "Very-long-name-without-a-space-0123456789-0123456789-0123456789-01"
 const arabic = "الطابق الثالث"
