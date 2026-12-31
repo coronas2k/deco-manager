@@ -222,6 +222,7 @@ export function createDeco() {
     refresh: () => refresh(true),
     appearance,
     setAppearance,
+    autoRefresh,
     phone,
     rail,
     wide,
