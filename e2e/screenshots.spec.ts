@@ -1,5 +1,7 @@
+import type { SavedLoginView } from "../src/bindings/SavedLoginView.ts"
+import type { UiFoundDeco } from "../src/bindings/UiFoundDeco.ts"
 import type { UiSnapshot } from "../src/bindings/UiSnapshot.ts"
-import { connected, expect, recordedSnapshot, test, unit } from "./fixtures.ts"
+import { away, client, expect, LOGIN, open, PULLED_AT, recordedSnapshot, signedOut, test, unit } from "./fixtures.ts"
 import { main, show } from "./pages.ts"
 
 type Shot = {
@@ -7,10 +9,19 @@ type Shot = {
   size?: [number, number]
   appearance?: string
   changes?: Partial<UiSnapshot>
+  /** Instead of the recorded data with `changes`. */
+  snapshot?: UiSnapshot
+  login?: SavedLoginView | null
+  found?: UiFoundDeco[]
   tab?: string
   screen?: string
   /** The row to choose on that screen. */
   row?: string
+  /** What to search for on that screen. */
+  search?: string
+  /** The last button to press. */
+  press?: string
+  touch?: boolean
 }
 
 const failed = { status: "failed", error: "The Deco did not answer." }
@@ -22,6 +33,33 @@ const manyUnits = [
 const withUpdate = recordedSnapshot().units.map((it) =>
   it.main ? it : { ...it, need_upgrade: true, new_version: "1.3.6 Build 26111812 Rel. 22591" },
 )
+
+const NAMES = ["Kitchen display", "هاتف العائلة", "Washing machine in the room behind the garage", "Laptop", "طابعة المكتب"]
+const KINDS = ["tablet", "phone", "iot_device", "pc", "printer"]
+const manyClients = Array.from({ length: 60 }, (_, i) =>
+  client({
+    mac: `AA-BB-CC-DD-EE-${String(i).padStart(2, "0")}`,
+    name: `${NAMES[i % 5]} ${i + 1}`,
+    kind: KINDS[i % 5],
+    ip: `192.168.68.${i + 100}`,
+    online: i % 6 !== 5,
+    internet_paused: i % 7 === 3,
+    enable_priority: i % 4 === 1,
+    down_kbps: i * 937,
+    up_kbps: i * 91,
+  }),
+)
+
+const identity = away({
+  state: "host_key_changed",
+  old_fingerprint: "SHA256:uNiVztksCsDhcc0u9e8BrpJYjV2p6gyLWsZsGuo8Qnc",
+  new_fingerprint: "SHA256:p2QAMXNIC1TJYWeIOttrVc98eGv9Lq0Zk2bJpqS7dFs",
+})
+const signIn = { snapshot: signedOut(), login: null }
+const found = [
+  { ip: "192.168.68.1", ssid: "Home" },
+  { ip: "192.168.68.57", ssid: "" },
+]
 
 const SHOTS: Shot[] = [
   { name: "overview-dark", appearance: "dark" },
@@ -41,18 +79,66 @@ const SHOTS: Shot[] = [
   { name: "units-all-dark", appearance: "dark", screen: "Deco units" },
   { name: "units-detail-light", screen: "Deco units", row: "Study", changes: { units: withUpdate } },
   { name: "phone-units-light", size: [390, 844], screen: "Deco units", changes: { units: withUpdate } },
+  { name: "clients-dark", appearance: "dark", screen: "Clients" },
+  { name: "clients-light", screen: "Clients", row: "Workstation ETH" },
+  { name: "clients-many-1280-light", size: [1280, 800], screen: "Clients", changes: { clients: manyClients } },
+  { name: "clients-no-match-dark", appearance: "dark", screen: "Clients", search: "printer" },
+  { name: "phone-clients-light", size: [390, 844], touch: true, tab: "Clients" },
+  { name: "phone-client-detail-dark", size: [390, 844], touch: true, appearance: "dark", tab: "Clients", row: "Studio Tablet" },
+  { name: "tablet-clients-light", size: [768, 1024], touch: true, screen: "Clients", changes: { clients: manyClients } },
+  { name: "connection-signed-out-dark", ...signIn, appearance: "dark" },
+  { name: "connection-signed-out-light", ...signIn },
+  { name: "connection-discovery-dark", ...signIn, appearance: "dark", found, press: "Toggle suggestions" },
+  { name: "connection-connected-dark", appearance: "dark", screen: "Connection", press: "TMP call log" },
+  {
+    name: "connection-failed-light",
+    screen: "Connection",
+    snapshot: { ...signedOut(), status: "failed", error: "The Deco did not answer." },
+  },
+  { name: "connection-locked-dark", appearance: "dark", screen: "Connection", snapshot: away({ state: "locked" }) },
+  { name: "connection-paused-dark", appearance: "dark", screen: "Connection", snapshot: away({ state: "paused" }) },
+  {
+    name: "connection-waiting-dark",
+    appearance: "dark",
+    screen: "Connection",
+    snapshot: away({ state: "waiting", retry_at_unix: PULLED_AT + 47 }),
+  },
+  { name: "connection-unreachable-light", screen: "Connection", snapshot: away({ state: "unreachable" }) },
+  { name: "connection-identity-dark", appearance: "dark", screen: "Connection", snapshot: identity },
+  { name: "connection-trust-light", screen: "Connection", snapshot: identity, press: "Trust this Deco" },
+  {
+    name: "connection-unsupported-dark",
+    appearance: "dark",
+    screen: "Connection",
+    snapshot: away({ state: "unsupported" }),
+  },
+  { name: "phone-connection-signed-out-light", ...signIn, size: [390, 844], touch: true },
+  {
+    name: "phone-connection-forget-dark",
+    size: [390, 844],
+    touch: true,
+    appearance: "dark",
+    screen: "Connection",
+    press: "Forget saved login",
+  },
 ]
 
-for (const { name, size = [960, 640], appearance = "light", changes, tab, screen, row } of SHOTS) {
-  test(name, async ({ page }) => {
-    await page.setViewportSize({ width: size[0], height: size[1] })
-    await connected(page, changes, { appearance })
-    if (tab) await page.getByRole("navigation").getByRole("button", { name: tab }).click()
-    if (screen) await show(page, screen)
-    if (row) await main(page).getByRole("option", { name: row }).click()
-    // No row may look hovered.
-    if (screen) await page.mouse.move(0, 0)
-    await page.evaluate(() => document.fonts.ready)
-    await expect(page).toHaveScreenshot(`${name}.png`)
+for (const { name, size = [960, 640], appearance = "light", touch = false, ...shot } of SHOTS) {
+  test.describe(() => {
+    test.use({ viewport: { width: size[0], height: size[1] }, hasTouch: touch })
+
+    test(name, async ({ page }) => {
+      const { snapshot = recordedSnapshot(shot.changes), login = LOGIN, found, tab, screen, search, row, press } = shot
+      await open(page, { snapshot, login, found, appearance })
+      if (tab) await page.getByRole("navigation").getByRole("button", { name: new RegExp(`^${tab}`) }).click()
+      if (screen) await show(page, screen)
+      if (search) await main(page).getByRole("searchbox").fill(search)
+      if (row) await main(page).getByRole(size[0] < 600 ? "button" : "option", { name: row }).click()
+      if (press) await main(page).getByRole("button", { name: press }).click()
+      // No row may look hovered.
+      await page.mouse.move(0, 0)
+      await page.evaluate(() => document.fonts.ready)
+      await expect(page).toHaveScreenshot(`${name}.png`)
+    })
   })
 }

@@ -268,7 +268,7 @@ Use the `@lucide/solid` package (the Solid 2 one; `lucide-solid` is for Solid 1)
 | `IconAbout` | Nav: About (circle i) |
 | `IconThemeSystem`, `IconThemeLight`, `IconThemeDark` | Appearance control (monitor, sun, moon) |
 | `IconRefresh` | Refresh data |
-| `IconPause`, `IconResume` | Planned: pause and resume the session |
+| `IconPause` | Pause the session |
 | `IconSearch`, `IconClear` | Search field |
 | `IconSortAscending`, `IconSortDescending` | Sort direction |
 | `IconChevronDown`, `IconChevronRight` | Expand and collapse; right means closed. Right also ends a row that opens a screen on phones |

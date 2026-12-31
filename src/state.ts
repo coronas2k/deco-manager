@@ -6,6 +6,7 @@ import { createContext, createEffect, createMemo, createSignal, flush, onSettled
 import type { SavedLoginView } from "~/bindings/SavedLoginView"
 import type { UiSnapshot } from "~/bindings/UiSnapshot"
 import { createClients } from "~/clients-state"
+import { createDiscovery } from "~/discovery"
 import { createKeyboardWatch } from "~/keyboard"
 import * as backend from "~/lib/backend"
 import { clientName, NO_FILTER } from "~/lib/clients"
@@ -14,6 +15,7 @@ import { emptySnapshot } from "~/lib/empty-snapshot"
 import { unitTitle } from "~/lib/format"
 import { type Place, type ScreenId, type Tab, type Trail, backTrail, currentTab, placeLabel, trailTo, trailToItem, visiblePlace } from "~/lib/nav"
 import { isPhoneSystem } from "~/lib/platform"
+import { ALL, unitKey } from "~/lib/units"
 
 const REFRESH_EVERY_MS = 15_000
 const REFRESH_LIMIT_MS = 30_000
@@ -188,6 +190,8 @@ export function createDeco() {
   // What the user typed stays while the app runs. The password never comes here.
   const [address, setAddress] = createSignal<string>(() => login()?.host ?? "")
   const [email, setEmail] = createSignal<string>(() => login()?.email ?? "")
+  const discovery = createDiscovery()
+  const [logOpen, setLogOpen] = createSignal(false)
   let signingIn = false
   let acting = false
   const act = async (command: () => Promise<void>): Promise<boolean> => {
@@ -224,7 +228,10 @@ export function createDeco() {
     }
   }
   const forgetLogin = async () => {
-    if (await act(backend.forgetLogin)) await readLogin()
+    if (!(await act(backend.forgetLogin))) return
+    const from = document.activeElement
+    await readLogin()
+    moveFocusOn(from)
   }
   /** After "not reachable". Without a saved login the user has to type the password first. */
   const tryAgain = () => {
@@ -301,8 +308,9 @@ export function createDeco() {
     if (phone() && item !== undefined) {
       const chosen = screen === "clients" ? clients.chosen() : undefined
       if (chosen) return clientName(chosen.client)
-      const unit = screen === "units" ? snapshot().units.find((it) => it.mac === item) : undefined
+      const unit = screen === "units" ? snapshot().units.find((it) => unitKey(it) === item) : undefined
       if (unit) return unitTitle(unit.nickname, unit.main)
+      if (item === ALL) return "All Decos"
     }
     return placeLabel(place())
   })
@@ -372,6 +380,9 @@ export function createDeco() {
     trust: (fingerprint: string) => act(() => backend.trustHostKey(fingerprint)),
     forgetLogin,
     tryAgain,
+    discovery,
+    logOpen,
+    setLogOpen,
     appearance,
     setAppearance,
     autoRefresh,

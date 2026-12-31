@@ -275,12 +275,12 @@ Height 32, radius 8, padding 0 12, body 500. Disabled only when the action is im
 
 ## C-21 ConfirmDialog
 
-Used for "Forget saved login" and, planned, "Trust this Deco". 400px wide, padding 24, elevation 1. On phones: screen width minus 32px, buttons below each other at full width, cancel last. Title, one sentence, two buttons at the right: cancel first. Focus starts on cancel, stays inside, and returns to the opener. Escape cancels.
+Used for "Forget saved login" and "Trust this Deco". 400px wide, padding 24, elevation 1. On phones: screen width minus 32px, buttons below each other at full width, cancel last. Title, one sentence, two buttons at the right: cancel first. Focus starts on cancel, stays inside, and returns to the opener. Escape cancels.
 
 | Dialog | Title | Text | Buttons |
 |---|---|---|---|
 | Forget | "Forget the saved login?" | "The address, email and password are removed from this device. You will need the password to connect again." | "Cancel", "Forget login" |
-| Trust, planned | "Trust this Deco from now on?" | "Only do this if you reset or replaced the Deco. Otherwise another device may be answering at this address." | "Cancel", "Trust this Deco" |
+| Trust | "Trust this Deco from now on?" | "Only do this if you reset or replaced the Deco. Otherwise another device may be answering at this address." | "Cancel", "Trust this Deco" |
 
 ## C-22 BottomBar and BackButton
 

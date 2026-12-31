@@ -3,6 +3,7 @@ import { ClientRow } from "~/components/client-row"
 import { MeshMap } from "~/components/mesh-map"
 import { Metric, SectionHeading, StatusDot, ValueRow } from "~/components/parts"
 import { Button } from "~/components/ui/button"
+import { unitOf } from "~/lib/clients"
 import { resourceLabel, speedTestLabel, unitTitle } from "~/lib/format"
 import { busiestFirst, clientKey, mainRates, summary, verdict } from "~/lib/overview"
 import { useDeco } from "~/state"
@@ -60,8 +61,8 @@ function OnlineClients() {
       .flatMap((key) => byKey.get(key) ?? [])
   })
   const unitName = (mac: string) => {
-    const unit = deco.snapshot().units.find((it) => it.mac === mac)
-    return mac && unit ? unitTitle(unit.nickname, unit.main) : ""
+    const unit = unitOf(deco.snapshot(), mac)
+    return unit ? unitTitle(unit.nickname, unit.main) : ""
   }
   const reported = () => deco.snapshot().clients_reported
   return (

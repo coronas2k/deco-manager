@@ -440,15 +440,15 @@ The Refresh and Diagnostics sections are visible in every state. The refresh but
 
 **Call log**: summary "No calls yet", "1 call", "4 calls", or "3 ok · 1 failed". Open: newest first, monospace 12/16, columns time, endpoint, note, result ("ok" muted, "error" in `--destructive` with an icon). Maximum height 320, scrolls inside, focusable region. A "Copy log" button copies those four fields. Empty: "No TMP calls recorded yet."
 
-**Planned states** (all need the new contract)
+**Special states**
 
 | State | Content above the form or session rows | Actions |
 |---|---|---|
 | Locked | Form with address and email kept, focus in the password field, text: "Enter the password again. Nothing is sent until you press Connect." The saved password must not be reused, and blank is not accepted | "Connect" |
 | Paused | "Paused. The TP-Link Deco app can sign in now." | "Resume" (primary), "Disconnect" |
-| Waiting | "The TP-Link Deco app is using the Deco. Trying again in 0:42." from `planned.connection.retry_at_unix` | "Try now", "Pause" |
-| Identity changed | Rows "Known fingerprint" `planned.connection.old_fingerprint` and "New fingerprint" `planned.connection.new_fingerprint`, monospace, wrapped, with copy. Text: "This happens after a factory reset or a replacement. It can also mean that another device is answering at this address. No password was sent." | "Stay disconnected" (first), "Trust this Deco" (outline, opens C-21) |
-| Not reachable | "Can't reach your Deco at 192.168.68.1." with the advice from C-14. The form keeps its values. This is never counted as a refused password | "Try again" |
+| Waiting | "The TP-Link Deco app is using the Deco. Trying again in 0:42." from `snap.connection.retry_at_unix` | "Try now", "Pause" |
+| Identity changed | Rows "Known fingerprint" `snap.connection.old_fingerprint` and "New fingerprint" `snap.connection.new_fingerprint`, monospace, wrapped, with copy. Text: "This happens after a factory reset or a replacement. It can also mean that another device is answering at this address. No password was sent." | "Stay disconnected" (first), "Trust this Deco" (outline, opens C-21) |
+| Not reachable | "Can't reach your Deco at 192.168.68.1." (the banner above gives the advice). The form keeps its values. This is never counted as a refused password | "Try again" |
 | Unsupported | "This Deco accepts only a TLS connection, which this app cannot use yet." | "Try another address" (clears the address and focuses it) |
 
 "Pause" also appears in the page bar, left of Refresh, as an outline button named "Pause and let the TP-Link Deco app connect", while Connected. Not on phones: there it stays in the session rows.

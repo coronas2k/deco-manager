@@ -1,5 +1,5 @@
 import type { JSX } from "@solidjs/web"
-import { type Accessor, For, Show } from "solid-js"
+import { type Accessor, createEffect, For, Show } from "solid-js"
 import { useDeco } from "~/state"
 
 type ChoiceListProps<T> = {
@@ -53,6 +53,14 @@ function Options<T>(props: ChoiceListProps<T>) {
     deco.choose(keys()[next])
     ;(list.children[next] as HTMLElement).focus()
   }
+  // A row that moves to another place in the page loses the focus.
+  createEffect(
+    () => ({ order: keys(), focused: list?.contains(document.activeElement) }),
+    ({ focused }) => {
+      if (!focused || list.contains(document.activeElement)) return
+      list.querySelector<HTMLElement>('[tabindex="0"]')?.focus({ preventScroll: true })
+    },
+  )
   return (
     <div ref={list} role="listbox" aria-label={props.label} onKeyDown={onKeyDown}>
       <For each={props.items} keyed={props.itemKey}>

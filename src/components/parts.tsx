@@ -55,7 +55,7 @@ export function Values(props: { title: string; children: JSX.Element }) {
   return (
     <section class="min-w-0">
       <SectionHeading title={props.title} />
-      <dl>{props.children}</dl>
+      <dl class="@container">{props.children}</dl>
     </section>
   )
 }
@@ -70,7 +70,7 @@ type RowProps = {
 /** A read-only line. Goes inside a `<dl>`. */
 export function Row(props: RowProps & { children: JSX.Element }) {
   return (
-    <div class="flex min-h-11 justify-between gap-6 border-b border-border py-3 last:border-b-0 pointer-coarse:min-h-13">
+    <div class="flex min-h-11 justify-between gap-6 @max-[14rem]:flex-wrap @max-[14rem]:gap-y-0 border-b border-border py-3 last:border-b-0 pointer-coarse:min-h-13">
       <dt class={["font-medium", props.named ? "min-w-0" : "max-w-[45%] shrink-0"]}>
         <bdi class="block text-left wrap-anywhere">{props.label}</bdi>
         <Show when={props.caption}>
