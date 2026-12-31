@@ -57,6 +57,7 @@ const SHOTS: Shot[] = [
     screen: "Local network",
     table: "Port forwarding",
   },
+  { name: "security-dark", size: [960, 900], appearance: "dark", screen: "Security" },
 ]
 
 for (const { name, size = [960, 640], appearance = "light", changes, tab, screen, row, table } of SHOTS) {

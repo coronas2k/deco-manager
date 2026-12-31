@@ -408,8 +408,66 @@ test.describe("Local network", () => {
   })
 })
 
+test.describe("Security", () => {
+  test("shows all rows and three lists in order", async ({ page }) => {
+    await connected(page)
+    await show(page, "Security")
+    await expect(main(page).getByRole("heading")).toHaveText([
+      "Protection",
+      "Family",
+      "Parental profiles 1",
+      "Access control",
+      "Access control list 1",
+      "Blocked clients 1",
+    ])
+    expect(await rows(main(page))).toEqual([
+      "HomeShield: Web · IoT",
+      "Network Quality: Channels optimal · 3 alerts (upnp, wps, firmware ver)",
+      "Parental controls: Kids",
+      "Family Time: Off",
+      "Family Care: No profiles",
+      "Kids 2 devices · Filter: teen · Time limits, Bedtime: Active",
+      "Access Control: Block list · Guest isolated",
+      expect.stringMatching(/^Workstation ETH PC · 20-43-A8-C7-62-2B: Listed$/),
+      "Unknown Phone Phone · DE-AD-BE-EF-00-11: Blocked",
+    ])
+  })
+
+  test("shows a paused profile and names what has no name", async ({ page }) => {
+    const snap = recordedSnapshot()
+    await connected(page, {
+      parental_profiles: [
+        { ...snap.parental_profiles[0], name: "", internet_blocked: true, client_count: 0, filter_level: "", time_limits_enabled: false, bed_time_enabled: false },
+      ],
+      blocked_clients: [{ name: "", kind: "", mac: "AA-BB-CC-DD-EE-FF" }],
+    })
+    await show(page, "Security")
+    const all = await rows(main(page))
+    expect(all).toContain("Unnamed profile: Paused")
+    expect(all).toContain("Unknown device AA-BB-CC-DD-EE-FF: Blocked")
+  })
+
+  test("tells empty lists from lists that were not reported", async ({ page }) => {
+    await nothing(page)
+    await show(page, "Security")
+    const lists = async () => (await sections(page)).filter((_, i) => [2, 4, 5].includes(i))
+    expect(await lists()).toEqual([
+      "Parental profiles Not reported",
+      "Access control list Not reported",
+      "Blocked clients Not reported",
+    ])
+    await emit(page, recordedSnapshot({ parental_profiles: [], access_control_list: [], blocked_clients: [] }))
+    await expect(main(page)).toContainText("No blocked clients")
+    expect(await lists()).toEqual([
+      "Parental profiles 0 No parental control profiles",
+      "Access control list 0 No access control entries",
+      "Blocked clients 0 No blocked clients",
+    ])
+  })
+})
+
 // What every one of these screens has to do. A new screen is added to this list.
-const SCREENS = ["Deco units", "Wi-Fi", "Internet", "Local network"]
+const SCREENS = ["Deco units", "Wi-Fi", "Internet", "Local network", "Security"]
 
 const long = "Very-long-name-without-a-space-0123456789-0123456789-0123456789-01"
 const arabic = "الطابق الثالث"
