@@ -2,7 +2,7 @@
 
 Deco shows what your TP-Link Deco mesh Wi-Fi is doing. It runs on macOS, Windows, Linux, Android and iOS, talks to the router directly on your home network, and only reads: it cannot change a router setting. It is not made by TP-Link.
 
-> **Status: in development.** There is no release yet. The screens are built and tested with recorded router replies. Signing in to a router, the Clients screen and the Connection screen are not finished on this branch, and nothing here was ever tried on a real router. The first version, for macOS only, still works and is kept in [`archive/`](archive/README.md).
+> **Status: in development.** There is no release yet. The screens are built and tested with recorded router replies. The Clients screen and the Connection screen, where you sign in, are not finished on this branch, and nothing here was ever tried on a real router. The first version, for macOS only, still works and is kept in [`archive/`](archive/README.md).
 
 ## What it shows
 

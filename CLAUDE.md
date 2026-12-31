@@ -2,7 +2,7 @@
 
 Deco is a read-only monitor for TP-Link Deco mesh Wi-Fi, for macOS, Windows, Linux, Android and iOS. It talks to the router on the local network only.
 
-**Status: rewrite started.** The first version (macOS, React, Chakra UI) is frozen in `archive/` and is still the only version that connects to a router. The rewrite uses Tauri 2, SolidJS 2, Solid UI and a Rust core. Everything marked *planned* does not exist yet. Whoever builds it removes the mark in the same commit.
+**Status: rewrite started.** The first version (macOS, React, Chakra UI) is frozen in `archive/` and is still the only version that was used with a real router. The rewrite uses Tauri 2, SolidJS 2, Solid UI and a Rust core. Everything marked *planned* does not exist yet. Whoever builds it removes the mark in the same commit.
 
 ## Sources of truth
 
@@ -27,8 +27,8 @@ The new connection code is written from the protocol specification, not from the
 | Path | Holds |
 |---|---|
 | `crates/pydeco/` | All contact with the router: the list of reads, search, discovery, in-process SSH and framing. `Router` is the entry point; `Connector` and `Link` are the traits to test against |
-| `crates/deco-core/` | Parsing, formatting and the snapshot type; session rules are *planned*. No Tauri, no network |
-| `src-tauri/` | Thin shell: window, commands, events, saved login. `gen/android` is committed; `gen/apple` is *planned*, because `tauri ios init` needs a Mac |
+| `crates/deco-core/` | Parsing, formatting, the snapshot type, the session rules (`session.rs`: lock, trusted keys, back-off, pause), and the read plan with its cache (`reads.rs`). No Tauri, no network |
+| `src-tauri/` | Thin shell: window, commands, events, saved login (`credentials.rs`), the file with the lock and the trusted keys (`record.rs`), and the one task that owns the link to the router (`session.rs`). `gen/android` is committed; `gen/apple` is *planned*, because `tauri ios init` needs a Mac |
 | `src/` | SolidJS app: `components/ui/` (Solid UI files, owned by us), `screens/`, `lib/` (rules without a screen), `state.ts` (everything the screens share), `bindings/` (generated, never edited by hand). Finished: all screens but Clients and Connection, which say so and are *planned* |
 | `e2e/` | Playwright tests and screenshots. They open the built `dist/` with a stand-in for the Rust side, under the app's own content security policy |
 | `archive/` | The first version. Read and port from it. Never edit it, add features to it or import from it |
@@ -76,11 +76,15 @@ Run `npm --prefix archive/desktop ci` first. Never regenerate the archive's snap
 
 1. **Read-only.** The app never changes a router setting. No screen offers a change, not even as a disabled control. The new `crates/pydeco` sends only opcodes listed as reads and refuses every other one; do not port `DecoClient::set`. Do not call the router's web interface.
 2. **One login attempt.** A wrong password can lock the user out of their router. One user action causes at most one password attempt, and nothing retries a login by itself. After a refused or uncertain login, stay locked, also after a restart, until the user acts (`04-session-lifecycle.md`, section 7). A changed host key stops the login before the password is sent.
+   - At start the app signs in once with the saved login, unless it is locked.
+   - The user unlocks by typing the password again and pressing Connect, which makes one attempt. The saved password is never used while the app is locked. There is no waiting time on top (this replaces SES-035).
+   - Before a password goes out, a marker is written to disk. If that fails, the password is not sent. A start that finds the marker is locked.
+   - After another app took the session, there is one automatic attempt at the end of the wait, only while the window is visible. After any other loss the next refresh connects once.
 3. **One session.** The router accepts one admin session, shared with the TP-Link Deco app. Do not fight that app for it. On desktop, run one copy of the app. On phones, end the session when the app leaves the screen, and reconnect once when it returns (`docs/platforms.md`).
 4. **No leaked secrets.** Passwords never appear in data sent to the UI, events, logs, call records, `Debug` output or error text. Turn keychain and SSH errors into fixed messages. The UI gets only the saved address and email.
 5. **Small permission surface.**
    - Capabilities: `core:default`, `opener:default` and the app's own commands, nothing else. No shell permission. Use plugins from Rust, so that they need no entry. The same list applies on phones.
-   - Commands: `connect`, `disconnect`, `discover`, `pause_session`, `resume_session`, `trust_host_key`, `pull`, `current_snapshot`, `saved_login`, `forget_login`. `trust_host_key` must send the fingerprint the user saw. *Planned*: the first six are registered and answer only "Not connected to a Deco." until the connection exists. There is no command for the client filter: it is local to the Clients screen.
+   - Commands: `connect`, `disconnect`, `discover`, `pause_session`, `resume_session`, `trust_host_key`, `pull`, `current_snapshot`, `saved_login`, `forget_login`. `trust_host_key` must send the fingerprint the user saw. Every argument is checked in `arguments.rs`. There is no command for the client filter: it is local to the Clients screen.
    - Content security policy: `default-src 'self'`, `connect-src ipc: http://ipc.localhost`, `object-src 'none'`, `frame-ancestors 'none'`. `style-src` is `'self'`, without `'unsafe-inline'`: set styles from script or CSS, never with a `style` attribute in HTML. The development server is the only exception.
 6. **Formatting is our own code.** Rates divide by 1000 and use kbps, Mbps and Gbps as in `MECHANICS.md`. Exception: speed-test values use the same rate format (`942 Mbps`), not two decimals. Zero stays `--`. The accent colour is `#1BCFEB`.
 7. **Say what is unknown.** "Not reported", "off" and an empty list are different states in the data and on screen. An optional read that fails must not fail the whole refresh.
