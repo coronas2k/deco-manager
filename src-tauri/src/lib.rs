@@ -17,6 +17,8 @@ mod record;
 #[cfg(feature = "recorded-replies")]
 mod recorded;
 mod session;
+#[cfg(test)]
+mod simulator_tests;
 
 use credentials::{LoginStore, SavedLogin, SavedLoginView, SystemStore};
 use session::{Command, Handle, Shell};
