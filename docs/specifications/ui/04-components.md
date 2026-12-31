@@ -199,7 +199,7 @@ Left aligned, no illustration. Title body 500, one line of small muted text, at 
 | Signed out, any data screen | "Not connected" | "Sign in to your Deco to see this screen." | "Go to Connection" |
 | Connecting, no data yet | LoadingRows | | |
 | Failed, no data | "No data yet" | "The connection failed before anything was read." | "Go to Connection" |
-| Whole section not reported | "Not reported" | "This Deco did not answer the request for this information." | none |
+| Whole section not reported | "Not reported" | "This Deco did not answer the request for this information." Messages has its own text (`05-screens.md`) | none |
 | Search without result | "No matching clients" | "Try another name, IP or MAC, or clear the filters." | "Clear filters" |
 
 ## C-14 Banner

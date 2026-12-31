@@ -1,6 +1,6 @@
 import { For, Match, Show, Switch } from "solid-js"
 import type { UiMessage } from "~/bindings/UiMessage"
-import { EmptyState, NotReported } from "~/components/parts"
+import { EmptyState } from "~/components/parts"
 import { Badge } from "~/components/ui/badge"
 import { formatTimestamp } from "~/lib/format"
 import { messageTitle } from "~/lib/information"
@@ -21,7 +21,10 @@ export function Messages() {
         }
       >
         <Match when={!snap().messages_reported}>
-          <NotReported />
+          <EmptyState
+            title="Not reported"
+            text="Deco does not ask for messages, because reading them might mark them as read."
+          />
         </Match>
         <Match when={snap().messages.length === 0 && count() > 0}>
           <EmptyState

@@ -10,16 +10,16 @@ Deco shows what your TP-Link Deco mesh Wi-Fi is doing. It runs on macOS, Windows
 |---|---|
 | Overview | Whether the internet works, download and upload of the main Deco, a map of the mesh, the busiest clients |
 | Clients | Every device, with search, filters and sorting *(not finished)* |
-| Deco units | Each Deco: how it is connected, its rates, load, addresses and firmware; the maintenance settings of the whole mesh |
+| Deco units | Each Deco: how it is connected, its rates, load, addresses and firmware version; the maintenance settings of the whole mesh. The list of the latest firmware stays "Not reported", because the app does not ask for it |
 | Wi-Fi | Main, guest, IoT and MLO networks, the bands, radio settings |
 | Internet | Connection, addresses, last speed test, traffic settings and backup |
 | Local network | Router address, DHCP leases and reservations, port forwarding, static routes |
 | Security | HomeShield, parental profiles, access control, blocked clients |
-| Messages | The messages stored on the Deco |
+| Messages | "Not reported" for now: the app does not ask for the messages, because reading them might mark them as read |
 | Connection | Sign in and out, automatic refresh, a log of the calls to the router *(not finished)* |
 | About | The version and how the app reads |
 
-"Not reported" means that the Deco did not answer. It never means "off" or "none".
+"Not reported" means that the Deco did not answer or that the app does not ask. It never means "off" or "none".
 
 The app follows the light or dark appearance of the system, or your choice. It works with a mouse, a keyboard, touch and a screen reader. Ctrl+1 to Ctrl+0 open the ten screens and Ctrl+R reads again (Cmd on a Mac).
 
@@ -62,7 +62,7 @@ What to know before you do:
 
 ## Not tried yet
 
-- A real Deco router: signing in, reading, every value on screen, and whether reading messages marks them as read.
+- A real Deco router: signing in, reading, and every value on screen.
 - A real iPhone, iPad, Android phone, Mac or Windows computer.
 - A screen reader. The browser tests check names, roles, contrast, focus and target sizes, but nobody has listened to the app.
 - The system text size at 200% on a phone.
