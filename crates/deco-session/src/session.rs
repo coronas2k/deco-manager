@@ -95,6 +95,9 @@ pub enum Command {
     Resumed,
     Resume,
     Trust(String),
+    /// The Deco's last answer about its status light. Sends nothing.
+    #[cfg(feature = "safe-writes")]
+    LightReply(oneshot::Sender<Option<serde_json::Value>>),
     LoginSaved(bool),
     Stop,
 }
@@ -279,6 +282,12 @@ impl<C: Connector, S: RecordStore + Send + 'static, U: Shell> Task<C, S, U> {
                 Err(TrustError::NotThisKey) => Err(text::NOT_THIS_KEY),
                 Err(TrustError::Storage) => Err(text::NOT_STORED),
             },
+            #[cfg(feature = "safe-writes")]
+            Command::LightReply(reply) => {
+                let last = self.cache.reply(Read::LedSchedule.name());
+                let _ = reply.send(last.cloned());
+                Ok(())
+            }
             Command::LoginSaved(saved) => {
                 self.login_not_saved = !saved;
                 self.show();

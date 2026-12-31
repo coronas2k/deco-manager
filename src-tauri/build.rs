@@ -1,7 +1,7 @@
 fn main() {
     // Only these commands exist for the web view. See rule 5 in CLAUDE.md
     // before adding one.
-    let commands = &[
+    let mut commands = vec![
         "current_snapshot",
         "pull",
         "connect",
@@ -13,7 +13,11 @@ fn main() {
         "saved_login",
         "forget_login",
     ];
-    let manifest = tauri_build::AppManifest::new().commands(commands);
+    // tauri.trial.conf.json allows it. No capability file does.
+    if std::env::var_os("CARGO_FEATURE_SAFE_WRITES").is_some() {
+        commands.push("light_reply");
+    }
+    let manifest = tauri_build::AppManifest::new().commands(commands.leak());
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(manifest))
         .expect("failed to run tauri-build");
 }

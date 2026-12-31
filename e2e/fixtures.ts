@@ -49,6 +49,8 @@ type Start = {
   found?: UiFoundDeco[] | string
   /** Commands that are refused, with the sentence they answer. */
   refuse?: Record<string, string>
+  /** What other commands answer. */
+  answers?: Record<string, unknown>
 }
 
 declare global {
@@ -64,7 +66,7 @@ declare global {
 export async function open(page: Page, start: Start): Promise<void> {
   await page.clock.install({ time: (PULLED_AT + 5) * 1000 })
   await page.addInitScript(
-    ({ snapshot, login, nextPull, appearance, found, refuse, empty }: Start & { empty: UiSnapshot }) => {
+    ({ snapshot, login, nextPull, appearance, found, refuse, answers, empty }: Start & { empty: UiSnapshot }) => {
       if (appearance) localStorage.setItem("deco-appearance", appearance)
       const callbacks = new Map<number, (payload: unknown) => void>()
       const listeners = new Map<number, number>()
@@ -118,7 +120,7 @@ export async function open(page: Page, start: Start): Promise<void> {
             login = null
             return null
           default:
-            return null
+            return answers?.[cmd] ?? null
         }
       }
       Object.assign(window, {

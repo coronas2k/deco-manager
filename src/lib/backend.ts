@@ -23,6 +23,8 @@ export const discover = () => call<UiFoundDeco[]>("discover")
 export const pauseSession = (background: boolean) => call<void>("pause_session", { background })
 export const resumeSession = () => call<void>("resume_session")
 export const trustHostKey = (fingerprint: string) => call<void>("trust_host_key", { fingerprint })
+/** Trial build only: what the Deco last said about its status light, word for word. */
+export const lightReply = () => call<string | null>("light_reply")
 
 /** `reachable` is only for the web: whether the server of this page answers. */
 export async function onSnapshot(

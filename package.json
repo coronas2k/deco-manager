@@ -10,8 +10,10 @@
     "dev": "vite",
     "check": "tsc --noEmit",
     "build": "tsc --noEmit && vite build",
+    "build:trial": "tsc --noEmit && vite build --mode trial --outDir dist-trial",
     "test": "vitest run",
     "test:e2e": "playwright test",
+    "test:trial": "DECO_DIST=dist-trial playwright test trial.spec.ts",
     "test:server": "playwright test -c playwright.server.config.ts",
     "tauri": "tauri"
   },

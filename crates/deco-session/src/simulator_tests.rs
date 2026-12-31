@@ -269,3 +269,45 @@ async fn a_closed_port_is_no_failed_login() {
     app.until_connected().await;
     assert_eq!(router.counts().logins, 1);
 }
+
+#[cfg(feature = "safe-writes")]
+#[tokio::test]
+async fn the_answer_about_the_light_is_shown_without_asking_the_deco() {
+    async fn reply(app: &App) -> Option<serde_json::Value> {
+        let (sender, reply) = tokio::sync::oneshot::channel();
+        let sent = app.session.send(Command::LightReply(sender)).await;
+        assert_eq!(sent, Ok(()));
+        reply.await.expect("an answer")
+    }
+
+    let router = simulator().await;
+    let folder = TestFolder::new("light-reply");
+    let mut app = App::start(&router, &folder);
+    assert_eq!(reply(&app).await, None, "nothing was read yet");
+
+    // A form that the specification does not describe has to arrive unchanged.
+    let answer = serde_json::json!({
+        "enable": true,
+        "enable_night_mode": 1,
+        "times": [{ "time_begin": "1320" }],
+    });
+    router.set_reply(Read::LedSchedule, answer.clone());
+    app.connect(login(&router)).await.expect("accepted");
+    app.until_connected().await;
+    timeout(Duration::from_secs(60), async {
+        while reply(&app).await.is_none() {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    })
+    .await
+    .expect("the light is read");
+    assert_eq!(reply(&app).await, Some(answer));
+
+    let light = Read::LedSchedule.code();
+    let requests = router.counts().requests;
+    let asked = requests.iter().filter(|request| request.opcode == light);
+    assert_eq!(asked.count(), 1, "showing it sends nothing");
+
+    app.session.send(Command::Disconnect).await.expect("ended");
+    assert_eq!(reply(&app).await, None, "it belongs to the old session");
+}

@@ -14,6 +14,9 @@ use tauri::async_runtime::{block_on, spawn, spawn_blocking};
 use tauri::{AppHandle, Emitter, Manager, RunEvent, State};
 use tokio::time::timeout;
 
+#[cfg(all(mobile, feature = "safe-writes"))]
+compile_error!("safe-writes is for the desktop app only");
+
 pub mod credentials;
 #[cfg(feature = "recorded-replies")]
 mod recorded;
@@ -183,6 +186,18 @@ async fn forget_login(logins: State<'_, Logins>) -> Result<(), String> {
     }
 }
 
+/// The Deco's last answer about its status light, word for word except for secret
+/// fields, which `pydeco` removes from every reply. Asks the Deco nothing.
+#[cfg(feature = "safe-writes")]
+#[tauri::command]
+async fn light_reply(session: State<'_, Handle>) -> Result<Option<String>, String> {
+    let (sender, reply) = tokio::sync::oneshot::channel();
+    session.send(Command::LightReply(sender)).await?;
+    // Text, because the page would turn 1320.0 into 1320.
+    let reply = reply.await.ok().flatten();
+    Ok(reply.map(|reply| format!("{reply:#}")))
+}
+
 /// Starts the session and, with a saved login, one sign-in. The login store can
 /// wait for the user, so the session does not wait for the store.
 fn start(
@@ -300,7 +315,9 @@ fn app<R: RecordStore + Send + 'static>(
             resume_session,
             trust_host_key,
             saved_login,
-            forget_login
+            forget_login,
+            #[cfg(feature = "safe-writes")]
+            light_reply
         ])
         .build(tauri::generate_context!())
         .expect("error while starting Deco")

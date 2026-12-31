@@ -50,12 +50,14 @@ Run from the repository root.
 | Type check and build | `npm run build` |
 | Browser tests and screenshots | `npm run build && npm run test:e2e`, in the image `mcr.microsoft.com/playwright:v1.65.0-noble` |
 | Browser tests with the real server and a simulated router | `npm run build && cargo build -p deco-server --example simulated && npm run test:server`, in the same image. `DECO_TEST_SERVER` names the program if it was built elsewhere |
+| Desktop app with `safe-writes` (rule 1), the trial build. So far it only reads: it shows the answer to `0x401A` under Deco units, All Decos | `npm run tauri build -- --debug --config src-tauri/tauri.trial.conf.json`. The file sets the feature, the page (`dist-trial/`) and the permission of its commands |
+| Browser tests of the trial build's page | `npm run build:trial && npm run test:trial`, in the same image |
 | Build and check the server's container | `e2e/container.sh`. It needs Docker, uses loopback and a network that leads nowhere, and removes what it started |
 | Desktop app with the recorded replies instead of a router | `npm run tauri dev -- --features recorded-replies` |
 | The real window with the simulated router, for looking at it by hand | See `src-tauri/src/window_test.rs`. Only in a container without a network |
 | Android debug app | `npm run tauri android build -- --debug --apk --target aarch64` |
 
-Run `npm ci` first, and `npm run build` before any Cargo command: the app embeds `dist/`. Lint and test once more with `--features deco/recorded-replies`.
+Run `npm ci` first, and `npm run build` before any Cargo command: the app embeds `dist/`. Lint and test once more with `--features deco/recorded-replies`, and once with `--features deco/safe-writes`.
 
 The reference images come from that Playwright image, which has the same version as `@playwright/test`. Other systems draw text differently, so compare and update them (`-- --update-snapshots`) only there.
 
@@ -78,7 +80,7 @@ Linux needs the packages from Tauri's [prerequisites](https://v2.tauri.app/start
    | Guest network | `0x4008` | on or off: only `guest.enable`, the same on every band sent | no |
 
    - Another change enters this table only if it passes the same test, or if the owner names it.
-   - **Desktop app only, off by default.** The code is behind the Cargo feature `safe-writes`, which no normal build has and which does not compile for phones. In a build that has it, a switch allows changes; it is off at every start. The server refuses every change: it has no sign-in.
+   - **Desktop app only, off by default.** The code is behind the Cargo feature `safe-writes`, which no normal build has and which does not compile for phones. In a build that has it, a switch (*planned*) allows changes; it is off at every start. The server refuses every change: it has no sign-in.
    - **Models.** The specification proved its bodies on one other model, and proof does not carry over (WSF-023). The first use of each body on a model and firmware is a trial: the owner is present and presses the button. Then update the last column. Send a change only when the firmware of every Deco is on the built-in list, per model. After an update, only read.
    - **One way out.** Every change goes through one gate (`08-write-safety.md`): fresh read, exact body with nothing invented, send once, read back. Success is what the read shows, never the answer to the change.
    - **Never send twice.** A note is written to disk before sending; if that fails, nothing is sent. After a lost answer or a restart, only read. An unclear result blocks further changes until the user clears it.
@@ -99,7 +101,7 @@ Linux needs the packages from Tauri's [prerequisites](https://v2.tauri.app/start
 4. **No leaked secrets.** Passwords never appear in data sent to the UI, events, logs, call records, `Debug` output or error text. Turn keychain and SSH errors into fixed messages. The UI gets only the saved address and email.
 5. **Small permission surface.**
    - Capabilities: `core:default`, `opener:default` and the app's own commands, nothing else. No shell permission. Use plugins from Rust, so that they need no entry. The same list applies on phones.
-   - Commands: `connect`, `disconnect`, `discover`, `pause_session`, `resume_session`, `trust_host_key`, `pull`, `current_snapshot`, `saved_login`, `forget_login`. `trust_host_key` must send the fingerprint the user saw. Every argument is checked in `arguments.rs`. There is no command for the client filter: it is local to the Clients screen. A build with `safe-writes` adds commands for the changes of rule 1, in a capability for desktop only. Name each one here in the commit that builds it.
+   - Commands: `connect`, `disconnect`, `discover`, `pause_session`, `resume_session`, `trust_host_key`, `pull`, `current_snapshot`, `saved_login`, `forget_login`. `trust_host_key` must send the fingerprint the user saw. Every argument is checked in `arguments.rs`. There is no command for the client filter: it is local to the Clients screen. A build with `safe-writes` adds commands for the changes of rule 1, in `src-tauri/tauri.trial.conf.json`, for desktop only. Name each one here in the commit that builds it. So far: `light_reply`, which hands out the Deco's last answer about its status light and sends nothing.
    - Content security policy: `default-src 'self'`, `connect-src ipc: http://ipc.localhost`, `object-src 'none'`, `frame-ancestors 'none'`. `style-src` is `'self'`, without `'unsafe-inline'`: set styles from script or CSS, never with a `style` attribute in HTML. The development server is the only exception.
 6. **Formatting is our own code.** Rates divide by 1000 and use kbps, Mbps and Gbps as in `docs/MECHANICS.md`. Exception: speed-test values use the same rate format (`942 Mbps`), not two decimals. Zero stays `--`. The accent colour is `#1BCFEB`.
 7. **Say what is unknown.** "Not reported", "off" and an empty list are different states in the data and on screen. An optional read that fails must not fail the whole refresh.
@@ -140,7 +142,7 @@ Linux needs the packages from Tauri's [prerequisites](https://v2.tauri.app/start
 
 - Run every command above that covers what you changed, on the final code.
 - Show that the recorded replies still produce the snapshot in `fixtures/`. List intended differences.
-- CI builds all five systems on pull requests and on pushes to `main` and `feat/scaffold-cross-platform-app`: iOS for the simulator on a macOS runner, without signing. The job `server` opens the web version in browsers and checks its container. It creates `gen/apple` on each run until that is committed. Compare screenshots on one system only.
+- CI builds all five systems on pull requests and on pushes to `main`, `feat/scaffold-cross-platform-app` and `feat/safe-writes`: iOS for the simulator on a macOS runner, without signing. The job `server` opens the web version in browsers and checks its container. It creates `gen/apple` on each run until that is committed. Compare screenshots on one system only.
 - Check layout changes at phone and desktop sizes.
 - State what was not tried on a real Deco or a real device. Proven on one real Deco, with the web version: signing in, and the reads of both tiers, except that it answered network quality (`0x4265`) with error 1. Not proven yet: every value on screen against the TP-Link app, a refused password, whether reading messages (`0x4028`) marks them as read, the apps on a real Deco, and anything on Android, iOS or Windows.
 - Update this file and `README.md` in the commit that makes them out of date.
