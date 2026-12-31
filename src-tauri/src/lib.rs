@@ -2,7 +2,7 @@
 
 use std::sync::{Arc, Mutex};
 
-use deco_core::UiSnapshot;
+use deco_core::{UiFoundDeco, UiSnapshot};
 use tauri::{AppHandle, Emitter, Manager, State, async_runtime::spawn_blocking};
 
 pub mod credentials;
@@ -44,7 +44,7 @@ fn read_again() -> Result<UiSnapshot, String> {
     #[cfg(feature = "recorded-replies")]
     return Ok(recorded::snapshot());
     #[cfg(not(feature = "recorded-replies"))]
-    Err("Not connected to a Deco.".into())
+    Err(NOT_CONNECTED.into())
 }
 
 #[tauri::command]
@@ -58,6 +58,48 @@ fn pull(app: AppHandle, session: State<Session>) -> Result<(), String> {
     *lock(&session.snapshot) = snapshot.clone();
     app.emit(SNAPSHOT_EVENT, snapshot)
         .map_err(|_| "The window could not be updated.".into())
+}
+
+const NOT_CONNECTED: &str = "Not connected to a Deco.";
+
+/// Returns once the attempt is accepted. The result arrives as snapshots.
+/// Without a password it uses the saved login.
+#[tauri::command]
+async fn connect(host: String, email: String, password: Option<String>) -> Result<(), String> {
+    drop((host, email, password));
+    Err(NOT_CONNECTED.into())
+}
+
+/// Ends the session and clears the data. The saved login stays.
+#[tauri::command]
+async fn disconnect() -> Result<(), String> {
+    Err(NOT_CONNECTED.into())
+}
+
+/// Searches the local network. Sends no password.
+#[tauri::command]
+async fn discover() -> Result<Vec<UiFoundDeco>, String> {
+    Err(NOT_CONNECTED.into())
+}
+
+/// Hands the session to the TP-Link app, or frees it because a phone app left
+/// the screen (`background`).
+#[tauri::command]
+async fn pause_session(background: bool) -> Result<(), String> {
+    let _ = background;
+    Err(NOT_CONNECTED.into())
+}
+
+#[tauri::command]
+async fn resume_session() -> Result<(), String> {
+    Err(NOT_CONNECTED.into())
+}
+
+/// Trusts the new key of the Deco, if it is still the one the user saw.
+#[tauri::command]
+async fn trust_host_key(fingerprint: String) -> Result<(), String> {
+    drop(fingerprint);
+    Err(NOT_CONNECTED.into())
 }
 
 /// The saved address and email. The password stays in Rust.
@@ -112,6 +154,12 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             current_snapshot,
             pull,
+            connect,
+            disconnect,
+            discover,
+            pause_session,
+            resume_session,
+            trust_host_key,
             saved_login,
             forget_login
         ])
