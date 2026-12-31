@@ -56,7 +56,7 @@ npm run tauri dev -- --features recorded-replies
 
 A small server runs on one computer in your home network, such as a home server, and shows the same ten screens to every browser at home. Everybody shares its one connection to the Deco.
 
-**There is no sign-in.** Everyone on your home network can open the page, see all the data and use its buttons. That includes disconnecting, and connecting again with the TP-Link login that the server knows. Never make it reachable from the internet, also not through a proxy without a sign-in of its own.
+**There is no sign-in.** Everyone on your home network can open the page, see all the data and use its buttons. That includes disconnecting, and connecting again with the TP-Link login that the server knows. Each press of Connect with a wrong TP-Link password is one attempt, and several of them can make the Deco refuse sign-ins for a while. Never make it reachable from the internet, also not through a proxy without a sign-in of its own.
 
 The server keeps the TP-Link password in memory only, so after a restart somebody types it again (or see `DECO_LOGIN_FILE`).
 
