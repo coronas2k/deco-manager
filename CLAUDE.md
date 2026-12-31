@@ -28,7 +28,7 @@ The new connection code is written from the protocol specification, not from the
 |---|---|
 | `crates/pydeco/` | All contact with the router. Holds the list of reads; discovery, SSH and framing are *planned* |
 | `crates/deco-core/` | Parsing, formatting and the snapshot type; session rules are *planned*. No Tauri, no network |
-| `src-tauri/` *planned* | Thin shell: window, commands, events, saved login. `gen/android` and `gen/apple` are committed |
+| `src-tauri/` | Thin shell: window, commands, events, saved login. `gen/android` and `gen/apple` are *planned* |
 | `src/` | SolidJS app: `components/ui/` (Solid UI files, owned by us), `screens/`, `lib/` (rules without a screen), `state.ts` (everything the screens share), `bindings/` (generated, never edited by hand). Only Overview is finished; the other nine screens say so and are *planned* |
 | `e2e/` *planned* | Playwright tests and screenshots |
 | `archive/` | The first version. Read and port from it. Never edit it, add features to it or import from it |
@@ -47,8 +47,11 @@ Run from the repository root.
 | Rust tests, and type generation into `src/bindings/` | `cargo test --workspace` |
 | Interface tests | `npm test` |
 | Type check and build | `npm run build` |
+| Desktop app with the recorded replies instead of a router | `npm run tauri dev -- --features recorded-replies` |
 
-Run `npm ci` first.
+Run `npm ci` first, and `npm run build` before any Cargo command: the app embeds `dist/`. Lint and test once more with `--features deco/recorded-replies`.
+
+Linux needs the packages from Tauri's [prerequisites](https://v2.tauri.app/start/prerequisites/).
 
 ### Archive
 
@@ -73,8 +76,8 @@ Run `npm --prefix archive/desktop ci` first. Never regenerate the archive's snap
 4. **No leaked secrets.** Passwords never appear in data sent to the UI, events, logs, call records, `Debug` output or error text. Turn keychain and SSH errors into fixed messages. The UI gets only the saved address and email.
 5. **Small permission surface.**
    - Capabilities: `core:default`, `opener:default` and the app's own commands, nothing else. No shell permission. Use plugins from Rust, so that they need no entry. The same list applies on phones.
-   - Commands: `connect`, `disconnect`, `pull`, `discover`, `set_client_filter`, `saved_login`, `current_snapshot`, `forget_login`. Approved for the connection work, not before: `pause_session`, `resume_session`, `trust_host_key`. The last one must send the fingerprint the user saw.
-   - Content security policy: `default-src 'self'`, `connect-src ipc: http://ipc.localhost`, `object-src 'none'`, `frame-ancestors 'none'`. Aim for `style-src 'self'`; the archive needed `'unsafe-inline'`.
+   - Commands: `pull`, `saved_login`, `current_snapshot`, `forget_login`. *Planned*, with the connection: `connect`, `disconnect`, `discover`, `set_client_filter`. Approved for the connection work, not before: `pause_session`, `resume_session`, `trust_host_key`. The last one must send the fingerprint the user saw.
+   - Content security policy: `default-src 'self'`, `connect-src ipc: http://ipc.localhost`, `object-src 'none'`, `frame-ancestors 'none'`. `style-src` is `'self'`, without `'unsafe-inline'`: set styles from script or CSS, never with a `style` attribute in HTML. The development server is the only exception.
 6. **Formatting is our own code.** Rates divide by 1000 and use kbps, Mbps and Gbps as in `MECHANICS.md`. Exception: speed-test values use the same rate format (`942 Mbps`), not two decimals. Zero stays `--`. The accent colour is `#1BCFEB`.
 7. **Say what is unknown.** "Not reported", "off" and an empty list are different states in the data and on screen. An optional read that fails must not fail the whole refresh.
 8. **Know the network.** Send a password only to a device whose host key is trusted. Phones change networks all day: no answer from the router is "not reachable", never a failed login.

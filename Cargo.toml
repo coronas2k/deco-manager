@@ -1,10 +1,10 @@
 [workspace]
 resolver = "3"
-members = ["crates/deco-core", "crates/pydeco"]
+members = ["crates/deco-core", "crates/pydeco", "src-tauri"]
 exclude = ["archive"]
 
 [workspace.package]
-version = "3.0.0"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.95"
 license = "MIT"
@@ -19,7 +19,36 @@ base64 = "=0.23.1"
 serde = { version = "=1.0.228", features = ["derive"] }
 serde_json = "=1.0.150"
 thiserror = "=2.0.28"
+tauri = { version = "=2.13.1", features = [] }
+tauri-build = { version = "=2.8.1", features = [] }
+tauri-plugin-opener = "=2.7.3"
 ts-rs = { version = "=12.0.1", default-features = false, features = ["serde-compat"] }
+
+# Desktop only: these do not support phones.
+tauri-plugin-single-instance = "=2.5.5"
+tauri-plugin-window-state = "=2.5.1"
+# Not used yet: without its configuration the app does not start.
+tauri-plugin-updater = "=2.14.1"
+
+# Saved login: one store for each system.
+android-native-keyring-store = "=2.0.0"
+apple-native-keyring-store = "=1.0.3"
+keyring-core = "=1.1.1"
+windows-native-keyring-store = "=1.1.0"
+zbus-secret-service-keyring-store = { version = "=2.0.0", features = ["crypto-rust"] }
+
+# Approved for the connection to the router, not used yet.
+backon = "=1.7.1"
+crc32fast = "=1.5.6"
+hex = "=0.4.3"
+if-addrs = "=0.16.0"
+insta = "=1.49.0"
+jiff = "=1.1.1"
+russh = "=0.67.1"
+secrecy = "=0.10.3"
+serde_with = "=3.25.0"
+sha1 = "=0.11.0"
+tracing = "=0.1.45"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
