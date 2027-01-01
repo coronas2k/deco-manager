@@ -1,6 +1,7 @@
 @layer ui-sdk;
 
-@import "tailwindcss";
+/* Class names come from src/ only. Otherwise those of mockups/ would end up in the app too. */
+@import "tailwindcss" source("./");
 @import "./solid-ui.css";
 
 /* Values and their measured contrast: docs/specifications/ui/02-foundations.md */
