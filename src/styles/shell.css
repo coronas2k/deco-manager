@@ -98,7 +98,8 @@
   overscroll-behavior: contain;
   border-left: 1px solid var(--border);
   background: var(--background);
-  &[data-over] {
+  /* No more weight than the phone layout below, where the panel covers the page. */
+  &:where([data-over]) {
     position: absolute;
     inset: 0 0 0 auto;
     z-index: 15;
