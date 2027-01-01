@@ -1,6 +1,6 @@
 import { expect, it } from "vitest"
 import type { UiConnectionState } from "~/bindings/UiConnectionState"
-import { connectionView, countdown, isSavedLogin } from "./connection"
+import { ago, connectionView, countdown, isSavedLogin } from "./connection"
 import { emptySnapshot } from "./empty-snapshot"
 
 const READ = 1797705000
@@ -100,4 +100,13 @@ it("accepts a blank password only for the saved address and account", () => {
   expect(isSavedLogin(saved, "192.168.68.2", "home@example.com")).toBe(false)
   expect(isSavedLogin(saved, "192.168.68.1", "other@example.com")).toBe(false)
   expect(isSavedLogin(null, "", "")).toBe(false)
+})
+
+it("says how long ago the data was read", () => {
+  expect(ago(1000, 1061)).toBe("1 minute ago")
+  expect(ago(1000, 1000 + 12 * 60 + 59)).toBe("12 minutes ago")
+  expect(ago(1000, 1000 + 3600)).toBe("1 hour ago")
+  expect(ago(1000, 1000 + 5 * 3600)).toBe("5 hours ago")
+  expect(ago(1000, 1000 + 50 * 3600)).toBe("2 days ago")
+  expect(ago(null, 1000)).toBe("")
 })

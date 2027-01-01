@@ -218,6 +218,11 @@ export function createDeco() {
     pastBefore = past()
     if (state === "signed-out") devices.clearFilters()
     flush()
+    // Without a menu, each state is a page of its own. The question belonged to the one before.
+    if (stage() === "gate" && question()) {
+      setQuestion(null)
+      flush()
+    }
     if (stage() !== stageBefore) {
       setSub(null)
       closeAll()
@@ -235,9 +240,8 @@ export function createDeco() {
   /** From the sign-in page, which stays until the answer is there. */
   const connect = async (password: string | null) => {
     setSigningIn(true)
-    await session.connect(password)
     // A refused command changes no state.
-    if (session.problem()) setSigningIn(false)
+    if (!(await session.connect(password))) setSigningIn(false)
   }
   const forgetLogin = async () => {
     await session.forgetLogin()
@@ -245,10 +249,11 @@ export function createDeco() {
   }
   /** "See the last reading" and the way back to the page that wants an answer. */
   const showReading = (is: boolean) => {
+    const from = document.activeElement
     setReading(is)
     go("network")
     stageBefore = stage()
-    moveFocusOn(null)
+    moveFocusOn(from)
   }
 
   // The pages

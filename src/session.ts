@@ -55,7 +55,10 @@ export type Layout = {
  */
 export function createSession(layout: Layout) {
   const [snapshot, setSnapshot] = createSignal<UiSnapshot>(emptySnapshot())
-  const [login, setLogin] = createSignal<SavedLoginView | null>(null)
+  // The same login read again must not replace what the user typed: address and email start from it.
+  const [login, setLogin] = createSignal<SavedLoginView | null>(null, {
+    equals: (a, b) => a?.host === b?.host && a?.email === b?.email,
+  })
   const [refreshing, setRefreshing] = createSignal(false)
   const [returning, setReturning] = createSignal(false)
   const [announcement, setAnnouncement] = createSignal("")
@@ -232,13 +235,15 @@ export function createSession(layout: Layout) {
       acting = false
     }
   }
+  /** False when the command was refused, and so nothing was tried. */
   const connect = async (password: string | null) => {
     signingIn = true
     const accepted = await act(() => backend.connect(address().trim(), email().trim(), password))
-    if (accepted) return
+    if (accepted) return true
     signingIn = false
     // Somebody else can have made the server forget the login.
     if (onWeb) void readLogin()
+    return false
   }
   const readLogin = async () => {
     // Without an answer from the login store, what we know stays.
