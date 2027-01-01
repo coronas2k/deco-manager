@@ -14,7 +14,7 @@
     "allowImportingTsExtensions": true,
     "skipLibCheck": true,
     "noEmit": true,
-    "paths": { "~/*": ["./src/*"] }
+    "paths": { "~/*": ["./src/*"], "~layout": ["./src/old/app.tsx"] }
   },
   "include": ["src", "e2e", "vite.config.ts", "playwright.config.ts", "playwright.server.config.ts"]
 }
