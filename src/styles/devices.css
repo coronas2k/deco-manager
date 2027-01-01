@@ -34,7 +34,8 @@
   border-collapse: collapse;
   th {
     position: sticky;
-    top: 0;
+    /* The padding of the page: without it, rows would show above the header. */
+    top: -24px;
     z-index: 2;
     background: var(--background);
     box-shadow: inset 0 -1px var(--border);
@@ -65,11 +66,17 @@
   :is(th, td) + :is(th, td) {
     padding-left: 24px;
   }
-  .number {
+  :is(.down, .up) {
     text-align: right;
   }
-  td.number {
+  td:is(.down, .up) {
     color: var(--foreground);
+  }
+  /* A long name of a Deco must not push the rates off the page. It is complete in the panel. */
+  td:is(.unit, .link) {
+    max-width: 20cqw;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .name {
     width: 36%;
@@ -81,6 +88,8 @@
       width: 100%;
       min-width: 0;
       height: 39px;
+      /* The header stays at the top and must not cover a row that gets the focus. */
+      scroll-margin: 44px 0 8px;
       color: var(--foreground);
       text-align: left;
     }
@@ -103,7 +112,7 @@
       text-underline-offset: 3px;
     }
     &[data-quiet] {
-      td.number,
+      td:is(.down, .up),
       b {
         color: var(--muted-foreground);
       }
@@ -116,17 +125,17 @@
     }
   }
 }
-.past .devices td.number {
+.past .devices td:is(.down, .up) {
   color: var(--muted-foreground);
 }
 
 @media (width < 1440px) {
-  .shell:has(.panel) .mac {
+  .shell:has(.panel) .devices .mac {
     display: none;
   }
 }
 @media (width < 1180px) {
-  .mac {
+  .devices .mac {
     display: none;
   }
 }
@@ -163,8 +172,9 @@
       display: block;
     }
     tr {
+      position: relative;
       display: grid;
-      grid-template: "name rate" "deco ip" / minmax(0, 1fr) auto;
+      grid-template: "name rate" "unit ip" / minmax(0, 1fr) auto;
       column-gap: 12px;
       padding: 9px 0;
       border-bottom: 1px solid var(--border);
@@ -183,17 +193,22 @@
       max-width: none;
       button {
         height: auto;
+        /* The whole row takes the press. */
+        &::after {
+          content: "";
+          position: absolute;
+          inset: 0;
+        }
       }
       svg {
         display: none;
       }
     }
-    .deco {
-      grid-area: deco;
-      overflow: hidden;
+    td.unit {
+      grid-area: unit;
+      max-width: none;
       font-size: var(--text-caption);
       line-height: 18px;
-      text-overflow: ellipsis;
     }
     .ip {
       grid-area: ip;
@@ -201,7 +216,7 @@
       line-height: 18px;
       text-align: right;
     }
-    .number {
+    :is(.down, .up) {
       grid-area: rate;
     }
     .also {
@@ -209,7 +224,8 @@
     }
     .link,
     .mac,
-    [data-hidden-on-phones] {
+    &[data-sort="up"] .down,
+    &:not([data-sort="up"]) .up {
       display: none;
     }
     tbody tr[data-state="selected"] td {
@@ -228,7 +244,7 @@
       min-width: 48px;
       height: 48px;
     }
-    th.number button {
+    th:is(.down, .up) button {
       justify-content: flex-end;
     }
     td {
@@ -236,6 +252,7 @@
     }
     .name button {
       height: 47px;
+      scroll-margin-top: 56px;
     }
   }
 }

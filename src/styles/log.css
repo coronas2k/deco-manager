@@ -14,9 +14,12 @@
 }
 /* All calls in a box that scrolls by itself and always fits in the window. */
 .log-box {
+  position: relative;
   flex: 0 1 auto;
   min-height: 160px;
-  overflow: auto;
+  overflow: hidden auto;
+  /* components/log.tsx keeps the place of the reader, in every engine the same way. */
+  overflow-anchor: none;
   border: 1px solid var(--border);
   border-radius: 10px;
   background: var(--muted);
