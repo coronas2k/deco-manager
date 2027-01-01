@@ -77,7 +77,7 @@ struct Trust {
 }
 
 #[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct Pull {
     /// Missing on a page that is older than this server.
     #[serde(default)]

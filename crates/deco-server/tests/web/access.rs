@@ -53,6 +53,17 @@ fn with(headers: &[(String, String)], name: &str, value: Option<&str>) -> Vec<(S
     headers
 }
 
+/// The arguments above are written as the page writes them (`src/lib/backend.ts`).
+#[tokio::test]
+async fn the_server_understands_every_command_of_the_page() {
+    let server = Running::new().await;
+    let browser = server.browser();
+    for (command, arguments) in commands() {
+        let status = browser.send(command, &arguments).await.status;
+        assert_ne!(status, 400, "{command}");
+    }
+}
+
 /// WEB-03: there is no sign-in, no other command, and no other file.
 #[tokio::test]
 async fn every_browser_gets_the_page_and_the_commands_at_once() {

@@ -75,6 +75,10 @@ const test = base.extend<{ away: number; server: Server; quiet: void }>({
       context.on("request", (request) => {
         if (new URL(request.url()).origin !== server.facts.url) problems.push(request.url())
       })
+      // The stand-ins of the other tests take any request. Only here it meets the real server.
+      context.on("response", (response) => {
+        if (response.status() === 400) problems.push(`${response.url()} was not understood`)
+      })
       context.on("weberror", (error) => problems.push(String(error.error())))
       context.on("console", (message) => {
         if (message.text().includes("Content Security Policy")) problems.push(message.text())
@@ -135,6 +139,14 @@ async function secondTab(context: BrowserContext, server: Server): Promise<Page>
   await open(page, server)
   return page
 }
+
+test("Refresh reaches the server", async ({ page, server }) => {
+  await connected(page, server)
+  const answer = page.waitForResponse("**/api/pull")
+  await page.getByRole("button", { name: "Refresh data now" }).click()
+  expect((await answer).status()).toBe(200)
+  expect((await server.counts()).attempts).toBe(1)
+})
 
 test("one press on one page switches night mode for all of them", async ({ page, context, server }) => {
   await connected(page, server)
