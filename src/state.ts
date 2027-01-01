@@ -218,7 +218,7 @@ export function createDeco() {
     // Not on every change: a refresh comes and goes while somebody reads the question.
     if (past() !== pastBefore) setQuestion(null)
     pastBefore = past()
-    if (state === "signed-out") devices.clearFilters()
+    if (state === "signed-out") devices.startAgain()
     flush()
     // Without a menu, each state is a page of its own. The question belonged to the one before.
     if (stage() === "gate" && question()) {
@@ -247,7 +247,7 @@ export function createDeco() {
   }
   const forgetLogin = async () => {
     await session.forgetLogin()
-    if (!session.problem()) devices.clearFilters()
+    if (!session.problem()) devices.startAgain()
   }
   /** "See the last reading" and the way back to the page that wants an answer. */
   const showReading = (is: boolean) => {

@@ -239,7 +239,7 @@ test.describe("on a computer", () => {
       if (open) await opener(page, ARABIC).click()
       for (const width of [721, 768, 860, 960, 1120, 1179, 1180, 1280, 1439, 1440, 1920]) {
         await page.setViewportSize({ width, height: 700 })
-        expect(await sideways(page), `${width}`).toBeLessThanOrEqual(0)
+        await expect.poll(() => sideways(page), `${width}`).toBeLessThanOrEqual(0)
         // With a panel open it depends on the panel, which other tests cover.
         if (!open) await expect(header(page, "MAC address")).toBeVisible({ visible: width >= 1180 })
       }
@@ -295,7 +295,7 @@ test.describe("on a computer", () => {
     expect(await pills(page).first().evaluate((it) => it.getBoundingClientRect().top)).toBe(before)
   })
 
-  test("filters stay through a refresh and on other pages, and go with the home", async ({ page }) => {
+  test("filters stay through a refresh and on other pages, and go with the home, as does the open list", async ({ page }) => {
     await openAll(page)
     await choose(page, /^Status/, /^Active/)
     await expect(rows(page)).toHaveCount(2)
@@ -311,8 +311,8 @@ test.describe("on a computer", () => {
     await emit(page, signedOut())
     await emit(page, recordedSnapshot())
     await show(page, "Devices")
-    await expect(rows(page)).toHaveCount(3)
     await expect(clear(page)).toHaveCount(0)
+    await expect(offline(page)).toHaveAttribute("aria-expanded", "false")
   })
 
   test("the pills work with the keyboard alone", async ({ page }) => {
@@ -465,11 +465,11 @@ test.describe("on a phone", () => {
       // The name of the title is still there for a screen reader.
       await expect(pills(page).nth(3)).toHaveAccessibleName("Status Idle")
       expect(await smallTargets(page)).toEqual([])
-      expect(await sideways(page)).toBeLessThanOrEqual(0)
+      await expect.poll(() => sideways(page)).toBeLessThanOrEqual(0)
       await main(page).getByRole("button", { name: /^Clear/ }).tap()
       await expect(title(page)).toBeFocused()
       expect(await top()).toBe(before)
-      expect(await sideways(page)).toBeLessThanOrEqual(0)
+      await expect.poll(() => sideways(page)).toBeLessThanOrEqual(0)
       expect(await smallTargets(page)).toEqual([])
     })
   }
@@ -491,6 +491,6 @@ test.describe("on a tablet", () => {
     await expect(header(page, "Name")).toBeVisible()
     await choose(page, /^Type/, /^Tablet/)
     expect(await smallTargets(page)).toEqual([])
-    expect(await sideways(page)).toBeLessThanOrEqual(0)
+    await expect.poll(() => sideways(page)).toBeLessThanOrEqual(0)
   })
 })

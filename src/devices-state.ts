@@ -23,7 +23,11 @@ export function createDevices(snapshot: Accessor<UiSnapshot>, refreshed: Accesso
     filters,
     filtered: () => filtered(filters()),
     toggle: (key: FilterKey, choice: Choice) => void setFilters((now) => toggled(now, key, choice)),
-    /** Also after Disconnect and "Forget saved login": another home has other Decos. */
     clearFilters: () => void setFilters(NO_FILTERS),
+    /** After Disconnect and "Forget saved login": another home has other Decos. */
+    startAgain: () => {
+      setFilters(NO_FILTERS)
+      setOfflineOpen(false)
+    },
   }
 }
