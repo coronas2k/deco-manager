@@ -53,8 +53,6 @@ export function connLabel(iface: string): string {
       return "MLO"
     case "wired":
       return "Wired"
-    case "main":
-      return "Main"
     case "zigbee":
       return "Zigbee"
     case "bluetooth":

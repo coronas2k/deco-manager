@@ -340,6 +340,13 @@ pub struct NetData {
     pub sync_summary: Option<String>,
 }
 
+/// `interface` of a client can hold the network it uses, which says nothing about its link.
+fn names_network(interface: &str) -> bool {
+    ["main", "guest", "iot"]
+        .iter()
+        .any(|it| interface.eq_ignore_ascii_case(it))
+}
+
 impl NetData {
     pub fn apply_device_list(&mut self, v: &Value) {
         self.units_reported = true;
@@ -457,7 +464,7 @@ impl NetData {
                     linked_conn
                 } else if wire_type.eq_ignore_ascii_case("wired") {
                     "wired".to_string()
-                } else if !top_iface.is_empty() {
+                } else if !top_iface.is_empty() && !names_network(&top_iface) {
                     top_iface
                 } else {
                     str_field(c, "connection_type")
