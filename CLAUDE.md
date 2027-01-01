@@ -147,7 +147,7 @@ Linux needs the packages from Tauri's [prerequisites](https://v2.tauri.app/start
 
 - Run every command above that covers what you changed, on the final code.
 - Show that the recorded replies still produce the snapshot in `fixtures/`. List intended differences.
-- CI builds all five systems on pull requests and on pushes to `main` and `feat/scaffold-cross-platform-app`: iOS for the simulator on a macOS runner, without signing. The job `server` opens the web version in browsers and checks its container. It creates `gen/apple` on each run until that is committed. Compare screenshots on one system only.
+- CI builds all five systems on pull requests and on pushes to `main`: iOS for the simulator on a macOS runner, without signing. The job `server` opens the web version in browsers and checks its container. It creates `gen/apple` on each run until that is committed. Compare screenshots on one system only.
 - Check layout changes at phone and desktop sizes.
 - State what was not tried on a real Deco or a real device. Proven on one real Deco, with the web version: signing in, and the reads of both tiers, except that it answered network quality (`0x4265`) with error 1. Proven with an earlier build on a Mac: night mode of the status light, off and on again, each read back from the Deco, and the lights were dark at night afterwards. The web version switched it off and on again too (2027-01-01). Not proven yet: every value on screen against the TP-Link app, a refused password, whether reading messages (`0x4028`) marks them as read, the apps on Linux with a real Deco, every change except night mode, and anything on Android, iOS or Windows.
 - Update this file and `README.md` in the commit that makes them out of date.
