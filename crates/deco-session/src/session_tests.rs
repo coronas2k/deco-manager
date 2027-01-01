@@ -368,10 +368,76 @@ async fn a_refresh_reads_only_what_is_due() {
     app.wait(30).await;
     app.send(Command::Pull).await.expect("pull");
     app.wait(5).await;
-    let fast = Read::ALL.iter().filter(|r| ReadCache::is_fast(r.name()));
-    assert_eq!(app.reads(), reads + fast.count());
+    assert_eq!(app.reads(), reads + 3, "the client list has more time");
     assert_eq!(app.shown(), shown + 2, "one answer for one refresh");
     assert_eq!(app.attempts(), 1);
+}
+
+/// The client list is the slowest read by far, so it is asked every two minutes, or
+/// when the user presses Refresh.
+#[tokio::test(start_paused = true)]
+async fn the_client_list_is_read_every_two_minutes_and_on_request() {
+    let app = App::connected(&world()).await;
+    let lists = || {
+        let reads = lock(&app.world.reads);
+        reads.iter().filter(|it| **it == "client_list").count()
+    };
+    for _ in 0..3 {
+        app.wait(31).await;
+        app.send(Command::Pull).await.expect("pull");
+    }
+    assert_eq!(lists(), 1);
+    app.wait(31).await;
+    app.send(Command::Pull).await.expect("pull");
+    app.wait(1).await;
+    assert_eq!(lists(), 2);
+
+    // Within 30 seconds even the user gets the value that is there, and the press
+    // is not remembered.
+    app.send(Command::Refresh).await.expect("refresh");
+    app.wait(31).await;
+    app.send(Command::Pull).await.expect("pull");
+    app.wait(1).await;
+    assert_eq!(lists(), 2);
+
+    // The page's own request does not take the user's away.
+    app.send(Command::Refresh).await.expect("refresh");
+    app.send(Command::Pull).await.expect("pull");
+    app.wait(5).await;
+    assert_eq!(lists(), 3);
+}
+
+#[test]
+fn the_log_tells_where_the_time_went() {
+    let milliseconds = Duration::from_millis;
+    let timing = Timing {
+        pause: milliseconds(100),
+        first: Some(milliseconds(2500)),
+        rest: milliseconds(6000),
+        parts: 16,
+        asked_twice: false,
+    };
+    let mut record = CallRecord {
+        read: Read::ClientList,
+        started: UNIX_EPOCH,
+        took: milliseconds(8600),
+        timing,
+        outcome: Ok(123_161),
+    };
+    let note = |record: &CallRecord| log_entry(record).note;
+    assert_eq!(
+        note(&record),
+        "123161 bytes · 8600 ms (pause 100, answer 2500, 15 more parts 6000)"
+    );
+    record.timing.parts = 1;
+    record.timing.asked_twice = true;
+    assert_eq!(
+        note(&record),
+        "123161 bytes · 8600 ms (pause 100, answer 2500, asked twice)"
+    );
+    record.timing = Timing::default();
+    record.outcome = Err(ReadError::TimedOut);
+    assert_eq!(note(&record), "the router did not answer in time · 8600 ms");
 }
 
 #[tokio::test(start_paused = true)]

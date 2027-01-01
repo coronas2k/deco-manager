@@ -6,7 +6,9 @@ use std::sync::{LazyLock, Mutex};
 use std::time::{Duration, SystemTime};
 
 use deco_core::session::{Record, RecordStore, StorageError};
-use pydeco::{CallRecord, Connector, DiscoverError, Fingerprint, FoundDeco, Link, LinkLost};
+use pydeco::{
+    CallRecord, Connector, DiscoverError, Fingerprint, FoundDeco, Link, LinkLost, Timing,
+};
 use pydeco::{Login, PortCheckError, Read, ReadError, SearchError, SignInError, SignedIn};
 use pydeco::{Stop, Unit};
 use serde_json::{Map, Value};
@@ -83,6 +85,7 @@ impl Link for RecordedLink {
             read,
             started: SystemTime::now(),
             took: ANSWER_TIME,
+            timing: Timing::default(),
             outcome: result
                 .as_ref()
                 .map(|reply| reply.to_string().len())

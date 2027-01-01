@@ -95,8 +95,13 @@ fn current_snapshot(shown: State<Shown>) -> UiSnapshot {
 
 /// Reads what is due. Always ends in a `snapshot` event.
 #[tauri::command]
-async fn pull(session: State<'_, Handle>) -> Result<(), String> {
-    Ok(session.send(Command::Pull).await?)
+async fn pull(session: State<'_, Handle>, by_user: bool) -> Result<(), String> {
+    let command = if by_user {
+        Command::Refresh
+    } else {
+        Command::Pull
+    };
+    Ok(session.send(command).await?)
 }
 
 /// Returns once the attempt is accepted. The result arrives as snapshots.

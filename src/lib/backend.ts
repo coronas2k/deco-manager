@@ -12,7 +12,8 @@ import { post, receiveSnapshots } from "~/lib/server"
 const call: <T>(command: string, args?: Record<string, unknown>) => Promise<T> = onWeb ? post : invoke
 
 export const currentSnapshot = () => call<UiSnapshot>("current_snapshot")
-export const pull = () => call<void>("pull")
+/** `byUser`: Refresh was pressed. Then the client list is read sooner than its two minutes. */
+export const pull = (byUser: boolean) => call<void>("pull", { byUser })
 export const savedLogin = () => call<SavedLoginView | null>("saved_login")
 export const forgetLogin = () => call<void>("forget_login")
 

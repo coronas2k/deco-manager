@@ -37,6 +37,7 @@ struct Host<'a, S> {
     shared: &'a Shared,
     sequence: u32,
     answer: Option<Answer>,
+    replied_at: Option<Instant>,
     /// Frames to be written together.
     out: Vec<u8>,
 }
@@ -64,6 +65,7 @@ where
         shared,
         sequence: 0,
         answer: None,
+        replied_at: None,
         out: Vec::new(),
     };
     let end = host.run().await.unwrap_or_else(|end| end);
@@ -100,6 +102,7 @@ impl<S: AsyncRead + AsyncWrite + Unpin> Host<'_, S> {
             let out = std::mem::take(&mut self.out);
             self.stream.write_all(&out).await.map_err(|_| End::Closed)?;
             self.stream.flush().await.map_err(|_| End::Closed)?;
+            self.replied_at = Some(Instant::now());
         }
     }
 
@@ -131,7 +134,11 @@ impl<S: AsyncRead + AsyncWrite + Unpin> Host<'_, S> {
 
     async fn request(&mut self, packet: &Packet<'_>, now: &Behaviour) -> Result<(), End> {
         let read = Read::try_from(packet.opcode).ok();
-        let fault = read.and_then(|read| now.faults.get(&read)).cloned();
+        let since = self.replied_at.map(|at| at.elapsed());
+        let fault = match &now.too_soon {
+            Some((least, fault)) if read.is_some() && since < Some(*least) => Some(fault.clone()),
+            _ => read.and_then(|read| now.faults.get(&read)).cloned(),
+        };
         if fault == Some(Fault::CutBefore) {
             return Err(End::Cut);
         }

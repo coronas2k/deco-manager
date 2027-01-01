@@ -19,7 +19,7 @@ export function About() {
           label="Refresh"
           value={
             deco.autoRefresh() === "on"
-              ? "On connect, every 30 s (auto-refresh on), and on Refresh data now"
+              ? "On connect, every 30 s, the client list every 2 min (auto-refresh on), and on Refresh data now"
               : "On connect and on Refresh data now (auto-refresh off)"
           }
         />

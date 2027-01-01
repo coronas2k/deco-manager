@@ -8,12 +8,13 @@ use tokio::io::duplex;
 use tokio::time::Instant as Clock;
 
 use super::*;
-use crate::exchange::{self, ExchangeTimes, Requests};
+use crate::exchange::{self, ExchangeTimes, Reply, Requests};
 use crate::simulator::{Behaviour, Fault, Shared, channel, lock};
 use crate::{Link, LinkLost, Read, ReadError};
 
 const TIMES: ExchangeTimes = ExchangeTimes {
-    gap: Duration::from_millis(400),
+    gap: Duration::from_millis(100),
+    careful_gap: Duration::from_millis(400),
     limit: Duration::from_secs(15),
 };
 
@@ -24,9 +25,15 @@ async fn exchange(change: impl FnOnce(&mut Behaviour)) -> (Requests, Arc<Shared>
     let (ours, theirs) = duplex(1 << 16);
     let router = shared.clone();
     tokio::spawn(async move { channel::serve(theirs, &router).await });
-    let (requests, serve) = exchange::open(ours, TIMES).await.expect("a session");
+    let (requests, serve) = exchange::open(ours, TIMES, Arc::default())
+        .await
+        .expect("a session");
     tokio::spawn(serve);
     (requests, shared)
+}
+
+async fn ask(requests: &Requests, read: Read) -> Reply {
+    requests.read(read).await.0
 }
 
 fn told(shared: &Shared, read: Read) -> Value {
@@ -101,7 +108,7 @@ async fn the_form_of_a_reply_does_not_matter() {
                     now.part_size = part_size;
                 })
                 .await;
-                let (reply, _) = requests.read(Read::ClientList).await.expect("a reply");
+                let (reply, _) = ask(&requests, Read::ClientList).await.expect("a reply");
                 assert_eq!(reply, told(&shared, Read::ClientList));
             }
         }
@@ -116,7 +123,7 @@ async fn heartbeats_inside_a_reply_are_answered() {
         now.part_size = 40;
     })
     .await;
-    let (reply, size) = requests.read(Read::DeviceList).await.expect("a reply");
+    let (reply, size) = ask(&requests, Read::DeviceList).await.expect("a reply");
     assert_eq!(reply, told(&shared, Read::DeviceList));
     // One more came with the answer to the session request.
     let expected = size.div_ceil(40) + 1;
@@ -148,7 +155,7 @@ async fn events_and_late_replies_are_skipped() {
     })
     .await;
     for read in [Read::DeviceList, Read::LanIp, Read::LanIp] {
-        let (reply, _) = requests.read(read).await.expect("a reply");
+        let (reply, _) = ask(&requests, read).await.expect("a reply");
         assert_eq!(reply, told(&shared, read));
     }
 }
@@ -159,13 +166,13 @@ async fn a_late_answer_does_not_disturb_the_next_request() {
     let (requests, shared) = exchange(|_| {}).await;
     lock(&shared.behaviour).delay = Duration::from_secs(20);
     let start = Clock::now();
-    let reply = requests.read(Read::LanIp).await;
+    let reply = ask(&requests, Read::LanIp).await;
     assert_eq!(reply, Err(ReadError::TimedOut));
     let limit = TIMES.gap + TIMES.limit;
     assert!(start.elapsed() >= limit && start.elapsed() < limit + TIMES.gap);
 
     lock(&shared.behaviour).delay = Duration::ZERO;
-    let (reply, _) = requests.read(Read::LanIp).await.expect("a reply");
+    let (reply, _) = ask(&requests, Read::LanIp).await.expect("a reply");
     assert_eq!(reply, told(&shared, Read::LanIp));
     assert_eq!(requests.lost(), None);
 }
@@ -179,18 +186,99 @@ async fn requests_take_turns_and_keep_their_distance() {
     })
     .await;
     let (failed, one, two) = tokio::join!(
-        requests.read(Read::Upnp),
-        requests.read(Read::LanIp),
-        requests.read(Read::Ddns),
+        ask(&requests, Read::Upnp),
+        ask(&requests, Read::LanIp),
+        ask(&requests, Read::Ddns),
     );
     assert_eq!(failed, Err(ReadError::Status(5)));
     assert!(one.is_ok() && two.is_ok());
     let requests = lock(&shared.counts).requests.clone();
-    assert_eq!(requests.len(), 4);
-    for pair in requests.windows(2) {
-        // The answer took 250 ms, and the pause starts after it.
-        assert!(pair[1].at - pair[0].at >= Duration::from_millis(650));
+    // The refused one was asked once more.
+    assert_eq!(requests.len(), 5);
+    let apart: Vec<_> = requests
+        .windows(2)
+        .map(|pair| (pair[1].at - pair[0].at).as_millis())
+        .collect();
+    // Each answer took 250 ms, and the pause starts after it.
+    for (apart, least) in apart.iter().zip([350, 650, 350, 350]) {
+        assert!((least..least + 50).contains(apart), "{apart:?}");
     }
+}
+
+/// CLAUDE.md, rule 3: firmware that refuses quick requests loses no value and is asked
+/// slowly from then on, also on the next link.
+#[tokio::test]
+async fn a_router_that_refuses_quick_requests_is_asked_slowly() {
+    for refusal in [Fault::Refused, Fault::Status(5), Fault::ErrorCode(1)] {
+        let router = simulator().await;
+        router.change(|now| now.too_soon = Some((Duration::from_millis(15), refusal)));
+        let app = router.connector(short_times());
+        let mut link = sign_in(&router, &app).await.expect("signs in").link;
+        assert!(link.read(Read::LanIp).await.is_ok());
+        let timing = link.take_record().expect("a record").timing;
+        assert!(timing.asked_twice && timing.pause >= Duration::from_millis(15));
+        for _ in 0..2 {
+            for read in [Read::Upnp, Read::Ddns] {
+                assert!(link.read(read).await.is_ok());
+                let timing = link.take_record().expect("a record").timing;
+                assert!(!timing.asked_twice);
+            }
+            link.close().await;
+            link = sign_in(&router, &app).await.expect("signs in").link;
+        }
+        assert_eq!(router.counts().requests.len(), 3 + 1 + 2 + 4 - 1);
+    }
+}
+
+/// A refusal that stays is about the read and not about the pace.
+#[tokio::test]
+async fn a_refusal_that_stays_does_not_slow_the_app_down() {
+    let (requests, shared) = exchange(|now| {
+        now.faults.insert(Read::Upnp, Fault::ErrorCode(1));
+        now.faults.insert(Read::Mlo, Fault::Status(12));
+    })
+    .await;
+    let (reply, timing) = requests.read(Read::Upnp).await;
+    assert!(matches!(reply, Err(ReadError::ErrorCode { code: 1, .. })));
+    assert!(timing.asked_twice);
+    let (_, timing) = requests.read(Read::LanIp).await;
+    assert!(timing.pause < Duration::from_millis(300));
+    // This firmware does not have it: a clear answer.
+    let (_, timing) = requests.read(Read::Mlo).await;
+    assert!(!timing.asked_twice);
+    assert_eq!(lock(&shared.counts).requests.len(), 5);
+}
+
+/// A link that broke in the middle may have been asked too quickly.
+#[tokio::test]
+async fn after_a_broken_link_the_app_is_careful() {
+    let router = simulator().await;
+    router.change(|now| drop(now.faults.insert(Read::Upnp, Fault::CutAfter)));
+    let app = router.connector(short_times());
+    let mut link = sign_in(&router, &app).await.expect("signs in").link;
+    assert!(link.read(Read::Upnp).await.is_err());
+    let count = router.counts().requests.len();
+    link = sign_in(&router, &app).await.expect("signs in").link;
+    assert!(link.read(Read::LanIp).await.is_ok());
+    let timing = link.take_record().expect("a record").timing;
+    assert!(timing.pause >= Duration::from_millis(15));
+    assert_eq!(router.counts().requests.len(), count + 2, "not repeated");
+}
+
+/// Where the time of a read went.
+#[tokio::test(start_paused = true)]
+async fn the_time_of_a_read_is_split() {
+    let (requests, _) = exchange(|now| {
+        now.delay = Duration::from_millis(700);
+        now.part_size = 100;
+    })
+    .await;
+    let (reply, timing) = requests.read(Read::DeviceList).await;
+    let (_, size) = reply.expect("a reply");
+    assert_eq!(timing.parts as usize, size.div_ceil(100));
+    assert_eq!(timing.pause.as_millis() / 10, 10);
+    assert_eq!(timing.first.expect("a first part").as_millis() / 10, 70);
+    assert!(!timing.asked_twice);
 }
 
 type Expected = &'static dyn Fn(&ReadError) -> bool;
@@ -227,10 +315,10 @@ async fn failures_of_one_request_are_distinct() {
         lock(&shared.behaviour)
             .faults
             .insert(Read::LanIp, fault.clone());
-        let error = requests.read(Read::LanIp).await.expect_err("fails");
+        let error = ask(&requests, Read::LanIp).await.expect_err("fails");
         assert!(expected(&error), "{fault:?}: {error:?}");
         assert_eq!(requests.lost(), None, "{fault:?}");
-        let next = requests.read(Read::OperationMode).await;
+        let next = ask(&requests, Read::OperationMode).await;
         assert!(next.is_ok(), "after {fault:?}: {next:?}");
     }
 }
@@ -245,9 +333,9 @@ async fn tolerated_differences_are_no_failures() {
         now.faults.insert(Read::Upnp, bare);
     })
     .await;
-    let (reply, _) = requests.read(Read::LanIp).await.expect("a reply");
+    let (reply, _) = ask(&requests, Read::LanIp).await.expect("a reply");
     assert_eq!(reply, told(&shared, Read::LanIp));
-    let (reply, _) = requests.read(Read::Upnp).await.expect("a reply");
+    let (reply, _) = ask(&requests, Read::Upnp).await.expect("a reply");
     assert_eq!(reply, json!({"enable": true}));
 }
 
@@ -273,10 +361,10 @@ async fn a_reply_before_a_goodbye_is_delivered() {
         now.faults.insert(Read::LanIp, Fault::ReplyThenGoodbye(4));
     })
     .await;
-    let (reply, _) = requests.read(Read::LanIp).await.expect("a reply");
+    let (reply, _) = ask(&requests, Read::LanIp).await.expect("a reply");
     assert_eq!(reply, told(&shared, Read::LanIp));
     let lost = LinkLost::Goodbye(4);
-    let next = requests.read(Read::LanIp).await;
+    let next = ask(&requests, Read::LanIp).await;
     assert_eq!(next, Err(ReadError::Lost(lost)));
     assert_eq!(requests.lost(), Some(lost));
 }
@@ -331,10 +419,10 @@ async fn an_abandoned_read_does_not_disturb_the_next() {
     let (requests, shared) = exchange(|now| now.delay = Duration::from_secs(1)).await;
     let given_up = tokio::time::timeout(
         TIMES.gap + Duration::from_millis(500),
-        requests.read(Read::LanIp),
+        ask(&requests, Read::LanIp),
     );
     assert!(given_up.await.is_err());
-    let (reply, _) = requests.read(Read::DeviceList).await.expect("a reply");
+    let (reply, _) = ask(&requests, Read::DeviceList).await.expect("a reply");
     assert_eq!(reply, told(&shared, Read::DeviceList));
     let count = lock(&shared.counts).requests.len();
     assert_eq!(count, 3, "the session, the abandoned read and this one");

@@ -16,6 +16,9 @@ use crate::{replies::apply_reply, state::NetData};
 
 /// Window of the values that change all the time.
 pub const FAST: Duration = Duration::from_secs(30);
+/// Window of the client list. On a large network it is 120 KB, for which a Deco needs
+/// nine seconds. Who is online changes slowly; the speeds are a read of their own.
+pub const LIST: Duration = Duration::from_secs(2 * 60);
 /// Window of the settings.
 pub const SLOW: Duration = Duration::from_secs(5 * 60);
 
@@ -56,7 +59,11 @@ const fn slow(name: &'static str, label: &'static str) -> Planned {
 const PLAN: &[Planned] = &[
     slow("wan_lan_status", "internet connection"),
     fast("device_list", "Deco units"),
-    fast("client_list", "clients"),
+    Planned {
+        name: "client_list",
+        label: "clients",
+        window: LIST,
+    },
     fast("client_list_speed", "client speeds"),
     fast("device_list_speed", "unit speeds"),
     slow("system_info", "network name"),
@@ -159,18 +166,23 @@ impl ReadCache {
         PLAN.iter().map(|read| read.name)
     }
 
-    /// The reads that may be sent now, the fast ones first.
-    pub fn due(&self, now: Instant) -> Vec<&'static str> {
+    /// The reads that may be sent now, the fast ones first. `by_user`: somebody pressed
+    /// Refresh, and then the client list counts as one of the fast ones.
+    pub fn due(&self, now: Instant, by_user: bool) -> Vec<&'static str> {
         let due = |(read, entry): (&Planned, &Entry)| {
             let paused = match entry.pause {
                 Pause::None => false,
                 Pause::Until(end) => now < end,
                 Pause::ForGood => true,
             };
+            let window = match read.window {
+                LIST if by_user => FAST,
+                window => window,
+            };
             let fresh = entry
                 .kept
                 .as_ref()
-                .is_some_and(|kept| now.saturating_duration_since(kept.at) < read.window);
+                .is_some_and(|kept| now.saturating_duration_since(kept.at) < window);
             (!paused && !fresh).then_some((read.window, read.name))
         };
         let mut reads: Vec<_> = PLAN.iter().zip(&self.entries).filter_map(due).collect();
@@ -178,9 +190,10 @@ impl ReadCache {
         reads.into_iter().map(|(_, name)| name).collect()
     }
 
+    /// Whether a refresh is complete only with this read, if it is due.
     pub fn is_fast(name: &str) -> bool {
         PLAN.iter()
-            .any(|read| read.name == name && read.window == FAST)
+            .any(|read| read.name == name && read.window <= LIST)
     }
 
     pub fn store(&mut self, name: &str, reply: Value, now: Instant, now_unix: i64) {
@@ -221,7 +234,8 @@ impl ReadCache {
     }
 
     /// The network as the newest replies describe it. The read time is the
-    /// oldest one among the fast reads.
+    /// oldest one among the fast reads. The client list is older by design and does not
+    /// count; when it fails, the summary names it.
     pub fn net(&self) -> NetData {
         let mut net = NetData::default();
         for (read, entry) in PLAN.iter().zip(&self.entries) {

@@ -104,7 +104,7 @@ Right side, in this order: dot, state word, time, Pause button (while Connected,
 | Identity changed | destructive | "Not trusted" | if there is data |
 | Unsupported | destructive | "Not supported" | none |
 
-Time is `formatClockTime(snap.pulled_at_unix)`. If it is null, leave it out. When the date is not today, show `formatTimestamp` instead, so yesterday's data is not mistaken for today's.
+Time is `formatClockTime(snap.pulled_at_unix)`. It is the oldest of the fast reads without the client list, which may be up to two minutes older. If it is null, leave it out. When the date is not today, show `formatTimestamp` instead, so yesterday's data is not mistaken for today's.
 
 In a browser there is one more state, "Server not reachable" ([07](07-web.md#server-not-reachable)).
 

@@ -60,7 +60,7 @@ No single-letter shortcuts. Show each shortcut in the item's `title`.
 | UI-004 | No horizontal page scroll at 860, 960, 1280, 1440 and 1920px, nor at 320, 360, 390, 480 and 768px |
 | UI-005 | Appearance has System, Light and Dark. The choice survives a restart. System follows the OS live |
 | UI-006 | Page bar shows dot, state word and time for each state in 03 |
-| UI-007 | Refresh calls `pull` once per press, is ignored while refreshing, and gives up after 30 s |
+| UI-007 | Refresh calls `pull` with `byUser` once per press, is ignored while refreshing, and gives up after 30 s |
 | UI-008 | With auto-refresh on, data older than 60 s shows "Out of date" and the stale banner; with it off, after 300 s |
 | UI-009 | Failed with data keeps the data and shows the danger banner with `snap.error` and the time, on every data screen |
 | UI-010 | Failed without data, connecting without data, and signed out show their own view, never empty rows |

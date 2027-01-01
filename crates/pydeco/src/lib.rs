@@ -24,7 +24,7 @@ mod ssh;
 #[cfg(test)]
 mod tests;
 
-pub use api::{CallRecord, Connector, Fingerprint, FoundDeco, Link, Login, SignedIn, Unit};
+pub use api::{CallRecord, Connector, Fingerprint, FoundDeco, Link, Login, SignedIn, Timing, Unit};
 pub use change::{Change, NoChange};
 pub use error::{AddressError, ConnectFailure, DiscoverError, LinkLost, PortCheckError};
 pub use error::{ReadError, RouterText, SearchError, SignInError, Stop};

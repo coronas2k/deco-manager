@@ -15,7 +15,7 @@ use deco_core::reads::{Failure, ReadCache};
 use deco_core::session::{Asked, LinkEnd, Outcome, RecordStore, Refusal, State, TrustError};
 use deco_core::{UiConnection, UiConnectionState, UiLogLine, UiSnapshot};
 use pydeco::{AddressError, ConnectFailure, DiscoverError, Fingerprint, Login, SignInError, Stop};
-use pydeco::{CallRecord, Connector, Link, LinkLost, Read, ReadError};
+use pydeco::{CallRecord, Connector, Link, LinkLost, Read, ReadError, Timing};
 use tokio::sync::{mpsc, oneshot};
 
 use crate::login::SavedLogin;
@@ -86,7 +86,10 @@ pub enum Command {
         save: Option<u64>,
     },
     Disconnect,
+    /// The page asks from time to time. Reads what is due.
     Pull,
+    /// The user asks. The client list is due sooner then.
+    Refresh,
     /// The user hands the session to the TP-Link app.
     Pause,
     /// A phone app left the screen.
@@ -164,6 +167,7 @@ pub fn session<C: Connector, S: RecordStore, U: Shell>(
         page_left: false,
         retry_at: None,
         owed: false,
+        list_wanted: false,
         shown_at: now(),
         error: None,
         log: VecDeque::new(),
@@ -202,6 +206,8 @@ pub struct Task<C: Connector, S, U> {
     retry_at: Option<Instant>,
     /// Somebody waits for the snapshot after the fast reads.
     owed: bool,
+    /// The user pressed Refresh, which also counts for the client list.
+    list_wanted: bool,
     shown_at: Instant,
     error: Option<&'static str>,
     log: VecDeque<UiLogLine>,
@@ -258,7 +264,8 @@ impl<C: Connector, S: RecordStore + Send + 'static, U: Shell> Task<C, S, U> {
                 self.show();
                 Ok(())
             }
-            Command::Pull => {
+            command @ (Command::Pull | Command::Refresh) => {
+                self.list_wanted |= matches!(command, Command::Refresh);
                 self.pull();
                 Ok(())
             }
@@ -375,6 +382,7 @@ impl<C: Connector, S: RecordStore + Send + 'static, U: Shell> Task<C, S, U> {
             self.error = None;
         }
         let due = self.due();
+        self.list_wanted &= due.contains(&Read::ClientList);
         if self.link.is_some() {
             self.queue = due;
         } else if !due.is_empty()
@@ -582,7 +590,8 @@ impl<C: Connector, S: RecordStore + Send + 'static, U: Shell> Task<C, S, U> {
                                 suspended.store(matches!(command, Command::Suspended), SeqCst);
                                 let _ = message.answer.send(Ok(()));
                             }
-                            Command::Pull => {
+                            command @ (Command::Pull | Command::Refresh) => {
+                                self.list_wanted |= matches!(command, Command::Refresh);
                                 self.owed = true;
                                 let _ = message.answer.send(Ok(()));
                             }
@@ -655,6 +664,7 @@ impl<C: Connector, S: RecordStore + Send + 'static, U: Shell> Task<C, S, U> {
             return false;
         };
         let result = link.read(read).await;
+        self.list_wanted &= read != Read::ClientList;
         let record = link.take_record();
         self.rules.request_ended(now(), result.is_ok());
         if let Some(record) = record {
@@ -703,7 +713,7 @@ impl<C: Connector, S: RecordStore + Send + 'static, U: Shell> Task<C, S, U> {
     fn due(&self) -> VecDeque<Read> {
         let by_name = |name| Read::ALL.iter().copied().find(|read| read.name() == name);
         self.cache
-            .due(now())
+            .due(now(), self.list_wanted)
             .into_iter()
             .filter_map(by_name)
             .collect()
@@ -827,14 +837,33 @@ struct LogEntry {
 /// Name, size and time only: a reply holds personal data.
 fn log_entry(record: &CallRecord) -> LogEntry {
     let took = took(record.took);
+    let split = split(&record.timing);
     LogEntry {
         endpoint: format!("{} 0x{:04X}", record.read.name(), record.read.code()),
         note: match &record.outcome {
-            Ok(bytes) => format!("{bytes} bytes · {took}"),
-            Err(error) => format!("{error} · {took}"),
+            Ok(bytes) => format!("{bytes} bytes · {took}{split}"),
+            Err(error) => format!("{error} · {took}{split}"),
         },
         ok: record.outcome.is_ok(),
     }
+}
+
+/// Tells whether this app, the Deco or a long reply took the time.
+fn split(timing: &Timing) -> String {
+    let Some(first) = timing.first else {
+        return String::new();
+    };
+    let pause = timing.pause.as_millis();
+    let mut text = format!(" (pause {pause}, answer {}", first.as_millis());
+    if timing.parts > 1 {
+        let more = timing.parts - 1;
+        let word = if more == 1 { "part" } else { "parts" };
+        text += &format!(", {more} more {word} {}", timing.rest.as_millis());
+    }
+    if timing.asked_twice {
+        text += ", asked twice";
+    }
+    text + ")"
 }
 
 fn took(time: Duration) -> String {

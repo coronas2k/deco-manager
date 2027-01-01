@@ -1,6 +1,8 @@
 //! The real [`Connector`]: one router on the local network.
 
 use std::net::SocketAddrV4;
+use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
 use std::time::{Duration, SystemTime};
 
 use secrecy::ExposeSecret;
@@ -30,7 +32,9 @@ pub struct Timings {
     /// From the start of the connection to the accepted login.
     pub sign_in: Duration,
     pub channel: Duration,
+    /// Before a request, as long as the router copes with it, and otherwise.
     pub between_requests: Duration,
+    pub between_requests_careful: Duration,
     pub request: Duration,
 }
 
@@ -43,7 +47,8 @@ impl Default for Timings {
             port_check: Duration::from_secs(3),
             sign_in: Duration::from_secs(15),
             channel: Duration::from_secs(15),
-            between_requests: Duration::from_millis(400),
+            between_requests: Duration::from_millis(100),
+            between_requests_careful: Duration::from_millis(400),
             request: Duration::from_secs(15),
         }
     }
@@ -58,6 +63,8 @@ pub struct Router {
     /// When the control port was last used. Held during an attempt, so there is
     /// never more than one.
     last_connection: Mutex<Option<Instant>>,
+    /// The router did not cope with quick requests. Lasts for the run of the app.
+    careful: Arc<AtomicBool>,
 }
 
 impl Default for Router {
@@ -76,6 +83,7 @@ impl Router {
             discovery_port,
             timings,
             last_connection: Mutex::new(None),
+            careful: Arc::default(),
         }
     }
 
@@ -125,9 +133,10 @@ impl Router {
             let channel = connection.open_channel(self.timings.channel).await?;
             let times = ExchangeTimes {
                 gap: self.timings.between_requests,
+                careful_gap: self.timings.between_requests_careful,
                 limit: self.timings.request,
             };
-            exchange::open(channel, times)
+            exchange::open(channel, times, Arc::clone(&self.careful))
                 .await
                 .map_err(SignInError::Session)
         }
@@ -237,7 +246,7 @@ impl Link for RouterLink {
     async fn read(&mut self, read: Read) -> Result<Value, ReadError> {
         let started = SystemTime::now();
         let clock = Instant::now();
-        let reply = self.requests.read(read).await;
+        let (reply, timing) = self.requests.read(read).await;
         let (reply, outcome) = match reply {
             Ok((reply, size)) => (Ok(reply), Ok(size)),
             Err(error) => (Err(error.clone()), Err(error)),
@@ -246,6 +255,7 @@ impl Link for RouterLink {
             read,
             started,
             took: clock.elapsed(),
+            timing,
             outcome,
         });
         reply

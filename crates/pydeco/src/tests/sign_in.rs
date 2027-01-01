@@ -31,6 +31,7 @@ fn times_are_the_specified_ones() {
         sign_in,
         channel,
         between_requests,
+        between_requests_careful,
         request,
     } = Timings::default();
     assert_eq!(discovery_repeat, milliseconds(3_000)); // DSC-007
@@ -39,7 +40,8 @@ fn times_are_the_specified_ones() {
     assert_eq!(port_check, milliseconds(3_000)); // TRN-012
     assert_eq!(sign_in, milliseconds(15_000)); // TRN-006
     assert_eq!(channel, milliseconds(15_000)); // TRN-008
-    assert_eq!(between_requests, milliseconds(400)); // FRM-022
+    assert_eq!(between_requests, milliseconds(100)); // CLAUDE.md, rule 3
+    assert_eq!(between_requests_careful, milliseconds(400)); // FRM-022
     assert_eq!(request, milliseconds(15_000)); // FRM-024
 }
 

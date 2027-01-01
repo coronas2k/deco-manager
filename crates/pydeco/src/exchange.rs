@@ -6,6 +6,7 @@
 //! stream out of step.
 
 use std::future::Future;
+use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::{Arc, OnceLock};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -17,7 +18,7 @@ use tokio::time::{Instant, timeout, timeout_at};
 use crate::error::RouterText;
 use crate::frame::{Frame, FrameDecoder, HEARTBEAT, MAX_DOCUMENT, Packet};
 use crate::frame::{RECEIVED, REPLY, data_frame};
-use crate::{LinkLost, Read, ReadError};
+use crate::{LinkLost, Read, ReadError, Timing};
 
 /// Everything this app can ask. There is no way to build another request.
 #[derive(Clone, Copy)]
@@ -39,8 +40,11 @@ impl Request {
 
 #[derive(Clone, Copy)]
 pub(crate) struct ExchangeTimes {
-    /// Pause between the end of one exchange and the start of the next (FRM-022).
+    /// Pause between the end of one exchange and the start of the next, shorter than
+    /// FRM-022 asks for (`CLAUDE.md`, rule 3).
     pub gap: Duration,
+    /// The pause of FRM-022: before a change, and once the router did not cope.
+    pub careful_gap: Duration,
     /// For one exchange with all its pulls, counted after the pause (FRM-024).
     pub limit: Duration,
 }
@@ -60,7 +64,7 @@ pub(crate) struct Requests {
     _alive: oneshot::Sender<()>,
 }
 
-type Asked = (Order, oneshot::Sender<Reply>);
+type Asked = (Order, oneshot::Sender<(Reply, Timing)>);
 
 enum Order {
     Read(Read),
@@ -68,16 +72,16 @@ enum Order {
 }
 
 impl Requests {
-    pub async fn read(&self, read: Read) -> Reply {
+    pub async fn read(&self, read: Read) -> (Reply, Timing) {
         self.order(Order::Read(read)).await
     }
 
     /// Sent once at most, whatever happens.
     pub async fn change(&self, change: &crate::Change) -> Reply {
-        self.order(Order::Change(change.clone())).await
+        self.order(Order::Change(change.clone())).await.0
     }
 
-    async fn order(&self, order: Order) -> Reply {
+    async fn order(&self, order: Order) -> (Reply, Timing) {
         let (sender, receiver) = oneshot::channel();
         // Not kept: a failed `send` gives `sender` back, and waiting for the reply
         // while it exists would never end.
@@ -85,7 +89,8 @@ impl Requests {
         if sent && let Ok(reply) = receiver.await {
             return reply;
         }
-        Err(self.lost().unwrap_or(LinkLost::Closed).into())
+        let lost = self.lost().unwrap_or(LinkLost::Closed);
+        (Err(lost.into()), Timing::default())
     }
 
     pub fn lost(&self) -> Option<LinkLost> {
@@ -98,11 +103,12 @@ impl Requests {
 pub(crate) async fn open<S>(
     stream: S,
     times: ExchangeTimes,
+    careful: Arc<AtomicBool>,
 ) -> Result<(Requests, impl Future<Output = ()> + Send + use<S>), ReadError>
 where
     S: AsyncRead + AsyncWrite + Unpin + Send,
 {
-    let mut channel = Channel::new(stream, times);
+    let mut channel = Channel::new(stream, times, careful);
     let token = channel.exchange(Request::Token, b"").await?;
     // Later requests do not need it. It is dropped here, unseen (FRM-020).
     if token.is_empty() {
@@ -160,7 +166,7 @@ async fn serve<S: AsyncRead + AsyncWrite + Unpin>(
             tracing::debug!(%cause, "router link lost");
             let _ = lost.set(cause);
         }
-        let _ = answer.send(reply);
+        let _ = answer.send((reply, channel.timing));
         if cause.is_some() {
             return;
         }
@@ -170,6 +176,9 @@ async fn serve<S: AsyncRead + AsyncWrite + Unpin>(
 struct Channel<S> {
     stream: S,
     times: ExchangeTimes,
+    /// Set for good when the router did not cope with the short pause.
+    careful: Arc<AtomicBool>,
+    timing: Timing,
     decoder: FrameDecoder,
     /// Bytes still to be written. Kept here so that a time limit in the middle of
     /// a write does not lose half a frame.
@@ -182,10 +191,12 @@ struct Channel<S> {
 }
 
 impl<S: AsyncRead + AsyncWrite + Unpin> Channel<S> {
-    fn new(stream: S, times: ExchangeTimes) -> Self {
+    fn new(stream: S, times: ExchangeTimes, careful: Arc<AtomicBool>) -> Self {
         Self {
             stream,
             times,
+            careful,
+            timing: Timing::default(),
             decoder: FrameDecoder::default(),
             unsent: Vec::new(),
             write_failed: false,
@@ -195,8 +206,35 @@ impl<S: AsyncRead + AsyncWrite + Unpin> Channel<S> {
         }
     }
 
-    /// Reads one value and checks the reply (FRM-042, FRM-043).
+    /// Reads one value. Firmware is said to refuse requests that come too quickly, so a
+    /// refusal after the short pause is checked once with the long one. The long pause
+    /// stays if that made a difference. Only for reads: a change is sent once.
     async fn read(&mut self, read: Read) -> Reply {
+        let quick = !self.careful.load(Relaxed);
+        let reply = self.ask(read).await;
+        let Err(error) = &reply else { return reply };
+        match error {
+            _ if !quick => reply,
+            ReadError::Refused | ReadError::Status(_) | ReadError::ErrorCode { .. } => {
+                self.careful.store(true, Relaxed);
+                let again = self.ask(read).await;
+                self.timing.asked_twice = true;
+                if again == reply {
+                    self.careful.store(false, Relaxed);
+                }
+                again
+            }
+            // Nobody knows why, so the next requests take no chance.
+            ReadError::TimedOut | ReadError::Lost(_) => {
+                self.careful.store(true, Relaxed);
+                reply
+            }
+            ReadError::NotPresent | ReadError::Malformed(_) => reply,
+        }
+    }
+
+    /// One read, and the check of its reply (FRM-042, FRM-043).
+    async fn ask(&mut self, read: Read) -> Reply {
         let now = SystemTime::now().duration_since(UNIX_EPOCH);
         let now = now.map_or(0, |now| now.as_millis());
         let body = format!(r#"{{"config_version":{now}}}"#);
@@ -212,11 +250,20 @@ impl<S: AsyncRead + AsyncWrite + Unpin> Channel<S> {
 
     /// One exchange: the pause, the request, and the reply with all its parts.
     async fn exchange(&mut self, request: Request, body: &[u8]) -> Result<Vec<u8>, ReadError> {
+        let asked = Instant::now();
+        self.timing = Timing::default();
+        let careful = matches!(request, Request::Change(_)) || self.careful.load(Relaxed);
+        let gap = if careful {
+            self.times.careful_gap
+        } else {
+            self.times.gap
+        };
         if let Some(end) = self.last_end
-            && let Ok(lost) = timeout_at(end + self.times.gap, self.idle()).await
+            && let Ok(lost) = timeout_at(end + gap, self.idle()).await
         {
             return Err(lost.into());
         }
+        self.timing.pause = asked.elapsed();
         let limit = Instant::now() + self.times.limit;
         let transaction = self.transaction;
         self.transaction = transaction.wrapping_add(1);
@@ -235,6 +282,7 @@ impl<S: AsyncRead + AsyncWrite + Unpin> Channel<S> {
         let request = Packet::request(opcode, transaction, body)
             .ok_or(ReadError::Malformed("request body is too large"))?;
         self.queue(&request);
+        let asked = Instant::now();
 
         let mut document = Vec::new();
         let mut announced = None;
@@ -256,6 +304,9 @@ impl<S: AsyncRead + AsyncWrite + Unpin> Channel<S> {
                 status => return Err(ReadError::Status(status)),
             }
             if packet.kind == REPLY {
+                self.timing.parts += 1;
+                let first = *self.timing.first.get_or_insert(asked.elapsed());
+                self.timing.rest = asked.elapsed() - first;
                 let total = packet.total as usize;
                 if total > MAX_DOCUMENT {
                     return Err(ReadError::Malformed("the reply is too large"));

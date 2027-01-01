@@ -91,7 +91,7 @@ The specification follows the code in each row.
 | Q-07 | Does real firmware ever send compressed frames, or slices out of order? None was recorded. | R |
 | Q-08 | Which size has the RSA host key of the test model? Which algorithms does it negotiate? Not recorded. | R |
 | Q-09 | Does a restart of a satellite change the main unit's host key? The source assumes that it does not. | W |
-| Q-10 | Is 400 ms the real minimum between requests, or only a value that worked? | R |
+| Q-10 | Is 400 ms the real minimum between requests, or only a value that worked? The app tries 100 ms since 2027-01-01 (`CLAUDE.md`, rule 3); the call log shows "asked twice" when a unit refused. | R |
 | Q-11 | Does reading client messages (`0x4028`) mark them as read? Never tried. | R |
 
 ### 5.2 Meaning of values

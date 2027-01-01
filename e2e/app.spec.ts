@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright"
 import type { Page } from "@playwright/test"
-import { calls, client, connected, expect, LOGIN, open, PULLED_AT, recordedSnapshot, settings, signedOut, test, unit } from "./fixtures.ts"
+import { calls, client, connected, expect, LOGIN, open, PULLED_AT, recordedSnapshot, sent, settings, signedOut, test, unit } from "./fixtures.ts"
 
 const SCREENS = [
   "Overview",
@@ -198,6 +198,7 @@ test.describe("connection states", () => {
     await connected(page)
     await page.clock.runFor(16_000)
     expect(await calls(page, "pull")).toBe(1)
+    expect(await sent(page, "pull")).toEqual([{ byUser: false }])
     await expect(status(page)).toContainText("Refreshing")
     // No answer: each refresh is given up after 30 seconds, and the next one starts 15 seconds later.
     await page.clock.runFor(31_000)
@@ -217,6 +218,7 @@ test.describe("connection states", () => {
     await expect(button).toHaveAttribute("aria-disabled", "true")
     await button.click({ force: true })
     expect(await calls(page, "pull")).toBe(1)
+    expect(await sent(page, "pull")).toEqual([{ byUser: true }])
   })
 
   test("announces a refresh by the user, not an automatic one", async ({ page }) => {

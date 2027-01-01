@@ -78,6 +78,14 @@ struct Trust {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct Pull {
+    /// Missing on a page that is older than this server.
+    #[serde(default)]
+    by_user: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct ChangeSetting {
     setting: Setting,
     on: bool,
@@ -144,8 +152,12 @@ async fn run(
             Command::Disconnect
         }
         "pull" => {
-            let Nothing {} = parse(headers, body).await?;
-            Command::Pull
+            let Pull { by_user } = parse(headers, body).await?;
+            if by_user {
+                Command::Refresh
+            } else {
+                Command::Pull
+            }
         }
         "pause_session" => {
             let Pause { background } = parse(headers, body).await?;

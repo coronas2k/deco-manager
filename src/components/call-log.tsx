@@ -38,9 +38,18 @@ export function CallLog() {
             <tbody>
               <For each={lines()} keyed={false}>
                 {(line) => (
-                  <tr class="align-top [&>td]:px-3 [&>td]:py-1.5">
+                  <tr class="align-top [&>td]:px-3 [&>td]:py-1.5 max-[37.5rem]:[&>td]:px-1.5">
                     <td class="whitespace-nowrap text-muted-foreground">{callTime(line().when)}</td>
-                    <td class="wrap-anywhere">{line().endpoint}</td>
+                    <td class="wrap-break-word">
+                      <For each={line().endpoint.split(/(?<=_)/)}>
+                        {(part) => (
+                          <>
+                            {part}
+                            <wbr />
+                          </>
+                        )}
+                      </For>
+                    </td>
                     <td class="wrap-anywhere text-muted-foreground">{line().note}</td>
                     <td class="text-right whitespace-nowrap">
                       <Show when={!line().ok} fallback={<span class="text-muted-foreground">ok</span>}>

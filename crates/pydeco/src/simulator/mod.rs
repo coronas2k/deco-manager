@@ -56,6 +56,7 @@ pub fn short_times() -> Timings {
         sign_in: Duration::from_secs(10),
         channel: Duration::from_millis(500),
         between_requests: Duration::from_millis(5),
+        between_requests_careful: Duration::from_millis(20),
         request: Duration::from_millis(500),
     }
 }
@@ -97,6 +98,8 @@ pub struct Behaviour {
     /// Before each part comes a heartbeat.
     pub heartbeats: bool,
     pub faults: HashMap<Read, Fault>,
+    /// What happens to a read that comes sooner than this after the last reply.
+    pub too_soon: Option<(Duration, Fault)>,
     pub change: ChangeAnswer,
 }
 
@@ -120,6 +123,7 @@ impl Default for Behaviour {
             stray_packets: false,
             heartbeats: false,
             faults: HashMap::new(),
+            too_soon: None,
             change: ChangeAnswer::Apply,
         }
     }

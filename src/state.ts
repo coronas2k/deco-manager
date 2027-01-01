@@ -141,7 +141,7 @@ export function createDeco() {
     setRefreshing(true)
     flush()
     // A refused read changes nothing here: the data keeps its time and grows old.
-    backend.pull().catch(stopRefreshing)
+    backend.pull(byUser).catch(stopRefreshing)
   }
   // Not createTimer: with a changing delay, its timeout works only once.
   createEffect(refreshing, (running) => {

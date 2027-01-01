@@ -10,7 +10,7 @@ use crate::common::*;
 fn commands() -> Vec<(&'static str, Value)> {
     vec![
         ("current_snapshot", json!({})),
-        ("pull", json!({})),
+        ("pull", json!({ "byUser": true })),
         (
             "connect",
             json!({ "host": "127.0.0.1", "email": "a@example.com", "password": "x" }),

@@ -105,8 +105,24 @@ pub struct CallRecord {
     pub read: Read,
     pub started: SystemTime,
     pub took: Duration,
+    pub timing: Timing,
     /// Size of the reply in bytes, or why there is none.
     pub outcome: Result<usize, ReadError>,
+}
+
+/// Where the time of one read went. If it was asked twice, this is the second time.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Timing {
+    /// This app waited before it asked.
+    pub pause: Duration,
+    /// From the question to the first part of the reply. `None`: there was none.
+    pub first: Option<Duration>,
+    /// From there to the last part.
+    pub rest: Duration,
+    /// The router sends a long reply in parts, and each has to be asked for.
+    pub parts: u32,
+    /// The router refused, and was asked once more after a longer pause.
+    pub asked_twice: bool,
 }
 
 /// Finds routers and signs in to them. [`Router`](crate::Router) is the real one.
@@ -158,8 +174,10 @@ pub trait Connector: Send + Sync + 'static {
 pub trait Link: Send + 'static {
     /// Reads one value and waits for the answer, 15 seconds at most. Returns what
     /// is inside `result` of the reply (the whole reply if it has no `result`),
-    /// without its secret fields. Leaves 400 ms after the previous request. If the future is dropped, a request that was already sent still
-    /// runs to its end, and the next one waits for it.
+    /// without its secret fields. Leaves 100 ms after the previous request, and
+    /// 400 ms once the router has refused a quick one. If the future is dropped, a
+    /// request that was already sent still runs to its end, and the next one waits
+    /// for it.
     fn read(&mut self, read: Read) -> impl Future<Output = Result<Value, ReadError>> + Send;
 
     /// Sends one change and waits for the answer, like a read. `Ok` means that the

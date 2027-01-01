@@ -442,7 +442,7 @@ Validation on submit, shown under the field and linked with `aria-describedby`, 
 
 The Refresh and Diagnostics sections are visible in every state. The refresh button in the page bar is the "Refresh data now" action.
 
-**Call log**: summary "No calls yet", "1 call", "4 calls", or "3 ok · 1 failed". Open: newest first, monospace 12/16, columns time, endpoint, note, result ("ok" muted, "error" in `--destructive` with an icon). Maximum height 320, scrolls inside, focusable region. A "Copy log" button copies those four fields. Empty: "No TMP calls recorded yet."
+**Call log**: the note of a read holds its size, its whole time and where that time went, in milliseconds: "123161 bytes · 8600 ms (pause 100, answer 2500, 15 more parts 6000)". Pause is the app's own waiting, answer is the time to the first part, and "asked twice" follows a refusal. Summary "No calls yet", "1 call", "4 calls", or "3 ok · 1 failed". Open: newest first, monospace 12/16, columns time, endpoint, note, result ("ok" muted, "error" in `--destructive` with an icon). A long endpoint breaks after an underscore, never inside a word. Maximum height 320, scrolls inside, focusable region. A "Copy log" button copies those four fields. Empty: "No TMP calls recorded yet."
 
 **Special states**
 
@@ -466,7 +466,7 @@ Requirement: UI-951. One column. Works in every state.
 | 1 | Version | `version` of `package.json`, put in when the app is built |
 | 2 | Data source | "TMP channel over SSH" |
 | 3 | Writes | the names of all switches: "Night mode of the unit LEDs, Fast Roaming, Beamforming, Client Isolation, UPnP, SIP ALG" |
-| 4 | Refresh | "On connect, every 30 s (auto-refresh on), and on Refresh data now" or "On connect and on Refresh data now (auto-refresh off)" (local setting) |
+| 4 | Refresh | "On connect, every 30 s, the client list every 2 min (auto-refresh on), and on Refresh data now" or "On connect and on Refresh data now (auto-refresh off)" (local setting) |
 
 Below: "Deco shows information from your router. It changes only the settings listed under Writes, and only when you use their switch."
 
