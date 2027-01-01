@@ -129,9 +129,10 @@ What to know before you do:
 
 ## Not tried yet
 
-- The apps on a real Deco. The web version signed in to one and read it, but nobody compared every value on screen with the TP-Link app. A refused password was only tried with the simulated router.
+- The Windows, Linux, Android and iOS apps on a real Deco. The web version and the Mac app signed in to one and read it, but nobody compared every value on screen with the TP-Link app. A refused password was only tried with the simulated router.
+- Fast Roaming, Beamforming, Client Isolation, UPnP and SIP ALG on a real Deco. Of the switches, only night mode was used there.
 - The web version with several people at once on a real home network, or behind a real reverse proxy.
-- A real iPhone, iPad, Android phone, Mac or Windows computer.
+- A real iPhone, iPad, Android phone or Windows computer.
 - A screen reader. The browser tests check names, roles, contrast, focus and target sizes, but nobody has listened to the app.
 - The system text size at 200% on a phone.
 
