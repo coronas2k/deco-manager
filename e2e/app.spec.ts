@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright"
 import type { Page } from "@playwright/test"
-import { calls, client, connected, expect, LOGIN, open, PULLED_AT, recordedSnapshot, sent, settings, signedOut, test, unit } from "./fixtures.ts"
+import { calls, client, connected, expect, LOGIN, open, PULLED_AT, recordedSnapshot, sent, signedOut, test, unit } from "./fixtures.ts"
 
 const SCREENS = [
   "Overview",
@@ -436,8 +436,7 @@ test("offers no way to change the router except the listed changes", async ({ pa
     for (const [index, name] of names.entries()) await expect(controls.nth(index)).toHaveAccessibleName(name)
   }
   // As a router, where every switch is there.
-  const router = settings({ upnp: { on: true, refusal: null }, sip_alg: { on: true, refusal: null } })
-  await connected(page, {}, { answers: { setting_state: router } })
+  await connected(page)
   for (const name of SCREENS) {
     await nav(page).getByRole("button", { name: new RegExp(`^${name}`) }).click()
     await expect(title(page)).toHaveText(name)

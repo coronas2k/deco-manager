@@ -5,6 +5,7 @@ import { Metric, SectionHeading, StatusDot, ValueRow } from "~/components/parts"
 import { Button } from "~/components/ui/button"
 import { unitOf } from "~/lib/clients"
 import { resourceLabel, speedTestLabel, unitTitle } from "~/lib/format"
+import { isAccessPoint, modeLabel } from "~/lib/mode"
 import { busiestFirst, clientKey, mainRates, summary, verdict } from "~/lib/overview"
 import { useDeco } from "~/state"
 
@@ -44,9 +45,11 @@ function Summary() {
       <Show when={snap().units_reported} fallback={<p class="py-4 text-muted-foreground">Not reported</p>}>
         <MeshMap snapshot={snap()} onUnit={(unit) => deco.push({ screen: "units", item: unit.mac })} />
       </Show>
-      <dl class="border-y border-border">
-        <ValueRow label="Internet address" value={snap().wan} />
-      </dl>
+      <Show when={!isAccessPoint(snap())}>
+        <dl class="border-y border-border">
+          <ValueRow label="Internet address" value={snap().wan} />
+        </dl>
+      </Show>
     </section>
   )
 }
@@ -100,7 +103,11 @@ function Details() {
       <SectionHeading title="Details" />
       <dl>
         <ValueRow label="Network" value={snap().network_name} />
-        <ValueRow label="Mode" value={snap().mode} />
+        <ValueRow
+          label="Mode"
+          caption={isAccessPoint(snap()) ? "Your main router does the routing" : undefined}
+          value={modeLabel(snap())}
+        />
         <ValueRow label="Main Wi-Fi" value={snap().ssid} />
         <ValueRow label="CPU / RAM" caption="Main Deco" value={resourceLabel(snap().cpu, snap().mem)} />
         <ValueRow

@@ -28,8 +28,7 @@ pub(super) mod text {
         "The Deco describes this setting in a way this app does not know. Nothing was sent.";
     pub const LIGHT_OFF: &str = "The status light is off. Nothing was sent.";
     pub const ALREADY: &str = "It is set like this already. Nothing was sent.";
-    pub const ACCESS_POINT: &str =
-        "The Deco works as an access point, so your main router does this. Nothing was sent.";
+    pub const ACCESS_POINT: &str = "The Deco works as an access point, and then it does not have this setting. Nothing was sent.";
     pub const ISOLATED: &str = "At least one device is marked as isolated. Turning this on would cut it off from the others. Nothing was sent.";
     pub const ISOLATION_UNKNOWN: &str =
         "The Deco did not tell which devices are marked as isolated. Nothing was sent.";

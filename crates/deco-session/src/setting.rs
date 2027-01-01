@@ -75,8 +75,9 @@ impl Setting {
         }
     }
 
-    /// In access point mode another router does this work.
+    /// What a Deco in access point mode does not do. Source: TP-Link's table, see
+    /// `docs/specifications/ui/05-screens.md`, "Router or access point".
     pub const fn needs_router_mode(self) -> bool {
-        matches!(self, Self::Upnp | Self::SipAlg)
+        matches!(self, Self::ClientIsolation | Self::Upnp | Self::SipAlg)
     }
 }

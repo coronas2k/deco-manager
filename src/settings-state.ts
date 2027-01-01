@@ -17,11 +17,15 @@ export function createSettings(snapshot: Accessor<UiSnapshot>) {
 
   const one = (setting: Setting) => state()?.settings.find((it) => it.setting === setting)
 
-  let latest = 0
+  let asked = 0
+  let shown = 0
   const refresh = async () => {
-    const mine = ++latest
+    const mine = ++asked
     const next = await settingState()
-    if (mine !== latest) return
+    // Only an older answer is dropped. Whoever pressed a switch waits for this one: when
+    // it was dropped for a later question, the switch went back until that was answered.
+    if (mine < shown) return
+    shown = mine
     const waited = pressed() !== null || state()?.change?.stage === "checking"
     setState(next)
     const change = next.change

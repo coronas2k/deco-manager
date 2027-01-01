@@ -26,6 +26,7 @@ import {
   firmwareLabel,
   firmwareName,
   unitKey,
+  unitRates,
   unitsSummary,
   updateLabel,
 } from "~/lib/units"
@@ -58,6 +59,11 @@ function UnitList() {
           {snap().units_reported ? "No Deco units are connected to this network." : "Not reported"}
         </p>
       </Show>
+      <Show when={snap().units.some((unit) => unitRates(snap(), unit).summed)}>
+        <p class={["py-3 text-caption text-muted-foreground", !deco.phone() && "px-3"]}>
+          Satellites that report no speed show the sum of their clients.
+        </p>
+      </Show>
     </div>
   )
 }
@@ -78,6 +84,8 @@ function AllRow() {
 const INDENT = ["", "ml-4", "ml-8", "ml-12", "ml-16"]
 
 function UnitRow(props: { unit: UiUnit }) {
+  const snap = useDeco().snapshot
+  const rates = () => unitRates(snap(), props.unit)
   return (
     <>
       <IconDeco class={["text-muted-foreground", INDENT[Math.min(props.unit.depth, INDENT.length - 1)]].join(" ")} />
@@ -103,7 +111,7 @@ function UnitRow(props: { unit: UiUnit }) {
         />
       </span>
       <Show when={props.unit.online}>
-        <Rates down={props.unit.down_kbps} up={props.unit.up_kbps} />
+        <Rates down={rates().down} up={rates().up} />
       </Show>
     </>
   )
@@ -127,6 +135,7 @@ function Detail() {
 function UnitDetail(props: { unit: UiUnit }) {
   const deco = useDeco()
   const snap = deco.snapshot
+  const rates = () => unitRates(snap(), props.unit)
   const rate = (kbps: number | null) => (kbps === null ? null : rateLabel(kbps))
   return (
     <Sections>
@@ -141,12 +150,19 @@ function UnitDetail(props: { unit: UiUnit }) {
           <p class="text-muted-foreground">No longer reported by the Deco</p>
         </Show>
       </div>
-      <Figures>
-        <Figure label="Download" value={rate(props.unit.down_kbps)} />
-        <Figure label="Upload" value={rate(props.unit.up_kbps)} />
-        <Figure label="CPU" value={cpuLabel(props.unit.cpu)} />
-        <Figure label="RAM" value={memoryLabel(props.unit.mem)} />
-      </Figures>
+      <div>
+        <Figures>
+          <Figure label="Download" value={rate(rates().down)} />
+          <Figure label="Upload" value={rate(rates().up)} />
+          <Figure label="CPU" value={cpuLabel(props.unit.cpu)} />
+          <Figure label="RAM" value={memoryLabel(props.unit.mem)} />
+        </Figures>
+        <Show when={rates().summed}>
+          <p class="mt-2 text-caption text-muted-foreground">
+            This Deco reports no speed of its own. Download and Upload are the sum of its clients.
+          </p>
+        </Show>
+      </div>
       <Values title="Connection">
         <ValueRow label="Connected through" value={connectedThrough(props.unit, snap().units)} />
         <Show when={!props.unit.main}>

@@ -1,9 +1,11 @@
 import { Show } from "solid-js"
 import type { UiSnapshot } from "~/bindings/UiSnapshot"
+import { MainRouter } from "~/components/main-router"
 import { Figure, Figures, Row, SectionHeading, Sections, StatusDot, ValueRow, Values } from "~/components/parts"
 import type { Tone } from "~/lib/connection"
 import { addressIn, formatTimestamp, speedLabel } from "~/lib/format"
 import { latencyLabel, qosLabel, speedTestState } from "~/lib/information"
+import { isAccessPoint } from "~/lib/mode"
 import { useDeco } from "~/state"
 
 const STATUS: Record<string, [Tone, string]> = {
@@ -14,6 +16,7 @@ const STATUS: Record<string, [Tone, string]> = {
 export function Internet() {
   const deco = useDeco()
   const snap = deco.snapshot
+  const router = () => !isAccessPoint(snap())
   const status = () => STATUS[snap().internet] ?? ["idle", "Not reported"]
   return (
     <Sections>
@@ -22,25 +25,39 @@ export function Internet() {
           <StatusDot tone={deco.view().outdated ? "idle" : status()[0]} class="mt-[calc((1lh-0.5rem)/2)]" />
           <span>{status()[1]}</span>
         </Row>
-        <ValueRow label="WAN" value={snap().wan} copy={addressIn(snap().wan)} />
-        <ValueRow label="Gateway" value={snap().gateway} copy={addressIn(snap().gateway)} />
-        <ValueRow label="DNS" value={snap().dns} />
-        <ValueRow label="IPv6" value={snap().ipv6} copy={addressIn(snap().ipv6)} />
-        <ValueRow label="Secure DNS (DoH)" value={snap().doh} />
+        <Show when={router()}>
+          <ValueRow label="WAN" value={snap().wan} copy={addressIn(snap().wan)} />
+        </Show>
+        {/* An access point may still tell which router and which DNS it uses itself. */}
+        <Show when={router() || snap().gateway}>
+          <ValueRow label="Gateway" value={snap().gateway} copy={addressIn(snap().gateway)} />
+        </Show>
+        <Show when={router() || snap().dns}>
+          <ValueRow label="DNS" value={snap().dns} />
+        </Show>
+        <Show when={router()}>
+          <ValueRow label="IPv6" value={snap().ipv6} copy={addressIn(snap().ipv6)} />
+          <ValueRow label="Secure DNS (DoH)" value={snap().doh} />
+        </Show>
       </Values>
-      <Values title="WAN port and address">
+      <Values title={router() ? "WAN port and address" : "WAN port"}>
         <ValueRow label="Fixed WAN Port" value={snap().fixed_wan_port} />
-        <ValueRow label="MAC Clone" value={snap().mac_clone} />
-        <ValueRow label="IPTV / VLAN" value={snap().iptv_vlan} />
-        <ValueRow label="DDNS" value={snap().ddns} />
+        <Show when={router()}>
+          <ValueRow label="MAC Clone" value={snap().mac_clone} />
+          <ValueRow label="IPTV / VLAN" value={snap().iptv_vlan} />
+          <ValueRow label="DDNS" value={snap().ddns} />
+        </Show>
       </Values>
       <SpeedTest snapshot={snap()} />
-      <Values title="Traffic and backup">
-        <ValueRow label="QoS bandwidth setting" value={qosLabel(snap().qos_down, snap().qos_up)} />
-        <ValueRow label="DPI / AI-QoS" value={snap().dpi_qos} />
-        <ValueRow label="Internet Backup" value={snap().internet_backup} />
-        <ValueRow label="VPN Client" value={snap().vpn_client} />
-      </Values>
+      <Show when={router()}>
+        <Values title="Traffic and backup">
+          <ValueRow label="QoS bandwidth setting" value={qosLabel(snap().qos_down, snap().qos_up)} />
+          <ValueRow label="DPI / AI-QoS" value={snap().dpi_qos} />
+          <ValueRow label="Internet Backup" value={snap().internet_backup} />
+          <ValueRow label="VPN Client" value={snap().vpn_client} />
+        </Values>
+      </Show>
+      <MainRouter does="Internet address, IPv6, secure DNS, MAC clone, IPTV and VLAN, DDNS, QoS, internet backup and VPN" />
     </Sections>
   )
 }

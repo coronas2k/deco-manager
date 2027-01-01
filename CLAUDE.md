@@ -72,7 +72,7 @@ Linux needs the packages from Tauri's [prerequisites](https://v2.tauri.app/start
    | Status light | `0x401B` | night mode on or off, while the light is on | yes, off and on again: main Deco BE63 1.3.5, satellites BE63 1.3.5 and X55Pro 1.7.5 (2027-01-01) |
    | Fast roaming | `0x4209` | on or off, after a question | no |
    | Beamforming | `0x421C` | on or off, after a question | no |
-   | Client isolation | `0x4303` | on or off; on only while every client reports its own flag as off (WCT-039) | no |
+   | Client isolation | `0x4303` | on or off, not in access point mode; on only while every client reports its own flag as off (WCT-039) | no |
    | UPnP | `0x424B` | on or off, not in access point mode | no |
    | SIP helper | `0x421E` | on or off, not in access point mode | no |
    | Name of a client, *planned* | `0x4013` | the shape "Rename" (WCT-032, WCT-033, WCT-037) | no |
@@ -94,7 +94,7 @@ Linux needs the packages from Tauri's [prerequisites](https://v2.tauri.app/start
      - Turning it on needs a stored name. Wait 10 seconds before the first read-back (WCT-050 to WCT-055).
      - Afterwards the main network must be on or off on each band as before (WSF-084). If not, block further changes and tell the user.
      - The specification knows only 2.4 and 5 GHz. Our main Deco also reports a guest network on 6 GHz. Settle question Q-54 (`15-quirks-and-open-questions.md`) before the first trial; until then, send nothing to a Deco that reports one.
-   - In access point mode, do not offer reservations, UPnP or the SIP helper: another router does that work.
+   - In access point mode, do not offer reservations, UPnP, the SIP helper or client isolation: TP-Link says that a Deco does not have them then. Screens leave out every value that only a router has (`docs/specifications/ui/05-screens.md`, "Router or access point").
 2. **One login attempt.** A wrong password can lock the user out of their router. One user action causes at most one password attempt, and nothing retries a login by itself. After a refused or uncertain login, stay locked, also after a restart, until the user acts (`04-session-lifecycle.md`, section 7). A changed host key stops the login before the password is sent.
    - At start the app signs in once with the saved login, unless it is locked.
    - The user unlocks by typing the password again and pressing Connect, which makes one attempt. The saved password is never used while the app is locked. There is no waiting time on top (this replaces SES-035).

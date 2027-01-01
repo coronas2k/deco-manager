@@ -86,6 +86,9 @@ No single-letter shortcuts. Show each shortcut in the item's `title`.
 | UI-108 | Online clients: 5 rows below 1200px, 10 from 1200px, busiest first; rows do not reorder on refresh |
 | UI-109 | From 1200px clients are in the right column; focus order is unchanged |
 | UI-110 | Verdict, metrics, map and Internet address are visible at 860x600 without scrolling when no banner is shown |
+| UI-120 | An access point shows no value that only a router has, and each screen names what the main router does |
+| UI-121 | Any other mode, also an empty one, shows every row |
+| UI-122 | A change without a clear result can be cleared on its row although the mode has changed |
 
 ### Clients
 
@@ -115,6 +118,7 @@ No single-letter shortcuts. Show each shortcut in the item's `title`.
 | UI-305 | "Show clients" opens Clients filtered to that unit |
 | UI-306 | An offline unit has the warn badge and "Satellite · Offline" |
 | UI-307 | The switch on Unit LEDs sends one change for one press, with the answer on the screen. It takes no press while it saves, waits or is unclear, and goes back when nothing changed. There is no switch before the setting was read. The other switches do the same (UI-404) |
+| UI-308 | An online satellite without a speed of its own shows the sum of its online clients and says so |
 | UI-401 | Networks, bands and radio rows appear in the order and with the text of 05 |
 | UI-402 | Missing bands show one "Not reported" row |
 | UI-403 | The word "password" does not appear on the Wi-Fi screen |
@@ -132,7 +136,7 @@ No single-letter shortcuts. Show each shortcut in the item's `title`.
 | UI-703 | Each list tells "Not reported" from its empty sentence |
 | UI-801 | Known raw titles are translated; unread messages have the "Unread" badge and are counted in the sidebar |
 | UI-802 | The three empty cases in 05 are distinct; the read-only note is always there |
-| UI-951 | About shows the version and the three rows about reading; "Writes" is "None"; the refresh text follows the auto-refresh setting |
+| UI-951 | About shows the version and the rows about reading; "Writes" names the switches that this Deco has; the refresh text follows the auto-refresh setting |
 
 ### Connection
 

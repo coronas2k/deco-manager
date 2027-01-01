@@ -20,9 +20,13 @@ const recorded = JSON.parse(
   readFileSync(new URL("../fixtures/snapshot.json", import.meta.url), "utf8"),
 ) as UiSnapshot
 
+/**
+ * As a router. The recorded Deco says "AP", but its other replies are those of a router:
+ * with addresses, rules and profiles that an access point does not have.
+ */
 export function recordedSnapshot(changes: Partial<UiSnapshot> = {}): UiSnapshot {
   const { connection } = emptySnapshot()
-  return { ...structuredClone(recorded), connection, pulled_at_unix: PULLED_AT, ...changes }
+  return { ...structuredClone(recorded), mode: "Router", connection, pulled_at_unix: PULLED_AT, ...changes }
 }
 
 export function signedOut(): UiSnapshot {
@@ -149,10 +153,9 @@ export async function open(page: Page, start: Start): Promise<void> {
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible()
 }
 
-const ACCESS_POINT = "The Deco works as an access point, so your main router does this."
 const simple = (on: boolean) => ({ reply: `{\n  "enable": ${on}\n}`, on, refusal: null })
 
-/** What the Rust side says about the settings of the recorded Deco, an access point. */
+/** What the Rust side says about the settings of the recorded Deco. */
 export function settings(
   changes: Partial<Record<Setting, Partial<SettingState>>> = {},
   change: SettingChange | null = null,
@@ -166,8 +169,8 @@ export function settings(
     fast_roaming: simple(true),
     beamforming: simple(true),
     client_isolation: simple(false),
-    upnp: { ...simple(true), on: null, refusal: ACCESS_POINT },
-    sip_alg: { ...simple(true), on: null, refusal: ACCESS_POINT },
+    upnp: simple(true),
+    sip_alg: simple(true),
   }
   const all = Object.entries(recorded) as [Setting, Omit<SettingState, "setting">][]
   return { settings: all.map(([setting, it]) => ({ setting, ...it, ...changes[setting] })), change }

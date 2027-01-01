@@ -132,18 +132,16 @@ test("has no switch before the light was read", async ({ page }) => {
   await expect(nightMode(page)).toHaveCount(0)
 })
 
-const ROUTER = settings({ upnp: { on: true, refusal: null }, sip_alg: { on: true, refusal: null } })
-
 for (const { screen, name, setting, on } of [
   { screen: "Wi-Fi", name: "Client Isolation", setting: "client_isolation", on: true },
   { screen: "Local network", name: "UPnP", setting: "upnp", on: false },
   { screen: "Local network", name: "SIP ALG", setting: "sip_alg", on: false },
 ] as const) {
   test(`${name} changes with one press`, async ({ page }) => {
-    await open(page, ROUTER, undefined, screen)
+    await open(page, settings(), undefined, screen)
     const control = page.getByRole("switch", { name })
     await expect(control).toBeChecked({ checked: !on })
-    await become(page, settings({ upnp: { on: true, refusal: null }, [setting]: { on, refusal: null } }, { ...DONE, setting, on }))
+    await become(page, settings({ [setting]: { on, refusal: null } }, { ...DONE, setting, on }))
     await control.click()
     await expect(control).toBeChecked({ checked: on })
     const seen = `{\n  "enable": ${!on}\n}`
@@ -192,10 +190,24 @@ test("a change without a clear result holds back every other switch", async ({ p
   await expect(row(page)).toContainText(why)
 })
 
-test("an access point has no switch for the work of the main router", async ({ page }) => {
-  await open(page, settings(), undefined, "Local network")
-  await expect(page.getByRole("switch")).toHaveCount(0)
-  await expect(main(page).getByText("so your main router does this")).toHaveCount(2)
+test("the switch stays where it was put when a refresh comes in between", async ({ page }) => {
+  await open(page, light())
+  await expect(nightMode(page)).toBeChecked()
+  // The page asks after the press. That answer comes late, and the next question gets none yet.
+  await page.evaluate((after) => {
+    window.__ANSWERS__.setting_state = new Promise((done) => Object.assign(window, { answer: () => done(after) }))
+  }, light({ on: false }, DONE))
+  const questions = await calls(page, "setting_state")
+  await nightMode(page).click()
+  await expect.poll(() => calls(page, "setting_state")).toBe(questions + 1)
+  await page.evaluate(() => {
+    window.__ANSWERS__.setting_state = new Promise(() => {})
+  })
+  await emit(page, recordedSnapshot())
+  await expect.poll(() => calls(page, "setting_state")).toBe(questions + 2)
+  await page.evaluate(() => (window as unknown as { answer: () => void }).answer())
+  await expect(row(page)).not.toContainText("Saving…")
+  await expect(nightMode(page)).not.toBeChecked()
 })
 
 test.describe("with touch", () => {

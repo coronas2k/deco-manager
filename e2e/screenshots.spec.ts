@@ -33,6 +33,8 @@ const manyUnits = [
   ...Array.from({ length: 9 }, (_, i) => unit({ mac: `${i + 1}`, parent_mac: `${i >> 1}`, nickname: `Deco ${i + 1}` })),
 ]
 
+/** As a real Deco in this mode reports it. */
+const accessPoint = { mode: "AP", wan: "Dynamic IP", gateway: "", dns: "" }
 const withUpdate = recordedSnapshot().units.map((it) =>
   it.main ? it : { ...it, need_upgrade: true, new_version: "1.3.6 Build 26111812 Rel. 22591" },
 )
@@ -138,6 +140,8 @@ const SHOTS: Shot[] = [
     screen: "Local network",
     table: "Port forwarding",
   },
+  { name: "access-point-internet-dark", size: [960, 900], appearance: "dark", screen: "Internet", changes: accessPoint },
+  { name: "phone-access-point-local-network-light", size: [390, 844], touch: true, screen: "Local network", changes: accessPoint },
   { name: "security-dark", size: [960, 900], appearance: "dark", screen: "Security" },
   { name: "messages-dark", appearance: "dark", screen: "Messages" },
   { name: "about-dark", appearance: "dark", screen: "About" },

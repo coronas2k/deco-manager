@@ -72,6 +72,24 @@ test.describe("Deco units", () => {
     expect(loft.slice(0, 4)).toEqual(["Download: 0 kbps", "Upload: 0 kbps", "CPU: —", "RAM: —"])
   })
 
+  test("shows the sum of the clients where a satellite reports no speed", async ({ page }) => {
+    const snap = recordedSnapshot()
+    const loft = snap.units[2]
+    const clients = [
+      { ...snap.clients[0], mac: "1", unit_mac: loft.mac, down_kbps: 2000, up_kbps: 10 },
+      { ...snap.clients[0], mac: "2", unit_mac: loft.mac, down_kbps: 600, up_kbps: 8 },
+    ]
+    await connected(page, { clients })
+    await show(page, "Deco units")
+    await expect(option(page, /^Loft/)).toContainText("2.6 Mbps")
+    await expect(page.getByText("Satellites that report no speed show the sum of their clients.")).toBeVisible()
+    await option(page, /^Loft/).click()
+    expect((await rows(details(page))).slice(0, 2)).toEqual(["Download: 2.6 Mbps", "Upload: 18 kbps"])
+    await expect(details(page)).toContainText("This Deco reports no speed of its own.")
+    await option(page, /^Study/).click()
+    await expect(details(page)).not.toContainText("reports no speed of its own")
+  })
+
   test("marks an offline Deco and one with an update", async ({ page }) => {
     const units = [
       unit({ mac: "1", nickname: "Hall", main: true }),

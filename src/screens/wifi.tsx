@@ -1,4 +1,5 @@
 import { For, Show } from "solid-js"
+import { MainRouter } from "~/components/main-router"
 import { Sections, ValueRow, Values } from "~/components/parts"
 import { SettingRow } from "~/components/setting-row"
 import { bandLabel } from "~/lib/information"
@@ -26,6 +27,7 @@ export function Wifi() {
         <SettingRow setting="beamforming" value={snap().beamforming} />
         <SettingRow setting="client_isolation" value={snap().client_isolation} />
       </Values>
+      <MainRouter does="Client Isolation" />
     </Sections>
   )
 }

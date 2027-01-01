@@ -19,6 +19,30 @@ Rules for every screen:
 
 While the state is Failed, Stale, or one of those in the last row, live rates are old: Overview changes its verdict (below), and rates stay visible because the banner gives their time.
 
+## Router or access point
+
+Requirements: UI-120 to UI-122.
+
+A Deco works as the router of the home, or as an access point behind another router (`snap.mode`). As an access point it gives out no addresses and filters nothing, but it still answers the questions about that, with "Off", nothing, or values from its time as a router. Those values are wrong for the home, so the app does not show them. `isAccessPoint` in `src/lib/mode.ts` decides for every screen; it knows "AP" and everything with "access" in it. **Any other mode, also an empty one, shows everything.**
+
+| Screen | Left out as an access point | Stays |
+|---|---|---|
+| Overview | Internet address | everything else; Mode says "Access point", caption "Your main router does the routing" |
+| Wi-Fi | Client Isolation | networks, bands, Fast Roaming, Beamforming |
+| Internet | WAN, IPv6, Secure DNS, MAC Clone, IPTV / VLAN, DDNS, "Traffic and backup" | Status, Fixed WAN Port, Last speed test; Gateway and DNS only if the Deco reports them. The section is called "WAN port" |
+| Local network | LAN IP, DHCP Pool, UPnP, SIP ALG, all four tables | section "Access point" with "Deco address", the IP of the main Deco |
+| Security | HomeShield, Family, Parental profiles | Network Quality, Access control, both lists |
+| About | the switches it does not have, under "Writes" | |
+
+Each of these screens except Overview and About ends with a section "Done by your main router", which names what was left out. So nothing disappears without a word. A row with a switch stays while a change of it waits for the user, because only that row can clear it.
+
+Sources, read on 2027-01-01:
+
+- TP-Link's table of both modes, [FAQ 2399](https://www.tp-link.com/us/support/faq/2399/): only as a router: HomeShield, parental control, QoS, IPv4, IPv6, LAN IP, DHCP server, MAC clone, IPTV/VLAN, address reservation, port forwarding, DDNS, SIP ALG, UPnP, VPN, static routing, device isolation. In both modes: speed test, network optimization, block list, fast roaming, beamforming, LED control, IoT network, reboot schedule.
+- [FAQ 1842](https://www.tp-link.com/us/support/faq/1842/): as an access point, the main router gives out the addresses.
+- [Deco App Guide, firmware 1.12](https://static.tp-link.com/upload/manual/2025/202501/20250108/1910013892_Deco%20App%20User%20Guide_FW1.12.0.pdf): "NAT, Parental Controls, QoS, Device Isolation, and Connection Alerts are not supported in this mode".
+- Our own conclusion, because no page names them: Secure DNS and Internet Backup belong to the router, and Fixed WAN Port and Access Control stay.
+
 ## Overview
 
 Requirements: UI-101 to UI-110.
@@ -45,7 +69,7 @@ Online clients 3                                              All clients
 ...  (5 rows at most)
 Details
 Network                                                          HomeMesh
-Mode                                                                   AP
+Mode                                                               Router
 ...
 ```
 
@@ -81,7 +105,7 @@ Source order is: summary block, Online clients, Details. The wide layout places 
 | 5 | Upload | same with `snap.units[].up_kbps` | same |
 | 6 | Note beside the metrics | static | "Main Deco, now"; if not live, "Main Deco, at 18:30:00" |
 | 7 | Mesh map (C-08) | `snap.units[].nickname`, `snap.units[].main`, `snap.units[].mac`, `snap.units[].parent_mac`, `snap.units[].online`, `snap.units[].signal`, `snap.clients[].unit_mac` | Internet caption: "Online", "Offline", "Not reported" |
-| 8 | Internet address | `snap.wan` | text, always shown in full; row hidden only if the state has no data |
+| 8 | Internet address | `snap.wan` | text, always shown in full; row hidden if the state has no data, and for an access point |
 
 Summary items 1 and 2 keep the exact text "3/3 online" and "3/4 online".
 
@@ -92,7 +116,7 @@ Summary items 1 and 2 keep the exact text "3/3 online" and "3/4 online".
 | # | Label | Data | Format |
 |---|---|---|---|
 | 1 | Network | `snap.network_name` | text |
-| 2 | Mode | `snap.mode` | text as received ("AP", "Router") |
+| 2 | Mode | `snap.mode` | "Access point" for "AP", otherwise text as received ("Router") |
 | 3 | Main Wi-Fi | `snap.ssid` | text |
 | 4 | CPU / RAM | `snap.cpu`, `snap.mem` | `resourceLabel`, "16% / 50%"; caption "Main Deco" |
 | 5 | Last speed test | `snap.speed_down`, `snap.speed_up`, `snap.speed_when_unix` | "Down 942 Mbps · Up 419 Mbps · Dec 19, 5:30 PM"; "No result" |
@@ -168,7 +192,7 @@ An empty group is hidden. If `snap.blocked_clients_reported` is false, the group
 
 ## Deco units
 
-Requirements: UI-301 to UI-306.
+Requirements: UI-301 to UI-308.
 
 ```
 960 x 640
@@ -196,7 +220,7 @@ Same split as Clients. The list has one listbox: "All Decos" first (selected at 
 |---|---|---|---|---|
 | 1 | Header | name | `snap.units[].nickname`, `snap.units[].main` | `unitTitle` |
 | 2 | Header | meta | `snap.units[].main`, `snap.units[].online` | "Main · Online", "Satellite · Offline" |
-| 3 | Metrics | Download, Upload | `snap.units[].down_kbps`, `snap.units[].up_kbps` | `rateLabel`; null "—" |
+| 3 | Metrics | Download, Upload | `snap.units[].down_kbps`, `snap.units[].up_kbps` | `rateLabel`; null "—"; see "Speed of a satellite" |
 | 4 | Metrics | CPU, RAM | `snap.units[].cpu`, `snap.units[].mem` | percent; null "—" |
 | 5 | Connection | Connected through | `snap.units[].parent_mac` | parent's name; main unit "Internet"; unknown "Not reported" |
 | 6 | Connection | Wireless signal | `snap.units[].signal` | text as received; main unit row hidden |
@@ -207,6 +231,8 @@ Same split as Clients. The list has one listbox: "All Decos" first (selected at 
 | 11 | Hardware and firmware | Hardware | `snap.units[].hardware` | text |
 | 12 | Hardware and firmware | Firmware | `snap.units[].firmware` | text |
 | 13 | Hardware and firmware | Update | `snap.units[].need_upgrade`, `snap.units[].new_version` | "Update 1.3.6 …", "Update available", "Up to date"; caption "Install it from the TP-Link Deco app." when there is one |
+
+**Speed of a satellite**: some satellites always report 0, also while their clients are busy (seen on BE63 1.3.5 and X55Pro 1.7.5). If an online satellite reports no speed, the list and the detail show the sum of its online clients. The detail says "This Deco reports no speed of its own. Download and Upload are the sum of its clients.", the list says below the rows "Satellites that report no speed show the sum of their clients." The main Deco always shows its own reading.
 
 **Detail for "All Decos"**
 
@@ -250,7 +276,7 @@ Fast Roaming (802.11r)                                                 On
 | 5 | Bands | `snap.wifi_bands[].label` | `snap.wifi_bands[].ssid`, `snap.wifi_bands[].channel`, `snap.wifi_bands[].width`, `snap.wifi_bands[].enabled`, `snap.wifi_bands[].guest_on`, `snap.wifi_bands[].guest_ssid` | "ssid · ch N · width", then "Off" if `enabled` is false, then "Guest name" or "Guest on" if `guest_on` is true |
 | 6 | Radio behaviour | Fast Roaming (802.11r) | `snap.fast_roaming` | text, with a switch |
 | 7 | Radio behaviour | Beamforming | `snap.beamforming` | text, with a switch |
-| 8 | Radio behaviour | Client Isolation | `snap.client_isolation` | text, with a switch |
+| 8 | Radio behaviour | Client Isolation | `snap.client_isolation` | text, with a switch; not for an access point |
 
 No bands: one row "Bands", "Not reported". There is no password row and no text about one.
 
@@ -320,8 +346,8 @@ Workstation          192.168.68.20    20-43-A8-C7-62-2B    1 h 58 min
 |---|---|---|---|---|
 | 1 | Router | LAN IP | `snap.lan_config`, else `snap.lan` | text |
 | 2 | Router | DHCP Pool | `snap.dhcp_pool` | text |
-| 3 | Router | UPnP | `snap.upnp` | text, with a switch unless the Deco is an access point |
-| 4 | Router | SIP ALG | `snap.sip_alg` | text, with a switch unless the Deco is an access point |
+| 3 | Router | UPnP | `snap.upnp` | text, with a switch |
+| 4 | Router | SIP ALG | `snap.sip_alg` | text, with a switch |
 | 5 | DHCP leases n | Name, IP, MAC, Lease | `snap.dhcp_leases[].name`, `snap.dhcp_leases[].ip`, `snap.dhcp_leases[].mac`, `snap.dhcp_leases[].lease_time` | table |
 | 6 | DHCP reservations n | Name, IP, MAC | `snap.reservations[].name`, `snap.reservations[].ip`, `snap.reservations[].mac` | table |
 | 7 | Port forwarding n | Service, Protocol, External, Internal, Status | `snap.port_forwarding[].name`, `snap.port_forwarding[].protocol`, `snap.port_forwarding[].external_port`, `snap.port_forwarding[].internal_ip`, `snap.port_forwarding[].internal_port`, `snap.port_forwarding[].enabled` | Internal is "ip:port"; status "Enabled", "Disabled", null "—", plain text |
@@ -465,7 +491,7 @@ Requirement: UI-951. One column. Works in every state.
 |---|---|---|
 | 1 | Version | `version` of `package.json`, put in when the app is built |
 | 2 | Data source | "TMP channel over SSH" |
-| 3 | Writes | the names of all switches: "Night mode of the unit LEDs, Fast Roaming, Beamforming, Client Isolation, UPnP, SIP ALG" |
+| 3 | Writes | the names of all switches: "Night mode of the unit LEDs, Fast Roaming, Beamforming, Client Isolation, UPnP, SIP ALG"; an access point leaves out the last three |
 | 4 | Refresh | "On connect, every 30 s, the client list every 2 min (auto-refresh on), and on Refresh data now" or "On connect and on Refresh data now (auto-refresh off)" (local setting) |
 
 Below: "Deco shows information from your router. It changes only the settings listed under Writes, and only when you use their switch."

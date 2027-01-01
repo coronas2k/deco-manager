@@ -1,33 +1,40 @@
 import type { JSX } from "@solidjs/web"
 import { For, Show } from "solid-js"
+import { MainRouter } from "~/components/main-router"
 import { EmptyLine, Row, SectionHeading, Sections, ValueRow, Values } from "~/components/parts"
 import { Badge } from "~/components/ui/badge"
 import { deviceCaption, profileCaption } from "~/lib/information"
+import { isAccessPoint } from "~/lib/mode"
 import { useDeco } from "~/state"
 
 export function Security() {
   const snap = useDeco().snapshot
+  const router = () => !isAccessPoint(snap())
   return (
     <Sections>
       <Values title="Protection">
-        <ValueRow label="HomeShield" value={snap().homeshield} />
+        <Show when={router()}>
+          <ValueRow label="HomeShield" value={snap().homeshield} />
+        </Show>
         <ValueRow label="Network Quality" value={snap().network_quality} />
       </Values>
-      <Values title="Family">
-        <ValueRow label="Parental controls" value={snap().parental} />
-        <ValueRow label="Family Time" value={snap().family_time} />
-        <ValueRow label="Family Care" value={snap().family_care} />
-      </Values>
-      <Named
-        title="Parental profiles"
-        items={snap().parental_profiles}
-        reported={snap().parental_reported}
-        empty="No parental control profiles"
-        nameless="Unnamed profile"
-        caption={profileCaption}
-      >
-        {(profile) => (profile().internet_blocked ? "Paused" : "Active")}
-      </Named>
+      <Show when={router()}>
+        <Values title="Family">
+          <ValueRow label="Parental controls" value={snap().parental} />
+          <ValueRow label="Family Time" value={snap().family_time} />
+          <ValueRow label="Family Care" value={snap().family_care} />
+        </Values>
+        <Named
+          title="Parental profiles"
+          items={snap().parental_profiles}
+          reported={snap().parental_reported}
+          empty="No parental control profiles"
+          nameless="Unnamed profile"
+          caption={profileCaption}
+        >
+          {(profile) => (profile().internet_blocked ? "Paused" : "Active")}
+        </Named>
+      </Show>
       <Values title="Access control">
         <ValueRow label="Access Control" value={snap().access_control} />
       </Values>
@@ -51,6 +58,7 @@ export function Security() {
       >
         {() => <Badge variant="danger">Blocked</Badge>}
       </Named>
+      <MainRouter does="HomeShield and parental controls" />
     </Sections>
   )
 }

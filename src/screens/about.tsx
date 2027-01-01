@@ -1,20 +1,22 @@
 import { Sections, ValueRow, Values } from "~/components/parts"
+import { isAccessPoint } from "~/lib/mode"
 import { SETTINGS } from "~/lib/settings"
 import { useDeco } from "~/state"
 import { version } from "../../package.json"
 
-const WRITES = Object.values(SETTINGS)
-  .map((it) => it.name)
-  .join(", ")
-
 export function About() {
   const deco = useDeco()
+  const writes = () =>
+    Object.values(SETTINGS)
+      .filter((it) => !it.routerOnly || !isAccessPoint(deco.snapshot()))
+      .map((it) => it.name)
+      .join(", ")
   return (
     <Sections>
       <Values title="Deco">
         <ValueRow label="Version" value={version} />
         <ValueRow label="Data source" value="TMP channel over SSH" />
-        <ValueRow label="Writes" value={WRITES} />
+        <ValueRow label="Writes" value={writes()} />
         <ValueRow
           label="Refresh"
           value={

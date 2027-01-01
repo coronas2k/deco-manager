@@ -522,13 +522,14 @@ async fn a_session_lost_while_waiting_is_opened_once_more() {
     assert_eq!((app.passwords(), app.sent().len()), (2, 1));
 }
 
-/// In access point mode another router does this.
 #[tokio::test(start_paused = true)]
-async fn an_access_point_offers_no_upnp_and_no_sip() {
+async fn an_access_point_offers_only_what_it_does() {
     for (setting, possible) in [
         (Setting::Upnp, false),
         (Setting::SipAlg, false),
+        (Setting::ClientIsolation, false),
         (Setting::Beamforming, true),
+        (Setting::FastRoaming, true),
     ] {
         let world = world_with(setting, true);
         *lock(&world.changes.mode) = "AP";

@@ -1,6 +1,6 @@
 # Deco
 
-Deco shows what your TP-Link Deco mesh Wi-Fi is doing. It runs on macOS, Windows, Linux, Android and iOS, or [in a browser](#in-a-browser) from a computer at home. It talks to the router directly on your home network. It can change six router settings: night mode of the status light, Fast Roaming, Beamforming, Client Isolation, UPnP and SIP ALG. Everything else it only reads. Only night mode has been tried on a real Deco so far. It is not made by TP-Link.
+Deco shows what your TP-Link Deco mesh Wi-Fi is doing. It runs on macOS, Windows, Linux, Android and iOS, or [in a browser](#in-a-browser) from a computer at home. It talks to the router directly on your home network. It can change six router settings: night mode of the status light, Fast Roaming, Beamforming, Client Isolation, UPnP and SIP ALG. The last three exist only while the Deco works as the router, not as an access point. Everything else it only reads. Only night mode has been tried on a real Deco so far. It is not made by TP-Link.
 
 > **Status: in development.** There is no release yet. The screens are built and tested with recorded router replies and against a simulated router, and so is the web version. On 2026-12-31 the web version signed in to a real Deco for the first time and read it. On 2027-01-01 the Mac app did too. The other apps use the same code but were not tried on a real router yet.
 
