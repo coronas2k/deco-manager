@@ -151,6 +151,25 @@ test.describe("desktop", () => {
     await expect(devices(page)).toHaveCount(8)
   })
 
+  test("opens the count that hides a device, when Find leads to it", async ({ page }) => {
+    await connected(page, few(Object.fromEntries(Array.from({ length: 12 }, (_, i) => [`D${i}`, 1000 - i]))))
+    await expect(devices(page)).toHaveCount(8)
+    await page.keyboard.press("Control+f")
+    await page.keyboard.type("D11")
+    await page.getByRole("option").first().click()
+    await expect(devices(page)).toHaveCount(12)
+    await expect(main(page).locator("[data-opener='device:D11']")).toBeInViewport()
+  })
+
+  test("draws the Decos as they look", async ({ page }) => {
+    const models = ["BE63", "X55Pro", "Something new"]
+    const units = models.map((model, i) => unit({ mac: `A${i}`, main: i === 0, parent_mac: i ? "A0" : "", nickname: model, model }))
+    await connected(page, few({}, { units }))
+    const [be63, x55, other] = await Promise.all(units.map((it) => main(page).locator(`[data-opener='deco:${it.mac}'] .deco-icon`).first().innerHTML()))
+    expect(x55).not.toBe(be63)
+    expect(other).toBe(be63)
+  })
+
   test("highlights one link", async ({ page }) => {
     await connected(page, bigHome(4, 21))
     const group = main(page).getByRole("group", { name: "Highlight" })
