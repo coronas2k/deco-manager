@@ -182,7 +182,7 @@ export function AddressBox(props: {
                   onClick={() => pick(index())}
                   class="flex min-h-10 cursor-default items-center gap-3 rounded-md px-3 select-none hover:bg-accent aria-selected:bg-accent pointer-coarse:min-h-13"
                 >
-                  <span class="shrink-0 tabular-nums">{it.ip}</span>
+                  <span class="shrink-0">{it.ip}</span>
                   <Show when={it.model}>
                     <bdi class="min-w-0 truncate text-muted-foreground">{it.model}</bdi>
                   </Show>

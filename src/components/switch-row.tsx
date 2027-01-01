@@ -24,7 +24,7 @@ export function SwitchRow(props: {
 }) {
   const off = () => props.saving || props.blocked
   return (
-    <div class="grid grid-cols-[auto_minmax(0,1fr)] border-b border-border last:border-b-0">
+    <div class="grid grid-cols-[fit-content(50%)_minmax(0,1fr)] border-b border-border last:border-b-0">
       <dt class="flex min-h-11 items-center py-3 font-medium pointer-coarse:min-h-13">{props.label}</dt>
       <dd class="flex min-h-11 items-center justify-end gap-3 py-3 pl-6 text-right text-muted-foreground pointer-coarse:min-h-13">
         <span class="min-w-0 wrap-anywhere">{props.saving ? "Saving…" : props.value || "Not reported"}</span>

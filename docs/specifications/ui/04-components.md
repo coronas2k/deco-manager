@@ -70,7 +70,7 @@ The same component with text labels serves "Auto-refresh" on Connection. These a
 
 ## C-04 SectionHeading
 
-`<h2>`, section style, `--foreground`, optional count after it in `--muted-foreground` ("Online 3"). 24px above (32 from 1200px), 4px below. Optional text button at the right ("All clients").
+`<h2>`, heading style, `--foreground`, optional count after it in body style, `--muted-foreground` ("Online 3"). 24px above (32 from 1200px), 4px below. Optional text button at the right ("All clients").
 
 ## C-05 ValueRow
 
@@ -95,7 +95,7 @@ Label ............................................ Value [Show] [Copy]
 
 ## C-06 Badge
 
-20px high, padding 0 8, full radius, caption 500. Used only for facts about an item in a list.
+22px high, padding 0 8, full radius, caption 500. Used only for facts about an item in a list.
 
 | Variant | Fill / text | Used for |
 |---|---|---|
@@ -110,14 +110,14 @@ Maximum width 240px, then ellipsis with `title`. Badges are never buttons. At mo
 ## C-07 Metric
 
 ```
-Download          small, muted
-128 Mbps          display + display-unit
+Download          caption, muted
+128 Mbps          display, unit in body
 ```
 
 - Splits the output of `rateLabel` into number and unit at the last space. "- -" has no unit.
 - Minimum width 144px, gap 48 to the next metric, wraps to a new line if needed.
 - Markup: `<dl>`. The value is read as one string, for example "128 Mbps". No live region: it changes every 30 s.
-- Compact variant for detail panes: 24/32 instead of the display size, four in a row (Download, Upload, CPU, RAM), minimum width 72px, gap 24. Two columns on phones.
+- Compact variant for detail panes: figure instead of display, four in a row (Download, Upload, CPU, RAM), minimum width 72px, gap 24. Two columns on phones.
 
 ## C-08 MeshMap
 
@@ -132,7 +132,7 @@ Download          small, muted
 | Node | 48px circle, 1.5px `--map-line` outline, `--background` fill, icon 22 |
 | Status dot | 10px, bottom right. Online ok, offline Deco warn. Internet: ok, destructive or idle |
 | Count pill | top right, 20px high, minimum 20px wide, `--accent` fill, caption 500. Online clients on that Deco. Hidden when clients are not reported. Not on Internet |
-| Name | small 600, centred, ellipsis |
+| Name | caption 600, centred, ellipsis |
 | Caption | caption muted: "Main", or the link level, or "Offline" |
 | Connector | 1.5px `--map-line`, starts and ends 6px from the circles; dashed 4 4 when the unit at its right end is offline |
 | Column pitch | region width divided by columns, limited to 120 to 160px. Nodes start at the left |
@@ -161,8 +161,8 @@ Download          small, muted
 
 | Part | Client in split list | Client on Overview | Unit |
 |---|---|---|---|
-| Height | 68 | 52 | 52 |
-| Lines | name; link · unit; IP | name; link · unit | name; model · IP |
+| Height | 70 | 52 | 52 |
+| Lines | name; link · unit; IP | name; link · unit | name; model · IP. Badges that leave too little room for the name go on a line of their own, as for a client |
 | Icon | 18, type | 18, type | 18, `IconDeco` |
 | Right side | two caption lines, down then up, tabular | same | same |
 | Padding | 0 12, radius 8 | 0 | 0 12, plus 16 per depth level (4 at most) |
@@ -193,7 +193,7 @@ Icon button 28px, `IconCopy`. On success show `IconCheck` for 2 s and announce "
 
 ## C-13 EmptyState
 
-Left aligned, no illustration. Title body 500, one line of small muted text, at most one button. 24px above.
+Left aligned, no illustration. Title body 500, one sentence of muted body text, at most one button. 24px above.
 
 | Use | Title | Text | Button |
 |---|---|---|---|
@@ -206,7 +206,7 @@ Left aligned, no illustration. Title body 500, one line of small muted text, at 
 
 ## C-14 Banner
 
-Under the page bar, on every screen. Full content width, radius 10, padding 12 16, icon 16, gap 12. Title body 600, body small. Buttons at the right, or below under 900px. At most two banners: one connection banner, then the partial-read notice.
+Under the page bar, on every screen. Full content width, radius 10, padding 12 16, icon 16, gap 12. Title body 600, text body. Buttons at the right, or below under 900px. At most two banners: one connection banner, then the partial-read notice.
 
 | State | Tone | Title | Body | Buttons |
 |---|---|---|---|---|
@@ -236,7 +236,7 @@ Shown only when connecting without data. Skeleton bars in the shape of the scree
 | Item | Value |
 |---|---|
 | Search | 36px high, 1px `--input`, radius 8, icon at left 12, clear button 24px at right when not empty. `type="search"`, native clear icon hidden. Escape clears it |
-| Select | native `<select>`, 32px high, 1px `--input`, radius 8, small text, `--background` fill |
+| Select | native `<select>`, 32px high, 1px `--input`, radius 8, body text, `--background` fill |
 | Sort direction | icon button 32px; name "Sort ascending" or "Sort descending" describes what it is now, `title` the same |
 
 Filtering is immediate, with no delay. Native select is chosen because it is accessible everywhere.
@@ -247,7 +247,7 @@ Real `<table>` with `<caption class="sr-only">` and `<th scope="col">`. Header 3
 
 ## C-18 Disclosure
 
-36px row, `IconChevronRight` (closed) or `IconChevronDown` (open), section text and count. `<button aria-expanded aria-controls>`. Enter and Space toggle. State is remembered while the app runs. Used for client groups and the call log.
+36px row, `IconChevronRight` (closed) or `IconChevronDown` (open), heading and count as in C-04. `<button aria-expanded aria-controls>`. Enter and Space toggle. State is remembered while the app runs. Used for client groups and the call log.
 
 ## C-19 AddressCombobox
 

@@ -36,7 +36,7 @@ export function CopyButton(props: { text: string; label: string; source: () => H
         variant="icon"
         aria-label={`Copy ${props.label}`}
         title="Copy"
-        class="-my-1 -mr-1.5 size-7 pointer-coarse:-my-3.5 pointer-coarse:-mr-4"
+        class="-my-0.75 -mr-1.5 size-7 pointer-coarse:-my-3 pointer-coarse:-mr-4"
         onClick={() => void copy()}
       >
         <Show when={result() === "copied"} fallback={<IconCopy size={16} />}>

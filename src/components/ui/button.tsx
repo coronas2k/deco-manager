@@ -6,7 +6,7 @@ import { merge, omit } from "solid-js"
 import { cn } from "~/lib/utils"
 // Looks and sizes: docs/specifications/ui/04-components.md, C-20.
 const buttonVariants = cva(
-  "inline-flex shrink-0 items-center justify-center gap-2 rounded-md border border-transparent text-sm font-medium whitespace-nowrap transition-colors duration-120 ease-out select-none disabled:pointer-events-none disabled:opacity-50 data-disabled:opacity-50 pointer-coarse:min-h-12 pointer-coarse:min-w-12 [&_svg]:pointer-events-none [&_svg]:shrink-0",
+  "inline-flex shrink-0 items-center justify-center gap-2 rounded-md border border-transparent text-body font-medium whitespace-nowrap transition-colors duration-120 ease-out select-none disabled:pointer-events-none disabled:opacity-50 data-disabled:opacity-50 pointer-coarse:min-h-12 pointer-coarse:min-w-12 [&_svg]:pointer-events-none [&_svg]:shrink-0",
   {
     variants: {
       variant: {

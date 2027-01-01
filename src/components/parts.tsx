@@ -32,10 +32,10 @@ export function RouterText(props: { text: string; class?: string }) {
 export function SectionHeading(props: { title: string; count?: number; action?: JSX.Element }) {
   return (
     <div class="mb-1 flex items-center justify-between gap-6">
-      <h2 class="text-[0.8125rem]/5 font-semibold">
+      <h2 class="text-heading font-semibold">
         {props.title}{" "}
         <Show when={props.count !== undefined}>
-          <span class="ml-1 font-normal text-muted-foreground">{props.count}</span>
+          <span class="ml-1 text-body font-normal text-muted-foreground">{props.count}</span>
         </Show>
       </h2>
       {props.action}
@@ -72,10 +72,10 @@ export function Row(props: RowProps & { children: JSX.Element }) {
       <dt class={["font-medium", props.named ? "min-w-0" : "max-w-[45%] shrink-0"]}>
         <bdi class="block text-left wrap-anywhere">{props.label}</bdi>
         <Show when={props.caption}>
-          <bdi class="block text-left text-xs font-normal wrap-anywhere text-muted-foreground">{props.caption}</bdi>
+          <bdi class="block text-left text-caption font-normal wrap-anywhere text-muted-foreground">{props.caption}</bdi>
         </Show>
       </dt>
-      <dd class={["flex items-start justify-end gap-2 text-right text-muted-foreground", props.named ? "shrink-0" : "min-w-0"]}>
+      <dd class={["flex items-start justify-end gap-2 @max-[14rem]:gap-1 text-right text-muted-foreground", props.named ? "shrink-0" : "min-w-0"]}>
         {props.children}
       </dd>
     </div>
@@ -122,10 +122,10 @@ export function Metric(props: { label: string; kbps: number }) {
   const parts = () => rateLabel(props.kbps).split(" ")
   return (
     <div class="min-w-36">
-      <dt class="text-[0.8125rem]/[1.125rem] text-muted-foreground">{props.label}</dt>
-      <dd class="text-[2.25rem]/10 wide:text-[2.75rem]/12">
+      <dt class="text-caption text-muted-foreground">{props.label}</dt>
+      <dd class="text-display proportional-nums">
         <Show when={props.kbps >= 0} fallback={<NoRate />}>
-          {parts()[0]} <span class="text-base">{parts()[1]}</span>
+          {parts()[0]} <span class="text-body">{parts()[1]}</span>
         </Show>
       </dd>
     </div>
@@ -146,14 +146,14 @@ export function Figure(props: { label: string; value: string | null }) {
   const parts = () => /^(\d\S*) (.+)$/.exec(props.value ?? "")
   return (
     <div class="min-w-18">
-      <dt class="text-xs text-muted-foreground">{props.label}</dt>
-      <dd class="text-2xl/8">
+      <dt class="text-caption text-muted-foreground">{props.label}</dt>
+      <dd class="text-figure proportional-nums">
         <Show when={props.value !== null} fallback={<NoValue />}>
           <Show when={props.value !== "- -"} fallback={<NoRate />}>
             <Show when={parts()} fallback={props.value}>
               {(it) => (
                 <>
-                  {it()[1]} <span class="text-sm">{it()[2]}</span>
+                  {it()[1]} <span class="text-body">{it()[2]}</span>
                 </>
               )}
             </Show>
@@ -177,7 +177,7 @@ export function NoValue() {
 /** Both rates of a list row: down above up. */
 export function Rates(props: { down: number | null; up: number | null }) {
   return (
-    <span class="shrink-0 text-right text-xs tabular-nums">
+    <span class="shrink-0 text-right text-caption">
       <Show when={props.down !== 0 || props.up !== 0} fallback={<span class="text-muted-foreground">Idle</span>}>
         <span class="flex items-center justify-end gap-1">
           <IconDown size={12} class="text-muted-foreground" />
@@ -202,7 +202,7 @@ export function EmptyState(props: { title: string; text: string; action?: string
   return (
     <div class="pt-6">
       <p class="font-medium">{props.title}</p>
-      <p class="mt-1 text-[0.8125rem]/[1.125rem] text-muted-foreground">{props.text}</p>
+      <p class="mt-1 max-w-prose text-muted-foreground">{props.text}</p>
       <Show when={props.action}>
         <Button variant="outline" class="mt-4" onClick={() => props.onAction?.()}>
           {props.action}

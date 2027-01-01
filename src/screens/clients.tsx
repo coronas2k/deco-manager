@@ -109,7 +109,7 @@ function List() {
         </Disclosure>
       </Show>
       <Show when={!deco.snapshot().blocked_clients_reported}>
-        <p class={["py-2 text-[0.8125rem]/5 text-muted-foreground", heading()]}>Blocked: Not reported</p>
+        <p class={["py-2 text-muted-foreground", heading()]}>Blocked: Not reported</p>
       </Show>
     </div>
   )
@@ -181,7 +181,7 @@ function Count(props: { text: string }) {
   })
   return (
     <>
-      <p class="text-[0.8125rem]/5 text-muted-foreground tabular-nums">{props.text}</p>
+      <p class="text-caption text-muted-foreground">{props.text}</p>
       <p role="status" class="sr-only">
         {spoken()}
       </p>
@@ -207,8 +207,8 @@ function ClientItem(props: { client: UiClient }) {
       .slice(0, 2)
   return (
     <>
-      <Dynamic component={clientIcon(props.client.kind)} class="mt-1 self-start text-muted-foreground" />
-      <span class="min-h-14 min-w-0 flex-1 content-center">
+      <Dynamic component={clientIcon(props.client.kind)} class="mt-0.5 self-start text-muted-foreground" />
+      <span class="min-w-0 flex-1">
         {/* Where only a few letters of the name would be left, the badges get a line of their own. */}
         <span class="flex flex-wrap items-center gap-x-2 gap-y-0.5">
           <RouterText
@@ -219,8 +219,8 @@ function ClientItem(props: { client: UiClient }) {
             {(badge) => <Badge variant={badge()[1]}>{badge()[0]}</Badge>}
           </For>
         </span>
-        <RouterText text={where() || "Not reported"} class="text-xs text-muted-foreground" />
-        <RouterText text={props.client.ip || "Not reported"} class="text-xs text-muted-foreground" />
+        <RouterText text={where() || "Not reported"} class="text-caption text-muted-foreground" />
+        <RouterText text={props.client.ip || "Not reported"} class="text-caption text-muted-foreground" />
       </span>
       <Show when={online()}>
         <Rates down={props.client.down_kbps} up={props.client.up_kbps} />
@@ -237,7 +237,7 @@ function BlockedItem(props: { client: UiBlockedClient }) {
         <RouterText text={clientName(props.client)} class="font-medium" />
         <RouterText
           text={[kindLabel(props.client.kind), props.client.mac].filter(Boolean).join(" · ") || "Not reported"}
-          class="text-xs text-muted-foreground"
+          class="text-caption text-muted-foreground"
         />
       </span>
       <Badge variant="danger">Blocked</Badge>
@@ -270,7 +270,7 @@ function ClientDetail(props: { chosen: ChosenClient }) {
   return (
     <Sections>
       <div>
-        <h2 class="text-xl/7 font-semibold">
+        <h2 class="text-title font-semibold">
           <bdi class="block text-left wrap-anywhere">{clientName(client())}</bdi>
         </h2>
         <p class="text-muted-foreground">
@@ -291,7 +291,7 @@ function ClientDetail(props: { chosen: ChosenClient }) {
               <Button
                 variant="text"
                 data-opener="unit"
-                class="-my-0.5 min-w-0 shrink text-right wrap-anywhere whitespace-normal pointer-coarse:-my-3.5"
+                class="-my-px min-w-0 shrink text-right wrap-anywhere whitespace-normal pointer-coarse:-my-3"
                 onClick={() => deco.push({ screen: "units", item: unitKey(it()) })}
               >
                 <bdi>{unitTitle(it().nickname, it().main)}</bdi>

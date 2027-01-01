@@ -53,7 +53,7 @@ export function Connection() {
 
 function Heading(props: { text: string }) {
   return (
-    <h2 class="text-xl/7 font-semibold">
+    <h2 class="text-title font-semibold">
       <bdi class="block text-left wrap-anywhere">{props.text}</bdi>
     </h2>
   )
@@ -159,7 +159,7 @@ function SignIn() {
           readOnly={busy()}
           focusFirst={locked()}
         />
-        <p class="text-[0.8125rem]/[1.125rem] text-muted-foreground">{help()}</p>
+        <p class="text-caption text-muted-foreground">{help()}</p>
         <div class="flex flex-wrap gap-2">
           <Button type="submit" disabled={busy()} focusableWhenDisabled class="min-w-28 pointer-coarse:min-w-28">
             {busy() ? "Connecting…" : state() === "unreachable" ? "Try again" : "Connect"}
@@ -294,7 +294,7 @@ function Fingerprint(props: { label: string; value: string }) {
   let value!: HTMLElement
   return (
     <Row label={props.label}>
-      <span ref={value} class="min-w-0 font-mono text-xs/5 wrap-anywhere">
+      <span ref={value} class="min-w-0 font-mono text-caption/(--text-body--line-height) wrap-anywhere">
         {props.value || "Not reported"}
       </span>
       <Show when={props.value}>
@@ -317,7 +317,7 @@ function Refresh() {
       <div class="flex min-h-11 flex-wrap items-center justify-between gap-x-6 gap-y-2 py-2">
         <div>
           <p class="font-medium">Auto-refresh</p>
-          <p class="text-xs text-muted-foreground">Runs only while Deco is on screen.</p>
+          <p class="text-caption text-muted-foreground">Runs only while Deco is on screen.</p>
         </div>
         <Segments
           label="Auto-refresh"

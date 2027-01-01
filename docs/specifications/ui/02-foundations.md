@@ -188,22 +188,24 @@ Computed with the WCAG 2.x formula from the hex values above. Text needs 4.5:1. 
 
 - Family: `"Geist Variable", system-ui, "Segoe UI", "Noto Sans", sans-serif`, from the bundled `@fontsource-variable/geist`. It has no Arabic, Hebrew or CJK glyphs, so such names use the system font. That is expected.
 - Monospace is used only for SSH fingerprints and the call log: `ui-monospace, "SF Mono", Consolas, "DejaVu Sans Mono", monospace`.
-- Numbers in rows, tables and the clock use `font-variant-numeric: tabular-nums`. Large metrics do not (tabular "1" looks wide at 36px); they reserve a 144px minimum width instead.
+- Digits are `tabular-nums` everywhere, so that addresses and times stay easy to read and compare: proportional, `192.168.68.1` in Geist looks like `192168.681`. Large numbers are the exception (tabular "1" looks wide at 36px); they reserve a 144px minimum width instead.
 - Never use letter-spacing or all capitals for labels.
 
-| Token | Size / line | Weight | Tailwind | Use |
-|---|---|---|---|---|
-| display | 36 / 40 (44 / 48 from 1200px) | 400 | `text-[36px]/10 wide:text-[44px]/12` | Metric number |
-| display-unit | 16 / 24 | 400 | `text-base` | Metric unit |
-| title | 20 / 28 | 600 | `text-xl font-semibold` | Page title, detail pane name |
-| verdict | 17 / 24 | 600 | `text-[17px]/6 font-semibold` | Overview sentence |
-| app | 15 / 20 | 600 | `text-[15px]/5 font-semibold` | App name in the sidebar |
-| body | 14 / 20 | 400, 500 for row labels and names | `text-sm` | Default |
-| section | 13 / 20 | 600 | `text-[13px]/5 font-semibold` | Section heading |
-| small | 13 / 18 | 400 | `text-[13px]/[18px]` | Status bar, metric label, banner body |
-| caption | 12 / 16 | 400, 500 for nav group labels | `text-xs` | Second lines, badges, rates in rows |
+Six sizes, each with one job. They are theme variables in `src/index.css`, so the Tailwind class has the name of the role: `text-body`. Do not write a size in a component, and add a new role to `cn` in `src/lib/utils.ts` too.
 
-Nothing is smaller than 12px.
+| Role | Size / line | On phones | Weight | Use |
+|---|---|---|---|---|
+| display | 36 / 40 (44 / 48 from 1200px) | same | 400 | Metric number |
+| figure | 24 / 32 | same | 400 | Number in a detail pane |
+| title | 22 / 28 | same | 600 | Page title, name in a detail pane, heading of a form |
+| heading | 17 / 24 | 18 / 24 | 600 | Section heading, Overview sentence, dialog title, app name |
+| body | 15 / 22 | 16 / 24 | 400, 500 for row labels and names, 600 for the chosen one | Default: rows, tables, buttons, fields, every sentence, units of large numbers |
+| caption | 13 / 18 | 14 / 20 | 400, 500 for group labels and badges, 600 for names in the map | Second lines, labels of numbers, rates in rows, status bar, help under a field, call log |
+
+- A heading is always larger than the rows below it, and bolder than their labels.
+- "On phones" means the phone layout with `pointer: coarse`. Tablets keep the normal sizes, because their list and detail share the width. Text in a field is 16px on every touch screen, because iOS zooms the page for anything smaller.
+- Nothing is smaller than 13px.
+- Sentences are at most `max-w-prose` (65ch) wide. Headings use `text-wrap: balance`, paragraphs `pretty`.
 
 ## Spacing
 

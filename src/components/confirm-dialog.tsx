@@ -38,7 +38,7 @@ export function ConfirmDialog(props: {
     >
       <AlertDialogBackdrop class="fixed inset-0 bg-black/50" />
       <AlertDialogContent class="fixed inset-0 m-auto h-fit max-h-[calc(100dvh-2rem)] w-[min(25rem,calc(100vw-2rem))] overflow-y-auto rounded-xl border border-border bg-popover p-6 text-popover-foreground shadow-elevation">
-        <AlertDialogTitle class="text-base font-semibold">{props.title}</AlertDialogTitle>
+        <AlertDialogTitle class="text-heading font-semibold">{props.title}</AlertDialogTitle>
         <AlertDialogDescription class="mt-2 text-muted-foreground">{props.text}</AlertDialogDescription>
         <div class="mt-6 flex justify-end gap-2 max-[37.5rem]:flex-col-reverse">
           <AlertDialogClose render={answer("outline")}>Cancel</AlertDialogClose>

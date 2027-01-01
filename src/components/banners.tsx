@@ -139,7 +139,7 @@ function Banner(props: {
       class={["mt-3 flex flex-col gap-3 rounded-lg px-4 py-3 pane:flex-row pane:items-center", SURFACE[props.tone]]}
     >
       <div class="flex min-w-0 flex-1 gap-3">
-        <span class={["pt-0.5", INK[props.tone]]}>
+        <span class={["pt-[calc((1lh-1rem)/2)]", INK[props.tone]]}>
           <Switch fallback={<IconWarning size={16} />}>
             <Match when={props.locked}>
               <IconLock size={16} />
@@ -154,7 +154,7 @@ function Banner(props: {
         </span>
         <div class="min-w-0">
           <p class="font-semibold">{props.title}</p>
-          <p class="text-[0.8125rem]/[1.125rem] wrap-anywhere">{props.text}</p>
+          <p class="max-w-prose wrap-anywhere">{props.text}</p>
         </div>
       </div>
       <Show when={props.actions?.length}>

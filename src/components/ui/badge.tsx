@@ -24,7 +24,7 @@ type PolymorphicProps<T extends ValidComponent, P> = Omit<
 
 // Looks: docs/specifications/ui/04-components.md, C-06.
 const badgeVariants = cva(
-  "inline-block h-5 max-w-60 shrink-0 truncate rounded-full border border-transparent px-2 text-xs/[18px] font-medium",
+  "inline-block h-5.5 max-w-60 shrink-0 truncate rounded-full border border-transparent px-2 text-caption/5 font-medium",
   {
     variants: {
       variant: {

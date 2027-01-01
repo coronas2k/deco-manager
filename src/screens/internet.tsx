@@ -19,7 +19,7 @@ export function Internet() {
     <Sections>
       <Values title="Connection">
         <Row label="Status">
-          <StatusDot tone={deco.view().outdated ? "idle" : status()[0]} class="mt-1.5" />
+          <StatusDot tone={deco.view().outdated ? "idle" : status()[0]} class="mt-[calc((1lh-0.5rem)/2)]" />
           <span>{status()[1]}</span>
         </Row>
         <ValueRow label="WAN" value={snap().wan} copy={addressIn(snap().wan)} />
@@ -54,7 +54,7 @@ function SpeedTest(props: { snapshot: UiSnapshot }) {
         title="Last speed test"
         action={
           <Show when={state() === "done"}>
-            <span class="text-xs text-muted-foreground">{formatTimestamp(props.snapshot.speed_when_unix)}</span>
+            <span class="text-caption text-muted-foreground">{formatTimestamp(props.snapshot.speed_when_unix)}</span>
           </Show>
         }
       />
@@ -65,7 +65,7 @@ function SpeedTest(props: { snapshot: UiSnapshot }) {
             <>
               <p class="text-muted-foreground">{state() === "none" ? "No result" : "Not reported"}</p>
               <Show when={state() === "none"}>
-                <p class="text-xs text-muted-foreground">Run a speed test in the TP-Link Deco app.</p>
+                <p class="text-caption text-muted-foreground">Run a speed test in the TP-Link Deco app.</p>
               </Show>
             </>
           }
@@ -81,7 +81,7 @@ function SpeedTest(props: { snapshot: UiSnapshot }) {
             </Show>
           </Figures>
           <Show when={props.snapshot.speedtest_label}>
-            <p class="mt-2 text-xs text-muted-foreground">Download result: {props.snapshot.speedtest_label}</p>
+            <p class="mt-2 text-caption text-muted-foreground">Download result: {props.snapshot.speedtest_label}</p>
           </Show>
         </Show>
       </div>

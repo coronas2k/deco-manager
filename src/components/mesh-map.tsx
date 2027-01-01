@@ -123,7 +123,7 @@ function UnitNode(props: MapProps & { node: MeshNode; pitch: number }) {
         <span class={[CIRCLE, "group-hover:bg-accent group-active:bg-accent"]}>
           <IconDeco size={22} />
           <Show when={clients() !== null}>
-            <span class="absolute -top-1.5 -right-2 min-w-5 rounded-full bg-accent px-1 text-xs/5 font-medium ring-2 ring-background">
+            <span class="absolute -top-1.5 -right-2 min-w-5 rounded-full bg-accent px-1 text-caption/5 font-medium ring-2 ring-background">
               {clients()}
             </span>
           </Show>
@@ -145,8 +145,8 @@ function UnitNode(props: MapProps & { node: MeshNode; pitch: number }) {
 function Labels(props: { name: string; caption: string }) {
   return (
     <span class="block w-full">
-      <RouterText text={props.name} class="text-center text-[0.8125rem]/[1.125rem] font-semibold" />
-      <span class="block truncate text-xs text-muted-foreground">{props.caption}</span>
+      <RouterText text={props.name} class="text-center text-caption font-semibold" />
+      <span class="block truncate text-caption text-muted-foreground">{props.caption}</span>
     </span>
   )
 }

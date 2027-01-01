@@ -69,7 +69,7 @@ function AllRow() {
       <IconDeco class="text-muted-foreground" />
       <span class="min-w-0 flex-1">
         <span class="block font-medium group-aria-selected:font-semibold">All Decos</span>
-        <span class="block text-xs text-muted-foreground">{unitsSummary(deco.snapshot())}</span>
+        <span class="block text-caption text-muted-foreground">{unitsSummary(deco.snapshot())}</span>
       </span>
     </>
   )
@@ -82,10 +82,11 @@ function UnitRow(props: { unit: UiUnit }) {
     <>
       <IconDeco class={["text-muted-foreground", INDENT[Math.min(props.unit.depth, INDENT.length - 1)]].join(" ")} />
       <span class="min-w-0 flex-1">
-        <span class="flex items-center gap-2">
+        {/* As in the list of clients: a badge never takes the room of the name. */}
+        <span class="flex flex-wrap items-center gap-x-2 gap-y-0.5">
           <RouterText
             text={unitTitle(props.unit.nickname, props.unit.main)}
-            class={["font-medium group-aria-selected:font-semibold", !props.unit.online && "text-muted-foreground"]
+            class={["max-w-max min-w-0 flex-[1_1_5rem] font-medium group-aria-selected:font-semibold", !props.unit.online && "text-muted-foreground"]
               .filter(Boolean)
               .join(" ")}
           />
@@ -98,7 +99,7 @@ function UnitRow(props: { unit: UiUnit }) {
         </span>
         <RouterText
           text={[props.unit.model, props.unit.ip].filter(Boolean).join(" · ") || "Not reported"}
-          class="text-xs text-muted-foreground"
+          class="text-caption text-muted-foreground"
         />
       </span>
       <Show when={props.unit.online}>
@@ -130,7 +131,7 @@ function UnitDetail(props: { unit: UiUnit }) {
   return (
     <Sections>
       <div>
-        <h2 class="text-xl/7 font-semibold">
+        <h2 class="text-title font-semibold">
           <bdi class="block text-left wrap-anywhere">{unitTitle(props.unit.nickname, props.unit.main)}</bdi>
         </h2>
         <p class="text-muted-foreground">
@@ -157,7 +158,7 @@ function UnitDetail(props: { unit: UiUnit }) {
             <Button
               variant="text"
               data-opener="show-clients"
-              class="-my-0.5 pointer-coarse:-my-3.5"
+              class="-my-px pointer-coarse:-my-3"
               onClick={() => deco.openClientsOf(props.unit.mac)}
             >
               Show clients
@@ -185,7 +186,7 @@ function AllDetail() {
   const snap = useDeco().snapshot
   return (
     <Sections>
-      <h2 class="text-xl/7 font-semibold">All Decos</h2>
+      <h2 class="text-title font-semibold">All Decos</h2>
       <Values title="Mesh">
         <ValueRow label="Wireless backhaul" value={snap().wireless_link} />
         <SettingRow setting="night_mode" value={snap().led_schedule} />

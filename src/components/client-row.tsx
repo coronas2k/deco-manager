@@ -19,7 +19,7 @@ export function ClientRow(props: { client: UiClient; unitName: string; onOpen: (
         <Dynamic component={clientIcon(props.client.kind)} class="text-muted-foreground" />
         <span class="min-w-0 flex-1">
           <RouterText text={props.client.name || "Unknown device"} class="font-medium" />
-          <RouterText text={link() || "Not reported"} class="text-xs text-muted-foreground" />
+          <RouterText text={link() || "Not reported"} class="text-caption text-muted-foreground" />
         </span>
         <Rates down={props.client.down_kbps} up={props.client.up_kbps} />
       </button>

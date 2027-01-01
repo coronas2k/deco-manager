@@ -26,7 +26,7 @@ const TooltipContent = (props: TooltipContentProps) => {
     <>
       <TooltipPrimitive.TooltipContent
         class={cn(
-          "z-50 w-fit max-w-xs rounded-md border border-border bg-popover px-3 py-1.5 text-xs text-popover-foreground shadow-elevation",
+          "z-50 w-fit max-w-xs rounded-md border border-border bg-popover px-3 py-1.5 text-caption text-popover-foreground shadow-elevation",
           props.class
         )}
         {...others}

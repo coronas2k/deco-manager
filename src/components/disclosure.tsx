@@ -22,14 +22,17 @@ export function Disclosure(props: {
           aria-controls={id}
           onClick={() => props.onToggle()}
           class={[
-            "flex h-9 w-full items-center gap-2 rounded-md text-left text-[0.8125rem]/5 hover:bg-accent focus-visible:-outline-offset-2 active:bg-accent pointer-coarse:h-12",
+            "flex h-9 w-full items-center gap-2 rounded-md text-left hover:bg-accent focus-visible:-outline-offset-2 active:bg-accent pointer-coarse:h-12",
             props.class,
           ]}
         >
           <Show when={props.open} fallback={<IconChevronRight size={16} class="text-muted-foreground" />}>
             <IconChevronDown size={16} class="text-muted-foreground" />
           </Show>
-          <span class="font-semibold">{props.title}</span> <span class="text-muted-foreground">{props.note}</span>
+          <span>
+            <span class="text-heading font-semibold">{props.title}</span>{" "}
+            <span class="ml-1 text-muted-foreground">{props.note}</span>
+          </span>
         </button>
       </h2>
       <div id={id}>

@@ -18,7 +18,7 @@ export function Field(props: { label: string; for: string; errorId: string; erro
       </label>
       {props.children}
       <Show when={props.error}>
-        <p id={props.errorId} class="mt-1 text-[0.8125rem]/[1.125rem] text-destructive">
+        <p id={props.errorId} class="mt-1 text-caption text-destructive">
           {props.error}
         </p>
       </Show>
@@ -167,7 +167,7 @@ export function SelectField(props: {
       title={props.label}
       onChange={(event) => props.onChange(event.currentTarget.value)}
       class={cn(
-        "h-8 min-w-0 rounded-md border border-input bg-background px-2 text-[0.8125rem] text-foreground text-ellipsis pointer-coarse:h-12 pointer-coarse:text-base",
+        "h-8 min-w-0 rounded-md border border-input bg-background px-2 text-foreground text-ellipsis pointer-coarse:h-12 pointer-coarse:text-base",
         props.class,
       )}
     >

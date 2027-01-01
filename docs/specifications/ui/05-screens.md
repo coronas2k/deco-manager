@@ -59,7 +59,7 @@ Mode                                                                   AP
 
 Source order is: summary block, Online clients, Details. The wide layout places the clients block in the second column, spanning both rows, so reading order and focus order stay the same.
 
-**Verdict** (17px, dot 10px). First match wins.
+**Verdict** (heading, dot 10px). First match wins.
 
 | Condition | Dot | Sentence |
 |---|---|---|

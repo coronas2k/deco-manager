@@ -97,7 +97,7 @@ export function SettingRow(props: { setting: Setting; value: string }) {
 }
 
 function Caption(props: { text: string }) {
-  return <p class="text-xs text-muted-foreground">{props.text}</p>
+  return <p class="max-w-prose text-caption text-muted-foreground">{props.text}</p>
 }
 
 function Result(props: { change: SettingChange; label: string; onChecked: () => void }) {
@@ -126,9 +126,9 @@ function Result(props: { change: SettingChange; label: string; onChecked: () => 
 function Values(props: { label: string; text: string }) {
   return (
     <div class="min-w-0">
-      <p class="mb-1 text-xs text-muted-foreground">{props.label}</p>
+      <p class="mb-1 text-caption text-muted-foreground">{props.label}</p>
       <ScrollRegion label={props.label} class="max-h-80 overflow-auto rounded-md border border-border">
-        <pre class="p-3 font-mono text-xs/4">{props.text}</pre>
+        <pre class="p-3 font-mono text-caption">{props.text}</pre>
       </ScrollRegion>
     </div>
   )

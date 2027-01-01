@@ -26,7 +26,7 @@ export function CallLog() {
     >
       <Show when={lines().length > 0} fallback={<EmptyLine text="No TMP calls recorded yet." />}>
         <ScrollRegion label="TMP call log" class="max-h-80 overflow-auto overscroll-contain rounded-md border border-border">
-          <table ref={table} class="w-full border-spacing-0 text-left font-mono text-xs/4">
+          <table ref={table} class="w-full border-spacing-0 text-left font-mono text-caption">
             <thead class="sr-only">
               <tr>
                 <th scope="col">Time</th>

@@ -28,7 +28,7 @@ function Summary() {
       <div class="flex gap-3">
         <StatusDot tone={answer().tone} class="mt-[0.4375rem] size-2.5" />
         <div class="min-w-0">
-          <p class="text-[1.0625rem]/6 font-semibold">{answer().text}</p>
+          <p class="text-heading font-semibold">{answer().text}</p>
           <p class="text-muted-foreground">{summary(snap()).join(" · ")}</p>
         </div>
       </div>
@@ -37,7 +37,7 @@ function Summary() {
           <Metric label="Download" kbps={rates().down} />
           <Metric label="Upload" kbps={rates().up} />
         </dl>
-        <p class="pb-1 text-xs text-muted-foreground">
+        <p class="pb-1 text-caption text-muted-foreground">
           {deco.view().outdated ? `Main Deco, at ${deco.view().time}` : "Main Deco, now"}
         </p>
       </div>

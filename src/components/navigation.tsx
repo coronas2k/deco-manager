@@ -63,7 +63,7 @@ function ItemBadge(props: { id: ScreenId; small: boolean }) {
   return (
     <>
       <Show when={count() > 0}>
-        <Show when={props.small} fallback={<span class="ml-auto text-xs font-semibold">{count() > 99 ? "99+" : count()}</span>}>
+        <Show when={props.small} fallback={<span class="ml-auto text-caption font-semibold">{count() > 99 ? "99+" : count()}</span>}>
           <StatusDot tone="warn" class={place()} />
         </Show>
       </Show>
@@ -81,7 +81,7 @@ export function Sidebar() {
           <IconDeco size={14} />
         </span>
         <Show when={!deco.rail()}>
-          <span class="text-[0.9375rem]/5 font-semibold">Deco</span>
+          <span class="text-heading font-semibold">Deco</span>
         </Show>
       </div>
       <nav aria-label="Main" class="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-2">
@@ -89,7 +89,7 @@ export function Sidebar() {
           {(group) => (
             <>
               <Show when={group.label && !deco.rail()}>
-                <h2 class="px-5 pt-3 pb-1 text-xs font-medium text-muted-foreground">{group.label}</h2>
+                <h2 class="px-5 pt-3 pb-1 text-caption font-medium text-muted-foreground">{group.label}</h2>
               </Show>
               <For each={group.items}>{(item) => <NavItem id={item.id} label={item.label} />}</For>
             </>
@@ -157,7 +157,7 @@ function Account() {
   const deco = useDeco()
   const host = () => deco.snapshot().host || deco.login()?.host
   return (
-    <div class="px-3 pb-2 text-xs text-muted-foreground">
+    <div class="px-3 pb-2 text-caption text-muted-foreground">
       <Show when={host()}>{(text) => <p class="truncate" title={text()}>{text()}</p>}</Show>
       <Show when={deco.login()?.email}>{(text) => <p class="truncate" title={text()}>{text()}</p>}</Show>
     </div>
@@ -216,7 +216,7 @@ export function BottomBar() {
               aria-current={current() ? "page" : undefined}
               onClick={() => deco.chooseTab(tab.id)}
               class={[
-                "relative flex h-14 flex-1 flex-col items-center justify-center gap-1 text-xs focus-visible:-outline-offset-2 active:bg-accent",
+                "relative flex h-14 flex-1 flex-col items-center justify-center gap-1 text-caption focus-visible:-outline-offset-2 active:bg-accent",
                 current()
                   ? "marker font-semibold before:inset-x-6 before:top-0 before:h-[3px]"
                   : "text-muted-foreground",
@@ -247,7 +247,7 @@ export function MoreList() {
         {(group) => (
           <section>
             <Show when={group.label}>
-              <h2 class="pt-5 pb-1 text-xs font-medium text-muted-foreground">{group.label}</h2>
+              <h2 class="pt-5 pb-1 text-caption font-medium text-muted-foreground">{group.label}</h2>
             </Show>
             <ul>
               <For each={group.items.filter((item) => inMore(item.id))}>

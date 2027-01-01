@@ -36,7 +36,7 @@ export function Messages() {
           <EmptyState title="No messages" text="Messages from your Deco appear here." />
         </Match>
       </Switch>
-      <p class="mt-6 text-xs text-muted-foreground">
+      <p class="mt-6 max-w-prose text-caption text-muted-foreground">
         Read-only. Approving requests stays in the Deco mobile app. Its reward-time choices are 0.5 h, 1 h, 2 h, and
         Unlimited, with 30 minutes preselected.
       </p>
@@ -56,11 +56,11 @@ function Message(props: { message: UiMessage }) {
             <Badge variant="brand">Unread</Badge>
           </Show>
         </p>
-        <span class="shrink-0 text-xs/5 text-muted-foreground">{formatTimestamp(props.message.time_unix)}</span>
+        <span class="shrink-0 text-caption/5.5 text-muted-foreground">{formatTimestamp(props.message.time_unix)}</span>
       </div>
       <Show when={props.message.detail.trim()}>
         {(detail) => (
-          <p class="text-[0.8125rem]/[1.125rem] text-muted-foreground">
+          <p class="mt-1 max-w-prose text-muted-foreground">
             <bdi class="block text-left wrap-anywhere">{detail()}</bdi>
           </p>
         )}

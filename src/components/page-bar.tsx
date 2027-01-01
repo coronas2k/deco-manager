@@ -13,7 +13,7 @@ export function PageBar() {
         <BackButton />
       </Show>
       <div class="min-w-0 flex-1">
-        <h1 tabindex="-1" class={["truncate font-semibold", deco.phone() ? "text-xl/6" : "text-xl/7"]}>
+        <h1 tabindex="-1" class={["truncate font-semibold", deco.phone() ? "text-title/6" : "text-title"]}>
           {deco.title()}
         </h1>
         <Show when={deco.phone()}>
@@ -38,11 +38,11 @@ function Status() {
   const deco = useDeco()
   const time = () => deco.view().time
   return (
-    <div class="flex items-center gap-2 text-[0.8125rem]/[1.125rem]" data-testid="connection-status">
+    <div class="flex items-center gap-2 text-caption" data-testid="connection-status">
       <StatusDot tone={deco.view().tone} />
       <span class="shrink-0">{deco.view().word}</span>
       <Show when={time()}>
-        <span class="truncate text-muted-foreground tabular-nums">{deco.phone() ? `· ${time()}` : `Updated ${time()}`}</span>
+        <span class="truncate text-muted-foreground">{deco.phone() ? `· ${time()}` : `Updated ${time()}`}</span>
       </Show>
     </div>
   )

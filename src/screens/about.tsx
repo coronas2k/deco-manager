@@ -24,7 +24,7 @@ export function About() {
           }
         />
       </Values>
-      <p class="text-muted-foreground">
+      <p class="max-w-prose text-muted-foreground">
         Deco shows information from your router. It changes only the settings listed under Writes, and only when you use
         their switch.
       </p>
