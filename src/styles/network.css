@@ -22,9 +22,11 @@
   }
 }
 .figures {
-  display: flex;
-  gap: 32px;
   margin-left: auto;
+  dl {
+    display: flex;
+    gap: 32px;
+  }
   dt {
     color: var(--muted-foreground);
     font-size: var(--text-caption);
@@ -36,6 +38,9 @@
     letter-spacing: -0.01em;
     white-space: nowrap;
   }
+}
+.past .figures dd {
+  color: var(--muted-foreground);
 }
 .under {
   display: flex;
@@ -91,7 +96,9 @@ button[aria-pressed="true"] > .node {
 
 .columns {
   position: relative;
-  display: flex;
+  > ul:first-of-type {
+    display: flex;
+  }
 }
 .wires {
   position: absolute;
@@ -136,6 +143,12 @@ button[aria-pressed="true"] > .node {
   position: relative;
   flex: none;
   padding-top: calc(48px + var(--rise));
+  &[data-deco] {
+    width: var(--column);
+  }
+  &[data-deco] + & {
+    margin-left: var(--gap);
+  }
 }
 .column-head {
   display: block;
@@ -204,6 +217,9 @@ button[aria-pressed="true"] > .node {
     text-align: right;
     white-space: nowrap;
   }
+  .up {
+    text-align: right;
+  }
   /* Its share of the busiest device. */
   i {
     position: absolute;
@@ -244,6 +260,19 @@ li:first-child > .device::before {
   color: var(--muted-foreground);
   &::after {
     display: none;
+  }
+}
+/* Devices without a known Deco: the same rows in columns of the same width, without the lines of a Deco. */
+.loose {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(var(--column), 280px), 1fr));
+  column-gap: var(--gap);
+  .device {
+    width: 100%;
+    margin-left: 0;
+    &::before {
+      display: none;
+    }
   }
 }
 .past .device {
@@ -359,6 +388,12 @@ li:first-child > .device::before {
       margin-left: 10px;
     }
   }
+  &[data-quiet] {
+    b,
+    .down {
+      color: var(--muted-foreground);
+    }
+  }
   &[data-dim] {
     > :not(.name),
     .name > b,
@@ -434,8 +469,10 @@ li:first-child > .device::before {
     margin-bottom: 16px;
   }
   .figures {
-    gap: 28px;
     margin: 0;
+    dl {
+      gap: 28px;
+    }
   }
   .tree-row {
     grid-template-columns: minmax(0, 1fr) auto;

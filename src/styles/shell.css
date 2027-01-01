@@ -144,6 +144,7 @@
     font-weight: 400;
   }
   .value {
+    margin-left: auto;
     color: var(--muted-foreground);
     overflow-wrap: anywhere;
     text-align: right;
@@ -216,7 +217,7 @@ button.row {
   .stage {
     padding: 6px max(16px, env(safe-area-inset-right)) 24px max(16px, env(safe-area-inset-left));
   }
-  .panel {
+  .panel[data-over] {
     left: 0;
     width: auto;
     padding: 12px max(16px, env(safe-area-inset-right)) 24px max(16px, env(safe-area-inset-left));
