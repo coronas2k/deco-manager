@@ -205,7 +205,7 @@ Applies up to 720px width, or under 480px height (a phone on its side). A deskto
 
 | Region | Rule |
 |---|---|
-| Page bar | 54px plus the top safe area: app name, Find as an icon, the connection button without the time, Refresh. Under 360px the app name is left out, so that "Server not reachable" fits. No Pause: it is in the Connection panel |
+| Page bar | 54px plus the top safe area: app name, Find as an icon, the connection button without the time, Refresh. Under 360px the app name is left out, so that "Server not reachable" fits. With larger text the status takes a second line. No Pause: it is in the Connection panel |
 | Strip | A rounded box inside the page, its button at full width below the text |
 | Content | One column, 16px side padding on every page, in the panel and on the pages without a menu. The only part that scrolls |
 | Right edge | Refresh, close and copy stand with the icon itself on the 16px edge, not with the 48px that take the press. Without Refresh, the state word ends there |

@@ -21,7 +21,6 @@ const APPEARANCES = ["system", "light", "dark"] as const
 export type Appearance = (typeof APPEARANCES)[number]
 
 const AUTO_REFRESH = ["on", "off"] as const
-export type AutoRefresh = (typeof AUTO_REFRESH)[number]
 
 // In a browser the server takes care of the session: it knows all pages.
 const phoneSystem = !onWeb && isPhoneSystem(navigator.userAgent, navigator.maxTouchPoints)

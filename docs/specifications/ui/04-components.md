@@ -285,7 +285,7 @@ Auto-refresh in the Connection panel looks the same, but is not a router setting
 
 ## C-24 Panel
 
-`<aside>` named after its `<h2>`. Title 17/24, a muted line below it, a close button named "Close", then ValueRows. Opening it moves no focus on computers; on phones the focus goes to the title. Escape and the close button close it and return the focus to the button that opened it. It has its own scroll position, which starts at the top for each new item. Refresh changes its values in place.
+`<aside>` named after its `<h2>`. Title 17/24, a muted line below it, a close button named "Close", then ValueRows. Opening it moves no focus on computers; on phones the focus goes to the title. Escape and the close button close it, but while a menu or Find is open, Escape closes only that. Both return the focus to the button that opened it. It has its own scroll position, which starts at the top for each new item. Refresh changes its values in place.
 
 ## C-25 Find
 
@@ -331,4 +331,4 @@ A small button that opens a menu: the four filters of [Devices](05-screens.md#de
 
 - Entries of a filter are `menuitemcheckbox`: the menu stays open, so that several can be chosen, and the page behind it follows at once. Entries of Sort are `menuitemradio` and close it.
 - Enter, Space or Down opens the menu, Up and Down move, Space chooses, Escape closes it. Closing returns the focus to the pill. Each pill is a Tab stop.
-- The four filters stand in a `role="group"` named "Filter devices", 6px apart.
+- The four filters stand in a `role="group"` named "Filter devices", 6px apart. On phones they fill one line, and a chosen pill shortens its text for that; they take a second line only with larger text.

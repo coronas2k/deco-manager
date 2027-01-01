@@ -313,9 +313,9 @@ There is no button that starts a speed test.
 | Reported, empty | "None" | no |
 | Not reported | "Not reported" | no |
 
-**A list page**: Back, the label as title, the count below it, then the entries as a table (C-17). Parental profiles and the two device lists are short enough for a phone; the others scroll sideways in their own region.
+**A list page**: Back, the label as title, the count below it ("1 entry", "4 entries", "None", "Not reported"), then the entries as a table (C-17). Parental profiles and the two device lists are short enough for a phone; the others scroll sideways in their own region.
 
-**Changes.** The labels above replace the longer ones in `src/lib/settings.ts`: "Night mode for the lights", "Fast roaming", "Beamforming", "Client isolation", "UPnP", "SIP helper". Fast roaming and Beamforming ask first (C-21): "Wi-Fi drops for a short time for every wireless device, also for this one if it uses Wi-Fi. They connect again by themselves."
+**Changes.** The names of the switches are in `src/lib/setting-names.ts`: "Night mode for the lights", "Fast roaming", "Beamforming", "Client isolation", "UPnP", "SIP helper". Fast roaming and Beamforming ask first (C-21): "Wi-Fi drops for a short time for every wireless device, also for this one if it uses Wi-Fi. They connect again by themselves."
 
 ## Messages
 

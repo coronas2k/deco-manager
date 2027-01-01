@@ -17,12 +17,6 @@ export function speedLabel(kbps: number | null): string {
   return kbps ? rateLabel(kbps) : "--"
 }
 
-export function speedTestLabel(down: number | null, up: number | null, whenUnix: number | null): string {
-  if (!down && !up) return "No result"
-  const when = formatTimestamp(whenUnix)
-  return [`Down ${speedLabel(down)}`, `Up ${speedLabel(up)}`, when].filter(Boolean).join(" · ")
-}
-
 function percentLabel(percent: number | null): string | null {
   if (percent === null || !Number.isFinite(percent) || percent < 0 || percent > 100) return null
   return `${Math.round(percent)}%`
@@ -34,13 +28,6 @@ export const cpuLabel = percentLabel
 /** The snapshot holds the memory in use as a fraction. */
 export function memoryLabel(mem: number | null): string | null {
   return percentLabel(mem !== null && mem <= 1 ? mem * 100 : mem)
-}
-
-export function resourceLabel(cpu: number | null, mem: number | null): string {
-  const missing = "Not reported"
-  const c = cpuLabel(cpu) ?? missing
-  const m = memoryLabel(mem) ?? missing
-  return c === m && c === missing ? c : `${c} / ${m}`
 }
 
 /** The address inside a text such as "Dynamic IP · 203.0.113.42". Empty when there is none. */
@@ -117,11 +104,6 @@ export function isPrivateMac(mac: string): boolean {
   if (hex.length !== 12) return false
   const firstOctet = Number.parseInt(hex.slice(0, 2), 16)
   return (firstOctet & 0x02) !== 0 && (firstOctet & 0x01) === 0
-}
-
-export function unitTitle(nickname: string, main: boolean): string {
-  if (nickname.trim()) return nickname
-  return main ? "Main Deco" : "Deco satellite"
 }
 
 const timestamp = new Intl.DateTimeFormat(undefined, {

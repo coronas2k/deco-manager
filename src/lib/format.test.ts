@@ -4,12 +4,11 @@ import {
   connLabel,
   cpuLabel,
   formatTimestamp,
+  isPrivateMac,
+  kindLabel,
   memoryLabel,
   rateLabel,
   readTime,
-  resourceLabel,
-  speedTestLabel,
-  unitTitle,
 } from "./format"
 
 describe("rateLabel", () => {
@@ -28,35 +27,7 @@ describe("rateLabel", () => {
   ])("%d is %s", (kbps, text) => expect(rateLabel(kbps)).toBe(text))
 })
 
-describe("speedTestLabel", () => {
-  it("uses the rate format and marks a missing direction", () => {
-    expect(speedTestLabel(942_000, 419_000, null)).toBe("Down 942 Mbps · Up 419 Mbps")
-    expect(speedTestLabel(942_000, 0, null)).toBe("Down 942 Mbps · Up --")
-    expect(speedTestLabel(942_000, 419_000, 1797705000)).toBe(
-      `Down 942 Mbps · Up 419 Mbps · ${formatTimestamp(1797705000)}`,
-    )
-  })
-  it("says when there is no result", () => {
-    expect(speedTestLabel(null, null, 1797705000)).toBe("No result")
-    expect(speedTestLabel(0, 0, null)).toBe("No result")
-  })
-})
-
-describe("resourceLabel", () => {
-  it("reads the CPU as a percentage and memory as a fraction", () => {
-    expect(resourceLabel(14, 0.5)).toBe("14% / 50%")
-    expect(resourceLabel(1, 1)).toBe("1% / 100%")
-    expect(resourceLabel(0, 62)).toBe("0% / 62%")
-  })
-  it("says what is unknown", () => {
-    expect(resourceLabel(null, null)).toBe("Not reported")
-    expect(resourceLabel(14, null)).toBe("14% / Not reported")
-    expect(resourceLabel(null, 0.5)).toBe("Not reported / 50%")
-    expect(resourceLabel(140, -1)).toBe("Not reported")
-  })
-})
-
-it("names links and units", () => {
+it("names links", () => {
   expect(["band2_4", "band5_1", "band6_2", "mlo", "wired", "other"].map(connLabel)).toEqual([
     "2.4 GHz",
     "5 GHz",
@@ -65,9 +36,6 @@ it("names links and units", () => {
     "Wired",
     "other",
   ])
-  expect(unitTitle("Study", false)).toBe("Study")
-  expect(unitTitle(" ", true)).toBe("Main Deco")
-  expect(unitTitle("", false)).toBe("Deco satellite")
 })
 
 it("adds the date to a time that is not from today", () => {
@@ -95,4 +63,22 @@ describe("addressIn", () => {
     ["Off", ""],
     ["", ""],
   ])("finds %s", (text, address) => expect(addressIn(text)).toBe(address))
+})
+
+it("names client types", () => {
+  expect(["phone", "SMART_TV", "game-console", "desktop", "", "door_bell"].map(kindLabel)).toEqual([
+    "Phone",
+    "TV",
+    "Game console",
+    "PC",
+    "",
+    "door bell",
+  ])
+})
+
+it("knows a private address", () => {
+  expect(isPrivateMac("A6:11:22:33:44:55")).toBe(true)
+  expect(isPrivateMac("a4-11-22-33-44-55")).toBe(false)
+  expect(isPrivateMac("03:11:22:33:44:55")).toBe(false)
+  expect(isPrivateMac("A6:11")).toBe(false)
 })

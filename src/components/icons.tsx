@@ -21,7 +21,6 @@ import {
   type LucideIcon,
   MonitorSmartphone,
   Network,
-  OctagonExclamationPoint,
   Pause,
   PcCase,
   Printer,
@@ -88,7 +87,6 @@ export const IconCheck = icon(Check)
 export const IconEye = icon(Eye)
 export const IconEyeOff = icon(EyeOff)
 export const IconWarning = icon(TriangleExclamationPoint)
-export const IconError = icon(OctagonExclamationPoint)
 export const IconInfo = icon(Info)
 export const IconLock = icon(Lock)
 export const IconPhone = icon(Smartphone)

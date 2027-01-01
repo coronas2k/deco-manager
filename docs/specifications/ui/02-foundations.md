@@ -236,7 +236,7 @@ Use the `@lucide/solid` package (the Solid 2 one; `lucide-solid` is for Solid 1)
 | `IconSortUp`, `IconSortDown` | The sorted column of Devices (arrows), 14px |
 | `IconCopy`, `IconCheck` | Copy, copied; `IconCheck` also marks a choice in a menu, 16px |
 | `IconEye`, `IconEyeOff` | Show and hide the typed password |
-| `IconWarning`, `IconError`, `IconInfo` | Strip and notes (triangle, octagon, circle i) |
+| `IconWarning`, `IconInfo` | Strip and notes (triangle, circle i) |
 | `IconLock` | Locked and changed-identity states |
 | `IconPhone`, `IconTablet`, `IconLaptop`, `IconComputer`, `IconPrinter`, `IconTv`, `IconGame`, `IconWatch`, `IconIot`, `IconDevice` | Client type; `IconDevice` for unknown. In the tree, in Devices and in Find |
 
