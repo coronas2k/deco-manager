@@ -74,4 +74,4 @@ The mock app decides how things look and behave. Where it is simpler than the re
 | 10 | Teal | Stays in every state, softer while the data is not live. |
 | 11 | Many devices | The flow shows the 8 busiest devices of each Deco, the others behind a count. |
 | 12 | Filters of Devices | Four pills: Deco, Type, Link, Status. Several choices in each, built from Solid UI's menu. |
-| 13 | Reference | The mock app, since 2027-01-01. Before, it was a drawing, `mockups/flow.html`. |
+| 13 | Reference | The mock app, since 2027-01-01. The drafts before it are only in the Git history. |

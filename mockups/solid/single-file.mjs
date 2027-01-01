@@ -1,4 +1,4 @@
-// Puts the built app into one file, ../flow-app.html, which opens without a server.
+// Puts the built app into one file, the mockup.html of the specification, which opens without a server.
 import { readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 
@@ -17,6 +17,6 @@ const script = html.match(/<script type="module"[^>]*src="([^"]+)"[^>]*><\/scrip
 const js = read(script[1]).replaceAll("</script", "<\\/script")
 html = html.replace(script[0], "").replace("</body>", () => `<script type="module">${js}</script></body>`)
 
-const out = join(import.meta.dirname, "..", "flow-app.html")
+const out = join(import.meta.dirname, "../../docs/specifications/ui/mockup.html")
 writeFileSync(out, html)
 console.log(`${out}: ${Math.round(html.length / 1024)} kB`)
