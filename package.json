@@ -17,6 +17,7 @@
   },
   "dependencies": {
     "@fontsource-variable/geist": "6.0.2",
+    "@fontsource-variable/geist-mono": "6.0.2",
     "@lucide/solid": "1.98.0",
     "@solid-primitives/media": "4.0.1",
     "@solid-primitives/storage": "5.0.3",

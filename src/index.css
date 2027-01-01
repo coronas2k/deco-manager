@@ -1,0 +1,200 @@
+@layer ui-sdk;
+
+/* Class names come from src/ only. Otherwise those of mockups/ would end up in the app too. */
+@import "tailwindcss" source("./");
+@import "./solid-ui.css";
+@import "@fontsource-variable/geist-mono";
+@import "./styles/shell.css" layer(components);
+@import "./styles/network.css" layer(components);
+@import "./styles/devices.css" layer(components);
+@import "./styles/settings.css" layer(components);
+@import "./styles/log.css" layer(components);
+@import "./styles/gate.css" layer(components);
+
+/* Values: docs/specifications/ui/02-foundations.md */
+
+:root {
+  --radius: 0.625rem;
+  --background: #ffffff;
+  --foreground: #13161b;
+  --card: #ffffff;
+  --card-foreground: #13161b;
+  --popover: #ffffff;
+  --popover-foreground: #13161b;
+  --primary: #00758a;
+  --primary-foreground: #ffffff;
+  --primary-hover: #006275;
+  --secondary: #eef0f2;
+  --secondary-foreground: #13161b;
+  --muted: #f3f4f6;
+  --muted-foreground: #5a6068;
+  --accent: #eef0f2;
+  --accent-foreground: #13161b;
+  --destructive: #b3191f;
+  --border: #dfe1e4;
+  --input: #858b94;
+  --ring: #00758a;
+  --brand-text: #006778;
+  --ok: #0b6b31;
+  --warn: #8a4b00;
+  --warn-surface: #fff4e0;
+  --danger-surface: #fdecec;
+  --info-surface: #e6f8fb;
+  --idle: #767c85;
+  --map-line: #767c85;
+  /* The flow while the data is not live, and the thin lines to the devices. */
+  --flow-past: #4594a3;
+  --branch: #a9b0b9;
+  --elevation: 0 8px 24px rgb(0 0 0 / 0.14);
+  color-scheme: light;
+}
+
+.dark {
+  --background: #0e0f11;
+  --foreground: #f4f5f6;
+  --card: #0e0f11;
+  --card-foreground: #f4f5f6;
+  --popover: #1a1b1e;
+  --popover-foreground: #f4f5f6;
+  --primary: #1bcfeb;
+  --primary-foreground: #062a31;
+  --primary-hover: #5addf2;
+  --secondary: #222427;
+  --secondary-foreground: #f4f5f6;
+  --muted: #1a1b1e;
+  --muted-foreground: #a6a9b0;
+  --accent: #222427;
+  --accent-foreground: #f4f5f6;
+  --destructive: #ff7b75;
+  --border: #2d2f33;
+  --input: #6f747c;
+  --ring: #1bcfeb;
+  --brand-text: #1bcfeb;
+  --ok: #3bdc73;
+  --warn: #f5b642;
+  --warn-surface: #2b200b;
+  --danger-surface: #2f1516;
+  --info-surface: #0a2a31;
+  --idle: #81868f;
+  --map-line: #81868f;
+  --flow-past: #17899a;
+  --branch: #59616b;
+  --elevation: 0 8px 24px rgb(0 0 0 / 0.5);
+  color-scheme: dark;
+}
+
+/* The phone layout: state.ts sets the mark on the root. Not a media query, because the
+   on-screen keyboard takes height away and does not make a tablet a phone. */
+@custom-variant phone (&:where([data-phone] *));
+/* A touch screen with the layout of a computer. */
+@custom-variant tablet {
+  @media (pointer: coarse) {
+    &:where(:root:not([data-phone]) *) {
+      @slot;
+    }
+  }
+}
+/* Tailwind's own `aria-current` only knows the value "true", not "page". */
+@custom-variant current (&[aria-current]);
+
+@theme inline {
+  --font-sans: "Geist Variable", system-ui, "Segoe UI", "Noto Sans", sans-serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, monospace;
+  --color-primary-hover: var(--primary-hover);
+  --color-brand-text: var(--brand-text);
+  --color-ok: var(--ok);
+  --color-warn: var(--warn);
+  --color-warn-surface: var(--warn-surface);
+  --color-danger-surface: var(--danger-surface);
+  --color-info-surface: var(--info-surface);
+  --color-idle: var(--idle);
+  --shadow-elevation: var(--elevation);
+}
+
+/* One size per role. Uses: docs/specifications/ui/02-foundations.md, "Typography". */
+@theme {
+  --text-caption: 0.8125rem;
+  --text-caption--line-height: 1.125rem;
+  --text-body: 0.875rem;
+  --text-body--line-height: 1.25rem;
+  --text-name: 0.9375rem;
+  --text-name--line-height: 1.25rem;
+  --text-subheading: 1.0625rem;
+  --text-subheading--line-height: 1.5rem;
+  --text-heading: 1.25rem;
+  --text-heading--line-height: 1.75rem;
+  --text-title: 1.375rem;
+  --text-title--line-height: 1.75rem;
+  --text-code: 0.75rem;
+  --text-code--line-height: 1.1875rem;
+}
+
+@media (pointer: coarse) {
+  :root[data-phone] {
+    --text-body: 0.9375rem;
+    --text-body--line-height: 1.375rem;
+    --text-name: 1rem;
+    --text-name--line-height: 1.375rem;
+  }
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    @apply text-body tabular-nums;
+    overflow: hidden;
+    -webkit-tap-highlight-color: transparent;
+  }
+  h1,
+  h2 {
+    text-wrap: balance;
+    font-weight: 600;
+  }
+  p {
+    text-wrap: pretty;
+  }
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+  button,
+  nav {
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+  /* Focus lands here only to tell a screen reader where it is. */
+  [tabindex="-1"]:focus-visible {
+    outline: none;
+  }
+  ::selection {
+    background: var(--ring);
+    color: var(--background);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation: none !important;
+      transition: none !important;
+    }
+  }
+}
+
+/* A control that looks 36px high and takes presses on 48px. Keep 12px between rows of them. */
+@utility hit {
+  position: relative;
+  &::after {
+    content: "";
+    position: absolute;
+    /* 1px more than it looks, because it is measured inside the border. */
+    inset: -7px -4px;
+  }
+}

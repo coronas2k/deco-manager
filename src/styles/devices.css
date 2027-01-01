@@ -1,0 +1,241 @@
+/* The table of devices: fits every width, and is a list of two lines per device on phones. C-17, C-28. */
+
+.devices-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 12px;
+}
+.devices-count {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  white-space: nowrap;
+}
+.devices-none {
+  padding: 56px 0;
+  border-top: 1px solid var(--border);
+  text-align: center;
+}
+.sort {
+  display: none;
+}
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+  b {
+    font-weight: 600;
+  }
+}
+.devices {
+  border-collapse: collapse;
+  th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: var(--background);
+    box-shadow: inset 0 -1px var(--border);
+    button {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      height: 36px;
+      color: var(--muted-foreground);
+      font-weight: 500;
+      white-space: nowrap;
+      &:hover {
+        color: var(--foreground);
+      }
+    }
+    &[aria-sort] button {
+      color: var(--foreground);
+      svg {
+        color: var(--primary);
+      }
+    }
+  }
+  td {
+    height: 40px;
+    border-bottom: 1px solid var(--border);
+    color: var(--muted-foreground);
+  }
+  :is(th, td) + :is(th, td) {
+    padding-left: 24px;
+  }
+  .number {
+    text-align: right;
+  }
+  td.number {
+    color: var(--foreground);
+  }
+  .name {
+    width: 36%;
+    max-width: 0;
+    button {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+      min-width: 0;
+      height: 39px;
+      color: var(--foreground);
+      text-align: left;
+    }
+    svg {
+      color: var(--muted-foreground);
+    }
+    b {
+      overflow: hidden;
+      font-weight: 500;
+      text-overflow: ellipsis;
+    }
+  }
+  .also {
+    display: none;
+  }
+  tbody tr {
+    cursor: pointer;
+    &:hover b {
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+    &[data-quiet] {
+      td.number,
+      b {
+        color: var(--muted-foreground);
+      }
+      b {
+        font-weight: 400;
+      }
+    }
+    &[data-state="selected"] td {
+      background: var(--accent);
+    }
+  }
+}
+.past .devices td.number {
+  color: var(--muted-foreground);
+}
+
+@media (width < 1440px) {
+  .shell:has(.panel) .mac {
+    display: none;
+  }
+}
+@media (width < 1180px) {
+  .mac {
+    display: none;
+  }
+}
+@media (width < 900px) {
+  .devices :is(th, td) + :is(th, td) {
+    padding-left: 18px;
+  }
+}
+:where([data-phone]) {
+  .devices-head {
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 14px 8px;
+    margin-bottom: 10px;
+    > :first-child {
+      flex: 1;
+    }
+  }
+  .filters {
+    flex: 0 0 100%;
+    flex-wrap: nowrap;
+    min-width: 0;
+    justify-content: flex-start;
+  }
+  .sort {
+    display: block;
+  }
+  .devices {
+    display: block;
+    thead {
+      display: none;
+    }
+    tbody {
+      display: block;
+    }
+    tr {
+      display: grid;
+      grid-template: "name rate" "deco ip" / minmax(0, 1fr) auto;
+      column-gap: 12px;
+      padding: 9px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    td,
+    td + td {
+      display: block;
+      height: auto;
+      padding: 0;
+      border: 0;
+    }
+    .name {
+      grid-area: name;
+      width: auto;
+      min-width: 0;
+      max-width: none;
+      button {
+        height: auto;
+      }
+      svg {
+        display: none;
+      }
+    }
+    .deco {
+      grid-area: deco;
+      overflow: hidden;
+      font-size: var(--text-caption);
+      line-height: 18px;
+      text-overflow: ellipsis;
+    }
+    .ip {
+      grid-area: ip;
+      font-size: var(--text-caption);
+      line-height: 18px;
+      text-align: right;
+    }
+    .number {
+      grid-area: rate;
+    }
+    .also {
+      display: inline;
+    }
+    .link,
+    .mac,
+    [data-hidden-on-phones] {
+      display: none;
+    }
+    tbody tr[data-state="selected"] td {
+      background: none;
+    }
+  }
+}
+@media (width < 360px) {
+  .filters svg {
+    display: none;
+  }
+}
+@media (pointer: coarse) {
+  :where(:root:not([data-phone])) .devices {
+    th button {
+      min-width: 48px;
+      height: 48px;
+    }
+    th.number button {
+      justify-content: flex-end;
+    }
+    td {
+      height: 48px;
+    }
+    .name button {
+      height: 47px;
+    }
+  }
+}

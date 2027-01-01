@@ -59,6 +59,8 @@ export function createSession(layout: Layout) {
   const [refreshing, setRefreshing] = createSignal(false)
   const [returning, setReturning] = createSignal(false)
   const [announcement, setAnnouncement] = createSignal("")
+  /** How often a press on Refresh has brought new data. Lists sort again only then. */
+  const [refreshed, setRefreshed] = createSignal(0)
   const [now, setNow] = createSignal(unixNow())
   const [visible, setVisible] = createSignal(document.visibilityState === "visible")
   const [shownAtUnix, setShownAtUnix] = createSignal(0)
@@ -107,7 +109,10 @@ export function createSession(layout: Layout) {
     const announce = manual && snap.status === "connected"
     if (snap.status !== "connecting") stopRefreshing()
     flush()
-    if (announce) setAnnouncement(`Updated ${view().time}`)
+    if (announce) {
+      setAnnouncement(`Updated ${view().time}`)
+      setRefreshed((times) => times + 1)
+    }
     if (signingIn) finishSignIn(snap)
     // On the web, somebody else can have signed in to the Deco.
     else if (onWeb && snap.status === "connected" && before.state !== view().state) void readLogin()
@@ -296,6 +301,8 @@ export function createSession(layout: Layout) {
     view,
     started,
     announcement,
+    refreshed,
+    now,
     refresh: () => refresh(true),
     canRefresh,
     retryIn,

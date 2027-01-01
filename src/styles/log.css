@@ -1,0 +1,64 @@
+/* The log: a box that scrolls by itself and never gets higher than the page. */
+
+.log-area {
+  display: flex;
+  flex-direction: column;
+  max-height: 100cqh;
+}
+.log-intro {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 12px;
+}
+/* All calls in a box that scrolls by itself and always fits in the window. */
+.log-box {
+  flex: 0 1 auto;
+  min-height: 160px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--muted);
+  scrollbar-color: var(--input) transparent;
+  scrollbar-width: thin;
+  &::after {
+    content: "";
+    position: sticky;
+    bottom: 0;
+    display: block;
+    height: 24px;
+    margin-top: -24px;
+    background: linear-gradient(transparent, var(--muted));
+    pointer-events: none;
+  }
+  ol {
+    padding: 8px 0 16px;
+    font-family: var(--font-mono);
+    font-size: var(--text-code);
+  }
+  li {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: 0 14px;
+    padding: 5px 14px;
+    line-height: 19px;
+    &[data-failed] {
+      background: var(--danger-surface);
+    }
+    > span {
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+    .note {
+      grid-area: 2 / 2 / 3 / 4;
+    }
+  }
+}
+
+:where([data-phone]) {
+  .log-box li {
+    column-gap: 10px;
+    padding: 5px 11px;
+  }
+}
