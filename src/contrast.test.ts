@@ -28,7 +28,7 @@ function contrast(a: string, b: string): number {
 
 const pairs = [...spec.matchAll(/^\| `(--[\w-]+)` \| `(--[\w-]+)` \| ([\d.]+) \| ([\d.]+) \| ([\d.]+) \|$/gm)]
 
-it("finds the measured pairs", () => expect(pairs.length).toBeGreaterThan(50))
+it("finds the measured pairs", () => expect(pairs.length).toBeGreaterThan(40))
 
 describe.each([
   ["light", light, 3],

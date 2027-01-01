@@ -9,6 +9,8 @@ const host = process.env.TAURI_DEV_HOST
 export default defineConfig({
   plugins: [solid(), tailwindcss()],
   resolve: { alias: { "~": fileURLToPath(new URL("./src", import.meta.url)) } },
+  // Pre-bundled apart, the app and @ui-sdk/solid would each get their own copy of the core.
+  optimizeDeps: { exclude: ["@ui-sdk/core"] },
   clearScreen: false,
   server: {
     port: 1420,

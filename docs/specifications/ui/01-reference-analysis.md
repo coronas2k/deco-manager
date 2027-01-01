@@ -1,5 +1,23 @@
 # 01. Reference analysis
 
+## Benchmarks for the design of 2027-01-01
+
+Panels of other router makers, seen on 2027-01-01 in reviews and in ASUS's public simulator. No Deco panel, monitor or client was opened.
+
+| Panel | What it does | What we do with it |
+|---|---|---|
+| UniFi | A topology that dims all but one band, with tiny icons in empty space | Highlight (C-26), with names and speeds in the flow itself |
+| UniFi, Google Home | Long lists full of devices at 0 | Idle and offline devices fold behind a count |
+| ASUS ZenWiFi | A map that shows only counts | The devices hang on their Deco |
+| Firewalla | A grid of 15 feature tiles | One Find for everything |
+| eero | One word first, "Online", then the units | A headline, then the flow |
+
+The owner chose the flow from several drawings, without a transit theme: thin connectors, one accent colour, Columns on computers and Tree on phones. The icons of the Decos are our own drawings after product photos.
+
+## The first reference
+
+What follows shaped the design of 2026-12-31. The sidebar, the client list with its detail pane, badges and the mesh map went with it. The rest still holds: an answer first, hairlines in place of cards, the connection state always in sight, neutral surfaces.
+
 Nine reference images were viewed: desktop at 1440x900 and phone at 412x915 (2x). Sizes and colours below were measured from pixels, so they are approximate. They informed our values; they are not our tokens. Ours are in [02](02-foundations.md).
 
 ## What each reference view does well

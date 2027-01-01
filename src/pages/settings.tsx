@@ -1,0 +1,108 @@
+import { createEffect, createMemo, For, Show } from "solid-js"
+import { Log } from "~/components/log"
+import { IconChevronRight } from "~/components/icons"
+import { ValueRow } from "~/components/parts"
+import { SectionList } from "~/components/section-list"
+import { openChange, SettingRow } from "~/components/setting-row"
+import { RadioGroup, RadioGroupItem } from "~/components/ui/radio-group"
+import type { ConnectionState } from "~/lib/connection"
+import { type Section, type SectionId, settingSections } from "~/lib/settings-rows"
+import { useDeco } from "~/state"
+import { version } from "../../package.json"
+
+const LOOKS = [
+  ["system", "System"],
+  ["light", "Light"],
+  ["dark", "Dark"],
+] as const
+
+/** What has to happen before a setting can be changed again. */
+const LOCKED: Partial<Record<ConnectionState, string>> = {
+  paused: "Resume to change a setting.",
+  stale: "Refresh to change a setting.",
+}
+
+export function Settings() {
+  const deco = useDeco()
+  const sections = createMemo(() => settingSections(deco.snapshot(), openChange(deco.settings)?.setting))
+  const all = (): { id: SectionId; title: string }[] => [
+    ...sections(),
+    { id: "this-app", title: "This app" },
+    { id: "log", title: "Log" },
+  ]
+  // With the switches goes the question of one. Otherwise Back would first close what nobody sees.
+  createEffect(deco.past, (past) => {
+    if (past && deco.question()) deco.cancelQuestion()
+  })
+  return (
+    <div class="page settings">
+      <header>
+        <h1 tabindex="-1">Settings</h1>
+        <Show when={deco.past()}>
+          <p class="muted mt-1">{LOCKED[deco.view().state] ?? "Settings can be changed again when Deco is connected."}</p>
+        </Show>
+      </header>
+      <SectionList sections={all()} />
+      <div class="sections">
+        <For each={sections()} keyed={(it) => it.id}>
+          {(it) => <ValueSection section={it()} />}
+        </For>
+        <section id="this-app">
+          <h2 tabindex="-1">This app</h2>
+          <div class="row flex-wrap gap-2">
+            <span id="appearance">Appearance</span>
+            <RadioGroup
+              aria-labelledby="appearance"
+              value={deco.appearance()}
+              onValueChange={(look) => deco.setAppearance(String(look ?? "system"))}
+            >
+              <For each={LOOKS}>{([value, label]) => <RadioGroupItem value={value}>{label}</RadioGroupItem>}</For>
+            </RadioGroup>
+          </div>
+          <button type="button" class="row" data-opener="about" onClick={() => deco.openSub({ kind: "about" }, "about")}>
+            <span>About Deco</span>
+            <span class="value">
+              Version {version}
+              <IconChevronRight size={16} />
+            </span>
+          </button>
+        </section>
+        <section id="log" class="log-area">
+          <h2 tabindex="-1">Log</h2>
+          <Log />
+        </section>
+      </div>
+    </div>
+  )
+}
+
+function ValueSection(props: { section: Section }) {
+  return (
+    <section id={props.section.id}>
+      <h2 tabindex="-1">{props.section.title}</h2>
+      <Show
+        when={props.section.text}
+        fallback={
+          <For each={props.section.rows} keyed={(row) => row.id}>
+            {(row) => <SettingRow row={row()} />}
+          </For>
+        }
+      >
+        {(text) => (
+          <>
+            <p class="muted pb-2.5">{text()}</p>
+            <dl>
+              <For each={props.section.rows} keyed={(row) => row.id}>
+                {(row) => (
+                  <ValueRow id={row().id} label={row().label}>
+                    {row().value}
+                  </ValueRow>
+                )}
+              </For>
+            </dl>
+          </>
+        )}
+      </Show>
+    </section>
+  )
+}

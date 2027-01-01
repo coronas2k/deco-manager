@@ -1,27 +1,23 @@
 # Deco
 
-Deco shows what your TP-Link Deco mesh Wi-Fi is doing. It runs on macOS, Windows, Linux, Android and iOS, or [in a browser](#in-a-browser) from a computer at home. It talks to the router directly on your home network. It can change six router settings: night mode of the status light, Fast Roaming, Beamforming, Client Isolation, UPnP and SIP ALG. The last three exist only while the Deco works as the router, not as an access point. Everything else it only reads. Only night mode has been tried on a real Deco so far. It is not made by TP-Link.
+Deco shows what your TP-Link Deco mesh Wi-Fi is doing. It runs on macOS, Windows, Linux, Android and iOS, or [in a browser](#in-a-browser) from a computer at home. It talks to the router directly on your home network. It can change six router settings: night mode for the lights, fast roaming, beamforming, client isolation, UPnP and the SIP helper. The last three exist only while the Deco works as the router, not as an access point. Everything else it only reads. Only night mode has been tried on a real Deco so far. It is not made by TP-Link.
 
-> **Status: in development.** There is no release yet. The screens are built and tested with recorded router replies and against a simulated router, and so is the web version. On 2026-12-31 the web version signed in to a real Deco for the first time and read it. On 2027-01-01 the Mac app did too. The other apps use the same code but were not tried on a real router yet.
+> **Status: in development.** There is no release yet. The pages are built and tested with recorded router replies and against a simulated router, and so is the web version. On 2026-12-31 the web version signed in to a real Deco for the first time and read it. On 2027-01-01 the Mac app did too. The other apps use the same code but were not tried on a real router yet.
 
 ## What it shows
 
-| Screen | Content |
+| Page | Content |
 |---|---|
-| Overview | Whether the internet works, download and upload of the main Deco, a map of the mesh, the busiest clients |
-| Clients | Every device, with search, filters and sorting |
-| Deco units | Each Deco: how it is connected, its rates, load, addresses and firmware version; the maintenance settings of the whole mesh. The list of the latest firmware stays "Not reported", because the app does not ask for it |
-| Wi-Fi | Main, guest, IoT and MLO networks, the bands, radio settings |
-| Internet | Connection, addresses, last speed test, traffic settings and backup |
-| Local network | Router address, DHCP leases and reservations, port forwarding, static routes |
-| Security | HomeShield, parental profiles, access control, blocked clients |
+| Network | Whether everything is online, download and upload of the main Deco, and the way from the internet through each Deco to its busiest devices |
+| Devices | Every device in one table, with sorting and filters for Deco, type, link and status |
+| Settings | Wi-Fi, internet, local network, security and the Decos themselves, the switches for the settings that Deco can change, the appearance of the app, and a log of the calls to the router |
 | Messages | "Not reported" for now: the app does not ask for the messages, because reading them might mark them as read |
-| Connection | Sign in and out, automatic refresh, a log of the calls to the router |
-| About | The version and how the app reads |
+
+A press on a device or a Deco opens its details: speeds, path, addresses, load and firmware version. **Find anything** looks through devices, Decos, settings and lists. The connection button at the top says how old the data is, and opens Pause, Disconnect and the saved login.
 
 "Not reported" means that the Deco did not answer or that the app does not ask. It never means "off" or "none".
 
-The app follows the light or dark appearance of the system, or your choice. It works with a mouse, a keyboard, touch and a screen reader. Ctrl+1 to Ctrl+0 open the ten screens and Ctrl+R reads again (Cmd on a Mac).
+The app follows the light or dark appearance of the system, or your choice. It works with a mouse, a keyboard, touch and a screen reader. Ctrl+1 to Ctrl+4 open the four pages, Ctrl+F opens Find and Ctrl+R reads again (Cmd on a Mac; in a browser these keys belong to the browser).
 
 ## Install a development build
 
@@ -54,7 +50,7 @@ npm run tauri dev -- --features recorded-replies
 
 ## In a browser
 
-A small server runs on one computer in your home network, such as a home server, and shows the same ten screens to every browser at home. Everybody shares its one connection to the Deco.
+A small server runs on one computer in your home network, such as a home server, and shows the same pages to every browser at home. Everybody shares its one connection to the Deco.
 
 **There is no sign-in.** Everyone on your home network can open the page, see all the data and use its buttons. That includes the switches for router settings, disconnecting, and connecting again with the TP-Link login that the server knows. Each press of Connect with a wrong TP-Link password is one attempt, and several of them can make the Deco refuse sign-ins for a while. Never make it reachable from the internet, also not through a proxy without a sign-in of its own.
 
@@ -117,7 +113,7 @@ All are environment variables. For the container, `compose.yaml` passes the firs
 ## Sign in
 
 1. Connect the device to your home network. The app does not work from outside, and it uses no cloud.
-2. Open **Connection**. Enter the address of the main Deco, often `192.168.68.1`, or let the app search for it.
+2. Enter the address of the main Deco, often `192.168.68.1`, or let the app search for it.
 3. Enter the email and password of your TP-Link account, the ones you use in the TP-Link Deco app.
 4. Press **Connect**.
 
@@ -129,8 +125,8 @@ What to know before you do:
 
 ## Not tried yet
 
-- The Windows, Linux, Android and iOS apps on a real Deco. The web version and the Mac app signed in to one and read it, but nobody compared every value on screen with the TP-Link app. A refused password was only tried with the simulated router.
-- Fast Roaming, Beamforming, Client Isolation, UPnP and SIP ALG on a real Deco. Of the switches, only night mode was used there.
+- The Windows, Linux, Android and iOS apps on a real Deco. The web version and the Mac app signed in to one and read it, but nobody compared every value on screen with the TP-Link app. The four pages were looked at with a real Deco on 2027-01-01, in access point mode and in the web version only; no switch was pressed there. A refused password was only tried with the simulated router.
+- Fast roaming, beamforming, client isolation, UPnP and the SIP helper on a real Deco. Of the switches, only night mode was used there.
 - The web version with several people at once on a real home network, or behind a real reverse proxy.
 - A real iPhone, iPad, Android phone or Windows computer.
 - A screen reader. The browser tests check names, roles, contrast, focus and target sizes, but nobody has listened to the app.
@@ -151,7 +147,7 @@ e2e/container.sh         # the container of the web version
 
 | Document | Content |
 |---|---|
-| [`docs/specifications/ui/`](docs/specifications/ui/README.md) | Screens, wording, colours, accessibility |
+| [`docs/specifications/ui/`](docs/specifications/ui/README.md) | Pages, wording, colours, accessibility |
 | [`docs/specifications/protocol/`](docs/specifications/protocol/README.md) | How the router is read, sessions, the login lock |
 | [`docs/platforms.md`](docs/platforms.md) | What differs between the systems, and the rules of the web version |
 | [`docs/MECHANICS.md`](docs/MECHANICS.md) | How the TP-Link app formats its values |

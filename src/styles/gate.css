@@ -1,0 +1,87 @@
+/* The pages without a menu. */
+
+.gate {
+  display: flex;
+  justify-content: center;
+  padding-top: clamp(0px, 9vh - 24px, 80px);
+  > * {
+    display: grid;
+    gap: 18px;
+    width: 100%;
+    max-width: 480px;
+  }
+  > form {
+    max-width: 400px;
+  }
+  h1 {
+    font-size: var(--text-title);
+    line-height: 1.25;
+    letter-spacing: -0.015em;
+  }
+  /* A press on the border of a field reaches the field too. */
+  [data-slot="input-group"] > input {
+    min-height: calc(100% + 2px);
+  }
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.foot {
+  display: flex;
+  gap: 18px;
+  margin-top: 10px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+.account {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 0;
+  border: solid var(--border);
+  border-width: 1px 0;
+  p {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  b {
+    font-weight: 500;
+  }
+}
+.keys {
+  display: grid;
+  gap: 14px;
+  dt {
+    margin-bottom: 3px;
+    color: var(--muted-foreground);
+  }
+  .fingerprint {
+    font-family: var(--font-mono);
+    font-size: var(--text-code);
+    overflow-wrap: anywhere;
+  }
+}
+
+:where([data-phone]) {
+  .gate {
+    padding-top: 18px;
+  }
+  .actions > button {
+    width: 100%;
+  }
+  .foot {
+    gap: 24px;
+    margin-top: 0;
+    padding-top: 6px;
+  }
+}
+@media (pointer: coarse) {
+  .foot {
+    gap: 24px;
+    margin-top: 0;
+    padding-top: 6px;
+  }
+}

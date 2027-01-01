@@ -4,7 +4,7 @@ import { type ChildProcess, spawn } from "node:child_process"
 import { once } from "node:events"
 import { createInterface } from "node:readline"
 import { test as base, type BrowserContext, errors, expect, type Page } from "@playwright/test"
-import { main, SCREENS, show } from "./pages.ts"
+import { main, PAGES, show, status } from "./pages.ts"
 
 const PROGRAM = process.env.DECO_TEST_SERVER ?? "target/debug/examples/simulated"
 
@@ -90,8 +90,6 @@ const test = base.extend<{ away: number; server: Server; quiet: void }>({
   ],
 })
 
-const status = (page: Page) => page.getByTestId("connection-status")
-
 /**
  * Playwright's WebKit now and then stops for good after it received a page with the
  * header `Cross-Origin-Opener-Policy`, whoever sends it. No script of the page ran
@@ -109,18 +107,25 @@ async function open(page: Page, server: Server): Promise<void> {
   }
 }
 
-/** The address leads straight to the screens. */
+/** The address leads straight to the app, without a sign-in to the server. */
 async function visit(page: Page, server: Server): Promise<void> {
   await open(page, server)
-  await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible()
+  await expect(main(page).getByRole("heading", { level: 1 })).toBeVisible()
 }
 
 async function fillLogin(page: Page, server: Server, password = server.facts.password): Promise<void> {
-  await show(page, "Connection")
-  await page.getByRole("combobox", { name: "Deco address" }).fill(server.facts.host)
-  await page.getByLabel("Account email").fill(server.facts.email)
-  await page.getByLabel("Account password").fill(password)
+  // A locked page with a known account asks for the password alone.
+  const known = await page.getByRole("button", { name: "Change", exact: true }).isVisible()
+  if (known) {
+    await expect(main(page)).toContainText(server.facts.email)
+  } else {
+    await page.getByRole("combobox", { name: "Deco address" }).fill(server.facts.host)
+    await page.getByLabel("Account email").fill(server.facts.email)
+  }
+  await passwordField(page).fill(password)
 }
+
+const passwordField = (page: Page) => page.getByLabel("Account password", { exact: true })
 
 const connectButton = (page: Page) => page.getByRole("button", { name: "Connect", exact: true })
 const connect = (page: Page) => connectButton(page).click()
@@ -151,14 +156,15 @@ test("Refresh reaches the server", async ({ page, server }) => {
 test("one press on one page switches night mode for all of them", async ({ page, context, server }) => {
   await connected(page, server)
   const other = await secondTab(context, server)
-  for (const it of [page, other]) await show(it, "Deco units")
-  const nightMode = (it: Page) => it.getByRole("switch", { name: "Night mode of the unit LEDs" })
+  for (const it of [page, other]) await show(it, "Settings")
+  const nightMode = (it: Page) => it.getByRole("switch", { name: "Night mode for the lights" })
   await expect(nightMode(other)).toBeChecked()
   await nightMode(page).click()
-  await expect(main(page)).toContainText("On · Night mode off")
+  await expect(main(page)).toContainText("Off, confirmed by the Deco")
+  await expect(nightMode(page)).not.toBeChecked()
   await expect(nightMode(other)).not.toBeChecked()
   await nightMode(other).click()
-  await expect(main(page)).toContainText("On · Night mode 22:00–07:00")
+  await expect(main(other)).toContainText("On, confirmed by the Deco")
   await expect(nightMode(page)).toBeChecked()
   expect((await server.counts()).attempts).toBe(1)
 })
@@ -170,14 +176,14 @@ const turn = (page: Page, state: "hidden" | "visible") =>
     document.dispatchEvent(new Event("visibilitychange"))
   }, state)
 
-test("two browsers show the same data on all ten screens, with one attempt", async ({ page, browser, server }) => {
+test("two browsers show the same data on all pages, with one attempt", async ({ page, browser, server }) => {
   test.slow()
   await connected(page, server)
   const elsewhere = await browser.newContext()
   const other = await elsewhere.newPage()
   await visit(other, server)
   await expect(status(other)).toContainText("Connected")
-  for (const name of SCREENS) {
+  for (const name of PAGES) {
     await show(page, name)
     await show(other, name)
     const text = await main(page).innerText()

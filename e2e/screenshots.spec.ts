@@ -1,203 +1,256 @@
+import type { Page } from "@playwright/test"
 import type { SavedLoginView } from "../src/bindings/SavedLoginView.ts"
 import type { UiFoundDeco } from "../src/bindings/UiFoundDeco.ts"
 import type { UiSnapshot } from "../src/bindings/UiSnapshot.ts"
-import { away, client, expect, LOGIN, open, PULLED_AT, recordedSnapshot, signedOut, test, unit } from "./fixtures.ts"
-import { main, show } from "./pages.ts"
+import { away, client, expect, LOGIN, open, PULLED_AT, recordedSnapshot, settings, signedOut, test } from "./fixtures.ts"
+import { bigHome, main, show } from "./pages.ts"
 import { openWeb, setGone } from "./web.ts"
+
+// The list with the content of each image: docs/specifications/ui/06-accessibility-and-testing.md.
 
 type Shot = {
   name: string
   size?: [number, number]
-  appearance?: string
-  changes?: Partial<UiSnapshot>
-  /** Instead of the recorded data with `changes`. */
+  touch?: boolean
   snapshot?: UiSnapshot
   login?: SavedLoginView | null
   found?: UiFoundDeco[]
-  tab?: string
-  screen?: string
-  /** The row to choose on that screen. */
-  row?: string
-  /** What to search for on that screen. */
-  search?: string
-  /** The last button to press. */
-  press?: string
-  touch?: boolean
-  /** The table to scroll to its right end. */
-  table?: string
+  answers?: Record<string, unknown>
+  /** What to do before the picture. */
+  act?: (page: Page) => Promise<unknown>
 }
 
-const failed = { status: "failed", error: "The Deco did not answer." }
-const manyUnits = [
-  unit({ mac: "0", main: true, nickname: "Main Hall" }),
-  ...Array.from({ length: 9 }, (_, i) => unit({ mac: `${i + 1}`, parent_mac: `${i >> 1}`, nickname: `Deco ${i + 1}` })),
-]
+const press = (name: string | RegExp) => (page: Page) => main(page).getByRole("button", { name }).first().click()
+const all =
+  (...steps: ((page: Page) => Promise<unknown>)[]) =>
+  async (page: Page) => {
+    for (const step of steps) await step(page)
+  }
+const to = (name: Parameters<typeof show>[1]) => (page: Page) => show(page, name)
+const findFor = (text: string) => async (page: Page) => {
+  await page.getByRole("button", { name: "Find anything" }).click()
+  await page.getByRole("dialog", { name: "Find anything" }).getByRole("combobox").fill(text)
+  // The number of hits is announced when the typing has stopped.
+  await page.clock.runFor(600)
+}
 
+const PHONE = { size: [390, 844] as [number, number], touch: true }
+const recorded = recordedSnapshot()
+const many = bigHome(5, 61)
+/** One Deco with 26 busy devices among 120. */
+const long = (() => {
+  const home = bigHome(4, 120)
+  const busy = { unit_mac: home.units[0].mac, online: true }
+  return { ...home, clients: home.clients.map((it, i) => (i < 26 ? { ...it, ...busy, down_kbps: 9000 - i * 300, up_kbps: 400 } : { ...it, down_kbps: 0, up_kbps: 0 })) }
+})()
 /** As a real Deco in this mode reports it. */
-const accessPoint = { mode: "AP", wan: "Dynamic IP", gateway: "", dns: "" }
-const withUpdate = recordedSnapshot().units.map((it) =>
-  it.main ? it : { ...it, need_upgrade: true, new_version: "1.3.6 Build 26111812 Rel. 22591" },
-)
-
-const NAMES = ["Kitchen display", "هاتف العائلة", "Washing machine in the room behind the garage", "Laptop", "طابعة المكتب"]
-const KINDS = ["tablet", "phone", "iot_device", "pc", "printer"]
-const manyClients = Array.from({ length: 60 }, (_, i) =>
-  client({
-    mac: `AA-BB-CC-DD-EE-${String(i).padStart(2, "0")}`,
-    name: `${NAMES[i % 5]} ${i + 1}`,
-    kind: KINDS[i % 5],
-    ip: `192.168.68.${i + 100}`,
-    online: i % 6 !== 5,
-    internet_paused: i % 7 === 3,
-    enable_priority: i % 4 === 1,
-    down_kbps: i * 937,
-    up_kbps: i * 91,
-  }),
-)
-
+const accessPoint = recordedSnapshot({ mode: "AP", wan: "Dynamic IP", gateway: "", dns: "" })
+const decoOffline = recordedSnapshot({
+  units: recorded.units.map((it, i) => (i === recorded.units.length - 1 ? { ...it, online: false, down_kbps: null, up_kbps: null } : it)),
+  clients: recorded.clients.map((it) => (it.unit_mac === recorded.units.at(-1)?.mac ? { ...it, online: false } : it)),
+})
+const noDeco = recordedSnapshot({
+  clients: [
+    client({ mac: "02-00-00-00-00-01", name: "Washing machine in the room behind the garage, second floor", unit_mac: "", down_kbps: 1200 }),
+    client({ mac: "02-00-00-00-00-02", name: "هاتف العائلة", kind: "phone", unit_mac: "gone", down_kbps: 300 }),
+    ...recorded.clients,
+  ],
+})
+const failed = { status: "failed", error: "The Deco did not answer." }
+const refused = {
+  ...signedOut(),
+  ...failed,
+  log: [
+    { when: `${PULLED_AT - 20}`, endpoint: "discover", ok: true, note: "1 Deco" },
+    { when: `${PULLED_AT - 9}`, endpoint: "ssh 192.168.68.1:20001", ok: false, note: "no answer after 10000 ms" },
+  ],
+} as UiSnapshot
 const identity = away({
   state: "host_key_changed",
   old_fingerprint: "SHA256:uNiVztksCsDhcc0u9e8BrpJYjV2p6gyLWsZsGuo8Qnc",
   new_fingerprint: "SHA256:p2QAMXNIC1TJYWeIOttrVc98eGv9Lq0Zk2bJpqS7dFs",
 })
-const signIn = { snapshot: signedOut(), login: null }
+const nothingRead = { pulled_at_unix: null }
 const found = [
   { ip: "192.168.68.1", model: "X55Pro" },
   { ip: "192.168.68.57", model: "" },
 ]
-
 /** Connected, but the router reported nothing. */
-const noAnswer: Partial<UiSnapshot> = { ...signedOut(), status: "connected", pulled_at_unix: PULLED_AT }
+const noAnswer: UiSnapshot = { ...signedOut(), status: "connected", pulled_at_unix: PULLED_AT }
+const unclear = settings({}, {
+  setting: "upnp",
+  on: false,
+  since_ms: 1,
+  stage: "unclear",
+  text: "The Deco did not answer after the change.",
+  before: '{\n  "enable": true\n}',
+  wanted: '{\n  "enable": false\n}',
+})
 
 const SHOTS: Shot[] = [
-  { name: "overview-dark", appearance: "dark" },
-  { name: "overview-light" },
-  { name: "overview-1440-dark", size: [1440, 900], appearance: "dark" },
-  { name: "overview-1440-light", size: [1440, 900] },
-  { name: "overview-860-light", size: [860, 600] },
-  { name: "overview-rail-light", size: [680, 700] },
-  { name: "overview-failed-dark", appearance: "dark", changes: failed },
-  { name: "overview-stale-light", changes: { pulled_at_unix: 1797705000 - 120 } },
-  { name: "overview-many-units-dark", appearance: "dark", changes: { units: manyUnits } },
-  { name: "phone-overview-dark", size: [390, 844], appearance: "dark" },
-  { name: "phone-overview-light", size: [390, 844] },
-  { name: "phone-overview-360-light", size: [360, 640] },
-  { name: "phone-more-dark", size: [390, 844], appearance: "dark", tab: "More" },
-  { name: "phone-landscape-dark", size: [844, 390], appearance: "dark" },
-  { name: "units-all-dark", appearance: "dark", screen: "Deco units" },
-  { name: "units-detail-light", screen: "Deco units", row: "Study", changes: { units: withUpdate } },
-  { name: "phone-units-light", size: [390, 844], screen: "Deco units", changes: { units: withUpdate } },
-  { name: "clients-dark", appearance: "dark", screen: "Clients" },
-  { name: "clients-light", screen: "Clients", row: "Workstation ETH" },
-  { name: "clients-many-1280-light", size: [1280, 800], screen: "Clients", changes: { clients: manyClients } },
-  { name: "clients-no-match-dark", appearance: "dark", screen: "Clients", search: "printer" },
-  { name: "phone-clients-light", size: [390, 844], touch: true, tab: "Clients" },
-  { name: "phone-client-detail-dark", size: [390, 844], touch: true, appearance: "dark", tab: "Clients", row: "Studio Tablet" },
-  { name: "tablet-clients-light", size: [768, 1024], touch: true, screen: "Clients", changes: { clients: manyClients } },
-  { name: "connection-signed-out-dark", ...signIn, appearance: "dark" },
-  { name: "connection-signed-out-light", ...signIn },
-  { name: "connection-discovery-dark", ...signIn, appearance: "dark", found, press: "Toggle suggestions" },
-  { name: "connection-connected-dark", appearance: "dark", screen: "Connection", press: "TMP call log" },
+  { name: "network-dark" },
+  { name: "network-light" },
+  { name: "network-1440-dark", size: [1440, 900] },
+  { name: "network-1440-light", size: [1440, 900] },
+  { name: "network-860-light", size: [860, 600] },
+  { name: "network-many-1120-light", size: [1120, 720], snapshot: many },
+  { name: "network-many-dark", snapshot: many },
+  { name: "network-long-1440-light", size: [1440, 900], snapshot: long },
+  { name: "network-deco-offline-dark", snapshot: decoOffline },
+  { name: "network-down-light", snapshot: recordedSnapshot({ internet: "offline" }) },
+  { name: "network-highlight-light", act: press(/^5 GHz \d/) },
+  { name: "network-access-point-light", size: [1120, 720], snapshot: accessPoint },
+  { name: "network-no-deco-light", size: [1440, 900], snapshot: noDeco },
+  { name: "network-device-1440-light", size: [1440, 900], act: press(/^Studio Tablet/) },
+  { name: "network-deco-dark", act: press(/^Study/) },
+  { name: "network-paused-dark", snapshot: away({ state: "paused" }) },
+  { name: "network-stale-light", snapshot: recordedSnapshot({ pulled_at_unix: PULLED_AT - 120 }) },
+  { name: "network-failed-light", snapshot: recordedSnapshot(failed) },
+  { name: "network-partial-light", snapshot: recordedSnapshot({ sync_summary: "2 of 48 requests failed" }) },
+  { name: "devices-1440-dark", size: [1440, 900], snapshot: many, act: to("Devices") },
+  { name: "devices-light", act: all(to("Devices"), press("Download")) },
+  { name: "devices-panel-1180-light", size: [1180, 720], act: all(to("Devices"), press(/^Studio Tablet/)) },
   {
-    name: "connection-failed-light",
-    screen: "Connection",
-    snapshot: { ...signedOut(), status: "failed", error: "The Deco did not answer." },
+    name: "devices-filter-dark",
+    size: [1280, 800],
+    snapshot: many,
+    act: async (page) => {
+      await show(page, "Devices")
+      await press(/^Link/)(page)
+      await page.getByRole("menuitemcheckbox", { name: /^5 GHz/ }).click()
+      await page.keyboard.press("Escape")
+      await press(/^Type/)(page)
+      await page.getByRole("menuitemcheckbox", { name: /^Phone/ }).click()
+    },
   },
-  { name: "connection-locked-dark", appearance: "dark", screen: "Connection", snapshot: away({ state: "locked" }) },
-  { name: "connection-paused-dark", appearance: "dark", screen: "Connection", snapshot: away({ state: "paused" }) },
   {
-    name: "connection-waiting-dark",
-    appearance: "dark",
-    screen: "Connection",
-    snapshot: away({ state: "waiting", retry_at_unix: PULLED_AT + 47 }),
+    name: "devices-filter-none-light",
+    size: [1280, 800],
+    act: async (page) => {
+      await show(page, "Devices")
+      await press(/^Status/)(page)
+      await page.getByRole("menuitemcheckbox", { name: /^Offline/ }).click()
+      await page.keyboard.press("Escape")
+      await press(/^Link/)(page)
+      await page.getByRole("menuitemcheckbox", { name: / 0$/ }).first().click()
+      await page.keyboard.press("Escape")
+    },
   },
-  { name: "connection-unreachable-light", screen: "Connection", snapshot: away({ state: "unreachable" }) },
-  { name: "connection-identity-dark", appearance: "dark", screen: "Connection", snapshot: identity },
-  { name: "connection-trust-light", screen: "Connection", snapshot: identity, press: "Trust this Deco" },
+  { name: "find-dark", act: findFor("st") },
+  { name: "find-nothing-light", act: findFor("no such thing") },
+  { name: "settings-dark", size: [960, 2600], act: to("Settings") },
+  { name: "settings-light", act: to("Settings") },
+  { name: "settings-access-point-dark", size: [960, 2400], snapshot: accessPoint, act: to("Settings") },
   {
-    name: "connection-unsupported-dark",
-    appearance: "dark",
-    screen: "Connection",
-    snapshot: away({ state: "unsupported" }),
+    name: "settings-question-light",
+    act: async (page) => {
+      await show(page, "Settings")
+      await main(page).getByRole("switch", { name: "Fast roaming" }).click()
+    },
   },
-  { name: "phone-connection-signed-out-light", ...signIn, size: [390, 844], touch: true },
   {
-    name: "phone-connection-forget-dark",
-    size: [390, 844],
+    name: "settings-unclear-dark",
+    answers: { setting_state: unclear },
+    act: async (page) => {
+      await show(page, "Settings")
+      await main(page).getByText("UPnP", { exact: true }).scrollIntoViewIfNeeded()
+    },
+  },
+  { name: "settings-list-dark", act: all(to("Settings"), press(/^Port forwarding/)) },
+  { name: "messages-dark", act: to("Messages") },
+  { name: "about-dark", act: all(to("Settings"), press(/^About Deco/)) },
+  {
+    name: "settings-log-light",
+    snapshot: recordedSnapshot({ sync_summary: "2 of 48 requests failed" }),
+    act: (page) => page.getByRole("button", { name: "View log" }).click(),
+  },
+  { name: "sign-in-log-dark", snapshot: refused, act: press(/^Log$/) },
+  { name: "connection-panel-light", size: [1180, 720], act: (page) => page.getByTestId("connection-status").click() },
+  { name: "sign-in-dark", snapshot: signedOut(), login: null },
+  { name: "sign-in-light", snapshot: signedOut(), login: null },
+  { name: "sign-in-list-dark", snapshot: signedOut(), login: null, found, act: (page) => page.getByRole("button", { name: "Toggle suggestions" }).click() },
+  { name: "sign-in-failed-light", snapshot: { ...signedOut(), ...failed } },
+  { name: "sign-in-locked-dark", snapshot: away({ state: "locked" }) },
+  { name: "sign-in-paused-dark", snapshot: away({ state: "paused" }, nothingRead) },
+  { name: "sign-in-waiting-dark", snapshot: away({ state: "waiting", retry_at_unix: PULLED_AT + 47 }, nothingRead) },
+  { name: "sign-in-unreachable-light", snapshot: away({ state: "unreachable" }, nothingRead) },
+  { name: "sign-in-unsupported-dark", snapshot: away({ state: "unsupported" }) },
+  { name: "sign-in-identity-dark", snapshot: identity },
+  { name: "sign-in-trust-light", snapshot: identity, act: press("Trust this Deco") },
+  { name: "loading-dark", snapshot: { ...signedOut(), status: "connecting" } },
+  { name: "not-reported-dark", size: [960, 2400], snapshot: noAnswer, act: to("Settings") },
+  { name: "phone-network-dark", ...PHONE },
+  { name: "phone-network-light", ...PHONE },
+  { name: "phone-network-320-light", size: [320, 568], touch: true, snapshot: accessPoint },
+  { name: "phone-devices-light", ...PHONE, act: to("Devices") },
+  {
+    name: "phone-devices-320-dark",
+    size: [320, 568],
     touch: true,
-    appearance: "dark",
-    screen: "Connection",
-    press: "Forget saved login",
+    act: async (page) => {
+      await show(page, "Devices")
+      await press(/^Sort/)(page)
+      await page.getByRole("menuitemradio", { name: "Upload" }).click()
+    },
   },
-  { name: "wifi-dark", size: [960, 900], appearance: "dark", screen: "Wi-Fi" },
-  { name: "internet-dark", size: [960, 1000], appearance: "dark", screen: "Internet" },
-  { name: "not-reported-dark", size: [960, 1000], appearance: "dark", screen: "Internet", changes: noAnswer },
-  { name: "local-network-dark", size: [960, 900], appearance: "dark", screen: "Local network" },
+  { name: "phone-devices-sheet-light", ...PHONE, act: all(to("Devices"), press(/^Type/)) },
+  { name: "phone-device-dark", ...PHONE, act: all(to("Devices"), press(/^Studio Tablet/)) },
+  { name: "phone-find-light", ...PHONE, act: findFor("st") },
+  { name: "phone-settings-light", ...PHONE, act: to("Settings") },
   {
-    name: "phone-local-network-dark",
-    size: [390, 844],
-    appearance: "dark",
-    screen: "Local network",
-    table: "Port forwarding",
+    name: "phone-log-dark",
+    ...PHONE,
+    act: async (page) => {
+      await show(page, "Settings")
+      await main(page).getByRole("navigation").getByRole("button", { name: "Log" }).click()
+    },
   },
-  { name: "access-point-internet-dark", size: [960, 900], appearance: "dark", screen: "Internet", changes: accessPoint },
-  { name: "phone-access-point-local-network-light", size: [390, 844], touch: true, screen: "Local network", changes: accessPoint },
-  { name: "security-dark", size: [960, 900], appearance: "dark", screen: "Security" },
-  { name: "messages-dark", appearance: "dark", screen: "Messages" },
-  { name: "about-dark", appearance: "dark", screen: "About" },
+  { name: "phone-sign-in-light", ...PHONE, snapshot: signedOut(), login: null },
+  { name: "phone-forget-dark", ...PHONE, snapshot: signedOut(), act: press("Forget saved login") },
+  { name: "phone-landscape-dark", size: [844, 390], touch: true },
+  { name: "tablet-network-light", size: [768, 1024], touch: true },
 ]
 
-for (const { name, size = [960, 640], appearance = "light", touch = false, ...shot } of SHOTS) {
+/** The name ends with the theme. */
+const themeOf = (name: string) => (name.endsWith("-dark") ? "dark" : "light")
+
+async function picture(page: Page, name: string): Promise<void> {
+  // No row may look hovered.
+  await page.mouse.move(0, 0)
+  await page.evaluate(() => document.fonts.ready)
+  await expect(page).toHaveScreenshot(`${name}.png`)
+}
+
+for (const { name, size = [960, 640], touch = false, snapshot = recorded, login = LOGIN, found, answers, act } of SHOTS) {
   test.describe(() => {
-    test.use({ viewport: { width: size[0], height: size[1] }, hasTouch: touch })
+    test.use({ viewport: { width: size[0], height: size[1] }, hasTouch: touch, isMobile: touch })
 
     test(name, async ({ page }) => {
-      const { snapshot = recordedSnapshot(shot.changes), login = LOGIN, found, tab, screen, search, row, table, press } = shot
-      await open(page, { snapshot, login, found, appearance })
-      if (tab) await page.getByRole("navigation").getByRole("button", { name: new RegExp(`^${tab}`) }).click()
-      if (screen) await show(page, screen)
-      if (search) await main(page).getByRole("searchbox").fill(search)
-      if (row) await main(page).getByRole(size[0] < 600 ? "button" : "option", { name: row }).click()
-      if (table) await main(page).getByRole("region", { name: table }).evaluate((it) => it.scrollBy(it.scrollWidth, 0))
-      if (press) await main(page).getByRole("button", { name: press }).click()
-      // No row may look hovered.
-      await page.mouse.move(0, 0)
-      await page.evaluate(() => document.fonts.ready)
-      await expect(page).toHaveScreenshot(`${name}.png`)
+      await open(page, { snapshot, login, found, answers, appearance: themeOf(name) })
+      await act?.(page)
+      await picture(page, name)
     })
   })
 }
 
 // What looks different in a browser.
-const WEB: {
-  name: string
-  size?: [number, number]
-  appearance?: string
-  screen: string
-  snapshot?: UiSnapshot
-  gone?: boolean
-}[] = [
-  { name: "web-connection-signed-out-light", screen: "Connection", snapshot: signedOut() },
-  { name: "web-server-gone-light", screen: "Overview", gone: true },
-  { name: "web-connection-gone-dark", appearance: "dark", screen: "Connection", gone: true },
-]
-
-for (const { name, size = [960, 640], appearance = "light", screen, gone, ...shot } of WEB) {
+for (const { name, snapshot, gone } of [
+  { name: "web-sign-in-light", snapshot: signedOut(), gone: false },
+  { name: "web-server-gone-light", snapshot: recorded, gone: true },
+  { name: "web-server-gone-empty-dark", snapshot: signedOut(), gone: true },
+]) {
   test.describe(() => {
-    test.use({ viewport: { width: size[0], height: size[1] }, hasTouch: size[0] < 600 })
+    test.use({ viewport: { width: 960, height: 640 } })
 
     test(name, async ({ page }) => {
-      const { snapshot = recordedSnapshot() } = shot
-      await openWeb(page, { snapshot, login: LOGIN, appearance })
-      await show(page, screen)
+      await openWeb(page, { snapshot, login: null, appearance: themeOf(name) })
+      await expect(main(page).getByRole("heading", { level: 1 })).toBeVisible()
       if (gone) {
         await setGone(page, true)
         await page.clock.runFor(4000)
         await expect(page.getByText("This page tries again by itself.")).toBeVisible()
       }
-      await page.mouse.move(0, 0)
-      await page.evaluate(() => document.fonts.ready)
-      await expect(page).toHaveScreenshot(`${name}.png`)
+      await picture(page, name)
     })
   })
 }

@@ -1,0 +1,549 @@
+/* Network: headline, figures, the flow as columns and as a tree. docs/specifications/ui/05-screens.md, "Network", and C-07 to C-09, C-26. */
+
+/* Headline and totals */
+
+.summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 14px 40px;
+  margin-bottom: 30px;
+  h1 {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: var(--text-heading);
+    line-height: 1.3;
+    letter-spacing: -0.015em;
+  }
+  p {
+    margin-top: 2px;
+    color: var(--muted-foreground);
+  }
+}
+.figures {
+  margin-left: auto;
+  dl {
+    display: flex;
+    gap: 32px;
+  }
+  dt {
+    color: var(--muted-foreground);
+    font-size: var(--text-caption);
+  }
+  dd {
+    font-size: var(--text-heading);
+    font-weight: 500;
+    line-height: 1.3;
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+  }
+}
+.past .figures dd {
+  color: var(--muted-foreground);
+}
+.under {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 30px;
+}
+
+/* A box of the flow */
+
+.node {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--input);
+  border-radius: 10px;
+  background: var(--background);
+  &[data-kind="deco"] {
+    border-color: var(--primary);
+    background: var(--info-surface);
+    color: var(--primary);
+  }
+  &[data-kind="off"] {
+    border: 1.5px dashed var(--warn);
+    color: var(--warn);
+  }
+  &[data-kind="bad"] {
+    border: 1.5px solid var(--destructive);
+    color: var(--destructive);
+  }
+  &[data-kind="router"] {
+    border-color: var(--branch);
+    background: var(--muted);
+    color: var(--muted-foreground);
+  }
+}
+button:hover > .node {
+  background: var(--accent);
+}
+button[aria-pressed="true"] > .node {
+  border-color: var(--ring);
+  box-shadow: 0 0 0 1px var(--ring);
+}
+.past .node[data-kind="deco"] {
+  border-color: var(--flow-past);
+}
+
+/* Columns */
+
+.columns {
+  position: relative;
+  > ul:first-of-type {
+    display: flex;
+  }
+}
+.wires {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  overflow: visible;
+  pointer-events: none;
+  path {
+    fill: none;
+    stroke: var(--primary);
+    stroke-width: 2;
+    &[data-kind="plain"],
+    &[data-kind="off"] {
+      stroke: var(--map-line);
+    }
+    &[data-kind="down"] {
+      stroke: var(--destructive);
+    }
+    &:is([data-kind="off"], [data-kind="down"]) {
+      stroke-dasharray: 4 5;
+    }
+  }
+  text {
+    fill: var(--foreground);
+    stroke: var(--background);
+    stroke-width: 10px;
+    paint-order: stroke;
+    font-size: var(--text-caption);
+    font-weight: 500;
+    text-anchor: middle;
+  }
+}
+.past .wires {
+  path[data-kind="live"] {
+    stroke: var(--flow-past);
+  }
+  text {
+    fill: var(--muted-foreground);
+  }
+}
+.column {
+  position: relative;
+  flex: none;
+  padding-top: calc(48px + var(--rise));
+  &[data-deco] {
+    width: var(--column);
+  }
+  &[data-deco] + & {
+    margin-left: var(--gap);
+  }
+}
+.column-head {
+  display: block;
+  width: 100%;
+  text-align: left;
+  > span {
+    display: block;
+    padding: 10px 0 12px 40px;
+  }
+  &[data-lead] > span {
+    padding-left: 0;
+  }
+  b {
+    display: block;
+    overflow: hidden;
+    font-size: var(--text-name);
+    font-weight: 600;
+    line-height: 1.3;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  small {
+    font-size: var(--text-caption);
+  }
+}
+.device {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0 10px;
+  width: calc(100% - 40px);
+  margin-left: 40px;
+  padding: 8px 0 9px;
+  line-height: 1.35;
+  text-align: left;
+  /* From the Deco or the device above to this one. */
+  &::before {
+    content: "";
+    position: absolute;
+    left: -20px;
+    top: -42px;
+    bottom: calc(100% - 18px);
+    width: 12px;
+    border-left: 1.5px solid var(--branch);
+    border-bottom: 1.5px solid var(--branch);
+    border-bottom-left-radius: 6px;
+  }
+  &::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0 0;
+    height: 1px;
+    background: var(--border);
+  }
+  b {
+    overflow: hidden;
+    font-weight: 500;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  small {
+    color: var(--muted-foreground);
+    font-size: var(--text-caption);
+  }
+  .rate {
+    text-align: right;
+    white-space: nowrap;
+  }
+  .up {
+    text-align: right;
+  }
+  /* Its share of the busiest device. */
+  i {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    z-index: 1;
+    width: calc(var(--share) * 100%);
+    min-width: 2px;
+    height: 2px;
+    border-radius: 1px;
+    background: var(--primary);
+    transition: width 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  &[data-quiet] {
+    b {
+      color: var(--muted-foreground);
+      font-weight: 400;
+    }
+    .rate {
+      color: var(--muted-foreground);
+    }
+  }
+  &:hover b {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
+  }
+  &[aria-pressed="true"] {
+    border-radius: 2px;
+    background: var(--accent);
+    box-shadow: 0 0 0 6px var(--accent);
+  }
+}
+li:first-child > .device::before {
+  top: -62px;
+}
+.device.more {
+  color: var(--muted-foreground);
+  &::after {
+    display: none;
+  }
+}
+/* Devices without a known Deco: the same rows in columns of the same width, without the lines of a Deco. */
+.loose {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(var(--column), 280px), 1fr));
+  column-gap: var(--gap);
+  .device {
+    width: 100%;
+    margin-left: 0;
+    &::before {
+      display: none;
+    }
+  }
+}
+.past .device {
+  i {
+    background: var(--flow-past);
+  }
+  .rate {
+    color: var(--muted-foreground);
+  }
+}
+/* A row without room for two columns shows the name and, below it, the download. */
+.columns[data-tight] .device {
+  grid-template-columns: 1fr;
+  .link,
+  .up {
+    display: none;
+  }
+  .rate {
+    font-size: var(--text-caption);
+    text-align: left;
+  }
+}
+/* The highlight dims what the others say, not their lines. */
+.device[data-dim] > * {
+  opacity: 0.28;
+}
+
+/* Tree */
+
+.tree-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(70px, 0.5fr) minmax(110px, 0.6fr) 200px 100px;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  /* Not a fixed height: with large text the lines of a row need more. */
+  min-height: 36px;
+  padding-right: 10px;
+  border-radius: 7px;
+  text-align: left;
+  b {
+    overflow: hidden;
+    font-weight: 450;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  small:not(.bad-text, .warn-text) {
+    color: var(--muted-foreground);
+  }
+  small {
+    font-size: var(--text-caption);
+    white-space: nowrap;
+  }
+  .name {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    align-self: stretch;
+    svg {
+      margin-right: 10px;
+      color: var(--muted-foreground);
+    }
+  }
+  .both {
+    display: flex;
+    align-items: baseline;
+    min-width: 0;
+  }
+  .down {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+    white-space: nowrap;
+    i {
+      width: calc(var(--share) * 100px);
+      min-width: 2px;
+      height: 4px;
+      border-radius: 2px;
+      background: var(--primary);
+      transition: width 0.5s;
+    }
+  }
+  .up {
+    color: var(--muted-foreground);
+    text-align: right;
+    white-space: nowrap;
+  }
+  &:is(button):hover {
+    background: var(--accent);
+  }
+  &[aria-pressed="true"] {
+    background: var(--accent);
+    box-shadow: inset 0 0 0 1.5px var(--ring);
+  }
+  &[data-deco] {
+    min-height: 42px;
+    b {
+      font-weight: 600;
+    }
+    .name svg {
+      color: var(--foreground);
+    }
+    .name svg.deco-icon {
+      color: var(--primary);
+    }
+    .name svg.deco-icon[data-off] {
+      color: var(--warn);
+    }
+    .name svg.router-icon {
+      color: var(--muted-foreground);
+    }
+    b + small {
+      margin-left: 10px;
+    }
+  }
+  &[data-quiet] {
+    b,
+    .down {
+      color: var(--muted-foreground);
+    }
+  }
+  &[data-dim] {
+    > :not(.name),
+    .name > b,
+    .name > svg {
+      opacity: 0.28;
+    }
+  }
+}
+.tree-head {
+  height: 30px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  color: var(--muted-foreground);
+  font-size: var(--text-caption);
+  span:nth-child(n + 4) {
+    text-align: right;
+  }
+}
+.past .tree-row .down {
+  color: var(--muted-foreground);
+  i {
+    background: var(--flow-past);
+  }
+}
+/* One step of the indent: a line that goes on, one that ends here, or none. */
+.guide {
+  position: relative;
+  flex: none;
+  width: 28px;
+  align-self: stretch;
+  &[data-line="through"]::before,
+  &[data-line="branch"]::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 10px;
+    border-left: 1.5px solid var(--branch);
+  }
+  &[data-line="branch"]::after,
+  &[data-line="end"]::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 10px;
+    width: 12px;
+    height: 50%;
+    border-left: 1.5px solid var(--branch);
+    border-bottom: 1.5px solid var(--branch);
+    border-bottom-left-radius: 6px;
+  }
+}
+
+/* Widths, from wide to narrow */
+
+@media (width <= 900px) {
+  .tree-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    .wide {
+      display: none;
+    }
+    .down i {
+      display: none;
+    }
+  }
+  .tree-head {
+    display: none;
+  }
+}
+:where([data-phone]) {
+  .summary {
+    margin-bottom: 16px;
+  }
+  .figures {
+    margin: 0;
+    dl {
+      gap: 28px;
+    }
+  }
+  .tree-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    min-height: 48px;
+    padding-right: 0;
+    &[data-deco] {
+      min-height: 58px;
+      b {
+        display: block;
+      }
+      b + small {
+        display: block;
+        margin: 0;
+      }
+    }
+    .wide,
+    .down i {
+      display: none;
+    }
+    .both {
+      display: block;
+    }
+  }
+  .tree-head {
+    display: none;
+  }
+  /* Every icon has the room of a Deco, 21px, so that all names of a level stand in one line. */
+  .tree-row .name svg {
+    margin: 0 12px 0 2px;
+    &.deco-icon {
+      margin: 0 10px 0 0;
+    }
+  }
+  /* The line comes down from the middle of the icon above it. */
+  .guide {
+    width: 20px;
+    &::before,
+    &::after {
+      left: 9.75px !important;
+    }
+    &::after {
+      width: 8px !important;
+    }
+  }
+  .under {
+    gap: 8px;
+    > span {
+      flex-basis: 100%;
+    }
+  }
+}
+@media (width < 360px) {
+  .tree-row {
+    gap: 8px;
+  }
+  .guide {
+    width: 16px;
+    &::after {
+      width: 5px !important;
+    }
+  }
+}
+@media (pointer: coarse) {
+  .device.more {
+    min-height: 48px;
+  }
+  .tree-row:not(.tree-head) {
+    min-height: 48px;
+    &[data-deco] {
+      min-height: 58px;
+    }
+  }
+}

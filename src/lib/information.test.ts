@@ -3,23 +3,12 @@ import type { UiMessage } from "~/bindings/UiMessage"
 import type { UiSnapshot } from "~/bindings/UiSnapshot"
 import { emptySnapshot } from "./empty-snapshot"
 import {
-  bandLabel,
-  deviceCaption,
   latencyLabel,
   messageTitle,
   profileCaption,
-  qosLabel,
   ruleLabel,
   speedTestState,
 } from "./information"
-
-it("describes a Wi-Fi band and leaves out what is missing", () => {
-  const band = { label: "5 GHz", ssid: "Home", channel: "48", width: "160 MHz", enabled: true, guest_ssid: "Visitors", guest_on: false }
-  expect(bandLabel(band)).toBe("Home · ch 48 · 160 MHz")
-  expect(bandLabel({ ...band, enabled: false, guest_on: true })).toBe("Home · ch 48 · 160 MHz · Off · Guest Visitors")
-  expect(bandLabel({ ...band, ssid: "", channel: " ", guest_ssid: "", guest_on: true })).toBe("160 MHz · Guest on")
-  expect(bandLabel({ ...band, ssid: "", channel: "", width: "", enabled: null, guest_on: null })).toBe("")
-})
 
 it("tells a speed test from none and from no answer", () => {
   const state = (changes: Partial<UiSnapshot>) => speedTestState({ ...emptySnapshot(), ...changes })
@@ -33,12 +22,6 @@ it("rounds the latency and leaves out an empty one", () => {
   expect(latencyLabel(11.6)).toBe("12 ms")
   expect(latencyLabel(0)).toBe("")
   expect(latencyLabel(null)).toBe("")
-})
-
-it("shows the bandwidth that was set for QoS", () => {
-  expect(qosLabel(2_600_000, 1_300_000)).toBe("Down 2.6 Gbps · Up 1.3 Gbps")
-  expect(qosLabel(500_000, null)).toBe("Down 500 Mbps · Up Not reported")
-  expect(qosLabel(null, null)).toBe("")
 })
 
 it("does not guess whether a rule is on", () => {
@@ -67,11 +50,6 @@ it("lists only the parts of a parental profile that apply", () => {
       off_time_enabled: true,
     }),
   ).toBe("2 devices · Filter: teen · Time limits, Bedtime, Off time")
-})
-
-it("describes a listed device", () => {
-  expect(deviceCaption({ name: "x", kind: "phone", mac: "AA-BB" })).toBe("Phone · AA-BB")
-  expect(deviceCaption({ name: "x", kind: "", mac: "AA-BB" })).toBe("AA-BB")
 })
 
 it("puts internal message names into words", () => {

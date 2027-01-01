@@ -1,9 +1,11 @@
+// Signing in, every state that needs an answer, the strips and the Connection panel.
 import type { Page } from "@playwright/test"
 import type { UiConnection } from "../src/bindings/UiConnection.ts"
 import type { UiSnapshot } from "../src/bindings/UiSnapshot.ts"
 import {
   away,
   calls,
+  connected,
   emit,
   expect,
   expectAccessible,
@@ -14,106 +16,159 @@ import {
   recordedSnapshot,
   sent,
   signedOut,
-  smallTargets,
   test,
 } from "./fixtures.ts"
-
-const title = (page: Page) => page.getByRole("heading", { level: 1 })
-const nav = (page: Page) => page.getByRole("navigation", { name: "Main" })
-const status = (page: Page) => page.getByTestId("connection-status")
+import { main, nav, panel, show, sideways, smallTargets, status, title } from "./pages.ts"
 
 const NOW = PULLED_AT + 5
 const SINCE = "Showing data from 18:30:00."
+const SECRET = "correct horse"
+const FAILED = "No Deco answered at this address."
+const KEYS = { state: "host_key_changed", old_fingerprint: "SHA256:old", new_fingerprint: "SHA256:new" } as const
 
-const STATES: {
-  connection: Partial<UiConnection>
-  word: string
-  loud?: boolean
-  banner: string[]
-  buttons: string[]
-}[] = [
+const field = (page: Page, name: string) => page.getByRole("textbox", { name })
+const address = (page: Page) => page.getByRole("combobox", { name: "Deco address" })
+const password = (page: Page) => page.getByLabel("Account password", { exact: true })
+const button = (page: Page, name: string) => main(page).getByRole("button", { name, exact: true })
+const question = (page: Page, name: RegExp | string) => page.getByRole("group", { name })
+
+/** A state in which nothing was read yet. */
+const empty = (connection: Partial<UiConnection>, changes: Partial<UiSnapshot> = {}): UiSnapshot => ({
+  ...signedOut(),
+  host: LOGIN.host,
+  error: connection.state === "locked" ? "The Deco refused the email or password." : "",
+  ...changes,
+  connection: { ...signedOut().connection, ...connection },
+})
+
+async function openPanel(page: Page, snapshot = recordedSnapshot(), login: typeof LOGIN | null = LOGIN) {
+  await open(page, { snapshot, login })
+  if (await button(page, "See the last reading").count()) await button(page, "See the last reading").click()
+  await status(page).click()
+  await expect(panel(page).getByRole("heading", { name: "Connection" })).toBeVisible()
+}
+
+const nothingTried = async (page: Page) => {
+  await page.clock.runFor(120_000)
+  for (const cmd of ["pull", "connect", "resume_session"]) expect(await calls(page, cmd)).toBe(0)
+}
+
+const STRIPS: { connection: Partial<UiConnection>; word: string; loud?: boolean; text: (string | RegExp)[]; action: string }[] = [
   {
     connection: { state: "locked" },
     word: "Sign-in stopped",
     loud: true,
-    banner: [
+    text: [
       "Sign-in stopped",
-      "The Deco refused the email or password. Nothing will be tried again until you enter the password, because repeated attempts can lock the account.",
+      `The Deco refused the email or password. Nothing will be tried again until you enter the password. ${SINCE}`,
     ],
-    buttons: ["Enter password"],
+    action: "Enter password",
   },
   {
     connection: { state: "paused" },
     word: "Paused",
-    banner: ["Paused", `The TP-Link Deco app can sign in now. ${SINCE}`],
-    buttons: ["Resume"],
+    text: ["Paused", `The TP-Link Deco app can sign in now. ${SINCE}`],
+    action: "Resume",
   },
   {
     connection: { state: "waiting", retry_at_unix: NOW + 42 },
     word: "Waiting",
-    banner: ["The TP-Link Deco app is using the Deco", "Trying again in 0:42.", SINCE],
-    buttons: ["Pause"],
+    text: ["The TP-Link Deco app is using the Deco", /Trying again in 0:[34]\d\./, SINCE],
+    action: "Pause",
   },
   {
     connection: { state: "unreachable" },
     word: "Not reachable",
-    banner: [
+    text: [
       "Can't reach your Deco",
       `Connect to your home Wi-Fi and try again. If you are at home, check that Deco may use the local network in the system settings. ${SINCE}`,
     ],
-    buttons: ["Try again"],
+    action: "Try again",
   },
   {
-    connection: { state: "host_key_changed", old_fingerprint: "SHA256:old", new_fingerprint: "SHA256:new" },
+    connection: KEYS,
     word: "Not trusted",
     loud: true,
-    banner: ["This Deco's identity has changed", "Nothing was sent. Check it on the Connection screen before you continue."],
-    buttons: ["Review"],
+    text: ["This Deco's identity has changed", `Nothing was sent. Check it before you continue. ${SINCE}`],
+    action: "Review",
   },
 ]
 
 test.describe("reasons to stay away from the router", () => {
   test.use({ viewport: { width: 960, height: 640 } })
 
-  for (const { connection, word, loud, banner, buttons } of STATES) {
-    test(`${connection.state}: says so and keeps the data`, async ({ page }) => {
+  for (const { connection, word, loud, text, action } of STRIPS) {
+    test(`${connection.state}: says so on every page and keeps the data`, async ({ page }) => {
       await open(page, { snapshot: away(connection), login: LOGIN })
+      if (loud) await button(page, "See the last reading").click()
       await expect(status(page)).toHaveText(`${word}Updated 18:30:00`)
-      const place = page.locator("div.page-x").getByRole(loud ? "alert" : "status")
-      const box = place.filter({ hasText: banner[0] })
-      for (const text of banner) await expect(box).toContainText(text)
-      await expect(box.getByRole("button")).toHaveText(buttons)
-      await expect(page.getByText("Main Deco, at 18:30:00")).toBeVisible()
-      await expect(nav(page).getByRole("button", { name: "Connection, needs attention" })).toBeVisible()
-      await expect(page.getByRole("button", { name: "Refresh data now" })).toBeDisabled()
+      const strip = page.getByRole(loud ? "alert" : "status").filter({ has: page.locator("[data-slot=alert]") })
+      for (const name of ["Network", "Devices", "Settings", "Messages"] as const) {
+        await show(page, name)
+        for (const it of text) await expect(strip).toContainText(it)
+        await expect(strip.getByRole("button")).toHaveText([action])
+      }
+      await expect(page.getByRole("button", { name: "Refresh data now" })).toHaveCount(0)
       // Nothing is tried again without the user.
-      await page.clock.runFor(120_000)
-      for (const cmd of ["pull", "connect", "resume_session"]) expect(await calls(page, cmd)).toBe(0)
+      await nothingTried(page)
     })
   }
+
+  test("failed: keeps the data, and each press tries once", async ({ page }) => {
+    await open(page, { snapshot: recordedSnapshot({ status: "failed", error: FAILED }), login: LOGIN })
+    await expect(page.getByRole("alert")).toContainText(`Connection failed ${FAILED} ${SINCE}`)
+    await nothingTried(page)
+    await page.getByRole("alert").getByRole("button", { name: "Try again" }).click()
+    expect(await sent(page, "pull")).toEqual([{ byUser: true }])
+    expect(await calls(page, "connect")).toBe(0)
+  })
+
+  test("old data: says how old, and refreshes on request", async ({ page }) => {
+    await connected(page, { pulled_at_unix: PULLED_AT - 12 * 60 })
+    await page.clock.runFor(6000)
+    const strip = page.getByRole("status").filter({ hasText: "This data may be out of date" })
+    await expect(strip).toContainText("Last updated 18:18:00, 12 minutes ago.")
+    await expect(strip.getByText("12 minutes ago")).toHaveAttribute("aria-hidden", "true")
+    await strip.getByRole("button", { name: "Refresh" }).click()
+    expect(await sent(page, "pull")).toEqual([{ byUser: true }])
+  })
+
+  test("a partial read: says what is missing and leads to the log", async ({ page }) => {
+    await connected(page, { sync_summary: "Could not read: UPnP." })
+    const strip = page.getByRole("status").filter({ hasText: "Some information could not be read" })
+    await expect(strip).toContainText("Could not read: UPnP.")
+    await strip.getByRole("button", { name: "View log" }).click()
+    await expect(title(page)).toHaveText("Settings")
+  })
 
   test("unsupported: says so and shows no data", async ({ page }) => {
     await open(page, { snapshot: away({ state: "unsupported" }), login: LOGIN })
     await expect(status(page)).toHaveText("Not supported")
-    const alert = page.getByRole("alert")
-    await expect(alert).toContainText("This Deco is not supported")
-    await expect(alert).toContainText("It accepts only a TLS connection, which this app cannot use yet.")
-    await expect(alert.getByRole("button")).toHaveText(["Go to Connection"])
-    await expect(page.getByText("No data yet")).toBeVisible()
+    await expect(title(page)).toHaveText("This Deco is not supported")
+    await expect(main(page)).toContainText("It accepts only a TLS connection, which this app cannot use yet.")
+    await expect(nav(page)).toHaveCount(0)
     await expect(page.getByText("Main Hall")).toHaveCount(0)
   })
 
-  test("counts down without announcing each second", async ({ page }) => {
-    await open(page, { snapshot: away({ state: "waiting", retry_at_unix: NOW + 42 }), login: LOGIN })
-    const countdown = page.getByText("Trying again in 0:42.")
-    await expect(countdown).toHaveAttribute("aria-hidden", "true")
-    await page.clock.runFor(2000)
-    await expect(page.getByText("Trying again in 0:40.")).toBeVisible()
-    await expect(page.getByText("Trying again soon.", { exact: true })).toHaveCount(1)
-  })
+  for (const [where, snapshot] of [
+    ["strip", away({ state: "waiting", retry_at_unix: NOW + 42 })],
+    ["page", empty({ state: "waiting", retry_at_unix: NOW + 42 })],
+  ] as const) {
+    test(`counts down without announcing each second: ${where}`, async ({ page }) => {
+      await open(page, { snapshot, login: LOGIN })
+      const countdown = page.getByText(/^Trying again in 0:\d\d\.$/)
+      await expect(countdown).toHaveAttribute("aria-hidden", "true")
+      const seconds = async () => Number((await countdown.textContent())!.slice(-3, -1))
+      const before = await seconds()
+      await page.clock.runFor(2000)
+      // The clock of the page also runs by itself.
+      await expect.poll(seconds).toBeLessThanOrEqual(before - 2)
+      await expect(page.getByText("Trying again soon.", { exact: true })).toHaveCount(1)
+    })
+  }
 
-  test("pauses from the page bar and resumes from the banner", async ({ page }) => {
-    await open(page, { snapshot: recordedSnapshot(), login: LOGIN })
+  test("pauses from the page bar and resumes from the strip", async ({ page }) => {
+    await connected(page)
     const pause = page.getByRole("banner").getByRole("button", { name: "Pause and let the TP-Link Deco app connect" })
     await pause.focus()
     await pause.press("Enter")
@@ -123,6 +178,16 @@ test.describe("reasons to stay away from the router", () => {
     await expect(title(page)).toBeFocused()
     await page.getByRole("button", { name: "Resume" }).click()
     expect(await calls(page, "resume_session")).toBe(1)
+  })
+
+  test("a button of a strip does not turn into another one under the focus", async ({ page }) => {
+    await open(page, { snapshot: away({ state: "waiting", retry_at_unix: NOW + 42 }), login: LOGIN })
+    const pause = page.getByRole("button", { name: "Pause", exact: true })
+    await pause.focus()
+    await pause.press("Enter")
+    await emit(page, away({ state: "paused" }))
+    await page.keyboard.press("Enter")
+    expect(await calls(page, "resume_session")).toBe(0)
   })
 
   test("tries again only when asked", async ({ page }) => {
@@ -135,11 +200,17 @@ test.describe("reasons to stay away from the router", () => {
 
   test("shows the sentence of a refused step", async ({ page }) => {
     const refuse = { pause_session: "Not connected to a Deco." }
-    await open(page, { snapshot: away({ state: "waiting", retry_at_unix: NOW + 42 }), login: LOGIN, refuse })
-    await page.getByRole("status").getByRole("button", { name: "Pause" }).click()
-    await expect(page.getByRole("alert")).toContainText(refuse.pause_session)
+    const waiting = away({ state: "waiting", retry_at_unix: NOW + 42 }, { sync_summary: "Could not read: UPnP." })
+    await open(page, { snapshot: waiting, login: LOGIN, refuse })
+    const connection = page.getByRole("status").filter({ hasText: "is using the Deco" })
+    await connection.getByRole("button", { name: "Pause" }).click()
+    await expect(page.getByRole("alert")).toContainText(`The app could not do that ${refuse.pause_session}`)
+    // Two lines at most, the one about the connection first.
+    await expect(page.getByText("Could not read: UPnP.")).toHaveCount(0)
+    const top = async (text: string) => (await page.getByText(text).boundingBox())!.y
+    expect(await top("is using the Deco")).toBeLessThan(await top("The app could not do that"))
     // The state is reported again, before or after the refusal.
-    await emit(page, away({ state: "waiting", retry_at_unix: NOW + 42 }))
+    await emit(page, waiting)
     await expect(page.getByRole("alert")).toContainText(refuse.pause_session)
     await emit(page, recordedSnapshot())
     await expect(page.getByRole("alert")).toHaveText("")
@@ -150,6 +221,8 @@ test.describe("reasons to stay away from the router", () => {
     await open(page, { snapshot: away({ state: "locked" }, { error }), login: LOGIN })
     await expect(page.getByRole("alert")).toContainText(`${error} Nothing will be tried again`)
     await expect(page.getByRole("alert")).not.toContainText("refused")
+    await button(page, "See the last reading").click()
+    await expect(page.getByRole("alert")).toContainText(`${error} Nothing will be tried again`)
   })
 })
 
@@ -167,7 +240,7 @@ test.describe("a phone that leaves the app", () => {
     }, state)
 
   test("frees the router and comes back once with the last data", async ({ page }) => {
-    await open(page, { snapshot: recordedSnapshot(), login: LOGIN })
+    await connected(page)
     await turn(page, "hidden")
     expect(await sent(page, "pause_session")).toEqual([{ background: true }])
     await emit(page, recordedSnapshot({ status: "disconnected" }))
@@ -175,11 +248,11 @@ test.describe("a phone that leaves the app", () => {
     expect(await calls(page, "pull")).toBe(0)
     await turn(page, "visible")
     expect(await calls(page, "resume_session")).toBe(1)
-    await expect(status(page)).toHaveText("Connecting· 18:30:00")
-    await expect(page.getByText("Main Deco, at 18:30:00")).toBeVisible()
+    await expect(status(page)).toContainText("Connecting")
+    await expect(nav(page)).toBeVisible()
     await expect(page.locator("[aria-busy=true]")).toHaveCount(0)
     await emit(page, recordedSnapshot({ pulled_at_unix: PULLED_AT + 66 }))
-    await expect(status(page)).toHaveText("Connected· 18:31:06")
+    await expect(status(page)).toContainText("Connected")
   })
 
   test("leaves the user's own pause alone", async ({ page }) => {
@@ -206,7 +279,7 @@ test.describe("a phone that leaves the app", () => {
 })
 
 test("a hidden window on a computer only stops refreshing", async ({ page }) => {
-  await open(page, { snapshot: recordedSnapshot(), login: LOGIN })
+  await connected(page)
   await page.evaluate(() => {
     Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true })
     document.dispatchEvent(new Event("visibilitychange"))
@@ -215,23 +288,15 @@ test("a hidden window on a computer only stops refreshing", async ({ page }) => 
   for (const cmd of ["pause_session", "pull"]) expect(await calls(page, cmd)).toBe(0)
 })
 
-const field = (page: Page, name: string) => page.getByRole("textbox", { name })
-const address = (page: Page) => page.getByRole("combobox", { name: "Deco address" })
-const password = (page: Page) => page.getByLabel("Account password", { exact: true })
-const button = (page: Page, name: string) => page.locator("#content").getByRole("button", { name, exact: true })
-const SECRET = "correct horse"
-
-async function openConnection(page: Page, snapshot = recordedSnapshot(), login: typeof LOGIN | null = LOGIN) {
-  await open(page, { snapshot, login })
-  await nav(page).getByRole("button", { name: /^Connection/ }).click()
-}
-
 test.describe("signing in", () => {
   test.use({ viewport: { width: 960, height: 640 } })
 
+  const traces = (page: Page) =>
+    page.evaluate(() => JSON.stringify([document.documentElement.outerHTML, { ...localStorage }, { ...sessionStorage }, location.href]))
+
   test("asks for everything that is missing and sends nothing", async ({ page }) => {
     await open(page, { snapshot: signedOut() })
-    await expect(title(page)).toHaveText("Connection")
+    await expect(title(page)).toHaveText("Connect to your Deco")
     await expect(button(page, "Forget saved login")).toHaveCount(0)
     await button(page, "Connect").click()
     for (const [input, error] of [
@@ -257,23 +322,36 @@ test.describe("signing in", () => {
     await address(page).fill(" 192.168.68.1 ")
     await field(page, "Account email").fill("home@example.com")
     await password(page).fill(SECRET)
+    // Only the field holds it, also before it is sent.
+    expect(await traces(page)).not.toContain(SECRET)
     await page.keyboard.press("Enter")
     expect(await sent(page, "connect")).toEqual([
       { host: "192.168.68.1", email: "home@example.com", password: SECRET },
     ])
     await expect(password(page)).toHaveValue("")
+    await expect(title(page)).toHaveText("Connect to your Deco")
     await expect(button(page, "Connecting…")).toHaveAttribute("aria-disabled", "true")
-    await expect(password(page)).toHaveAttribute("readonly", "")
+    for (const input of [address(page), field(page, "Account email"), password(page)]) {
+      await expect(input).toHaveAttribute("readonly", "")
+    }
     await button(page, "Connecting…").click({ force: true })
+    await password(page).press("Enter")
     expect(await calls(page, "connect")).toBe(1)
-    const traces = await page.evaluate(() => {
-      const values = [...document.querySelectorAll("input")].map((it) => it.value)
-      return JSON.stringify([document.documentElement.outerHTML, values, { ...localStorage }, { ...sessionStorage }, location.href])
-    })
-    expect(traces).not.toContain(SECRET)
+    expect(await traces(page)).not.toContain(SECRET)
+    const values = await page.locator("input").evaluateAll((all) => all.map((it) => (it as HTMLInputElement).value))
+    expect(values.join()).not.toContain(SECRET)
     expect(heard.join()).not.toContain(SECRET)
     await emit(page, recordedSnapshot())
-    await expect(title(page)).toHaveText("Overview")
+    await expect(nav(page).locator("[aria-current]")).toHaveText("Network")
+  })
+
+  test("two quick presses make one attempt, and the page waits for its answer", async ({ page }) => {
+    await open(page, { snapshot: signedOut(), login: LOGIN })
+    await button(page, "Connect").dblclick()
+    await page.keyboard.press("Enter")
+    expect(await sent(page, "connect")).toEqual([{ ...LOGIN, password: null }])
+    await expect(title(page)).toHaveText("Connect to your Deco")
+    await expect(button(page, "Connecting…")).toBeVisible()
   })
 
   test("keeps the address and email, not the password, after a failure", async ({ page }) => {
@@ -283,14 +361,34 @@ test.describe("signing in", () => {
     await password(page).fill(SECRET)
     await button(page, "Connect").click()
     await emit(page, { ...signedOut(), status: "failed", error: "The Deco did not answer." })
-    await expect(page.getByRole("alert")).toContainText("The Deco did not answer.")
+    await expect(page.getByRole("alert")).toContainText("Connection failedThe Deco did not answer.")
+    await expect(title(page)).toHaveText("Connect to your Deco")
     await expect(address(page)).toHaveValue("192.168.68.1")
     await expect(field(page, "Account email")).toHaveValue("home@example.com")
     await expect(password(page)).toHaveValue("")
+    await page.clock.runFor(3_600_000)
+    expect(await calls(page, "connect")).toBe(1)
+  })
+
+  test("a refused command tries nothing, says why and keeps the form", async ({ page }) => {
+    const refuse = { connect: "Enter the email address of the TP-Link account." }
+    await open(page, { snapshot: signedOut(), refuse })
+    await address(page).fill("192.168.68.1")
+    await field(page, "Account email").fill("nobody")
+    await password(page).fill(SECRET)
+    await button(page, "Connect").click()
+    await expect(page.getByRole("alert")).toContainText(`The app could not do that${refuse.connect}`)
+    await expect(button(page, "Connect")).not.toHaveAttribute("aria-disabled")
+    await expect(field(page, "Account email")).toHaveValue("nobody")
+    await expect(password(page)).toHaveValue("")
+    expect(await calls(page, "connect")).toBe(1)
+    // An attempt that somebody else begins later is not this one.
+    await emit(page, { ...signedOut(), status: "connecting" })
+    await expect(main(page).locator("[aria-busy=true]")).toBeVisible()
   })
 
   test("takes a blank password only for the saved login", async ({ page }) => {
-    await openConnection(page, signedOut())
+    await open(page, { snapshot: signedOut(), login: LOGIN })
     await expect(page.getByText("Saved on this device. Leave the password blank to use it.")).toBeVisible()
     await field(page, "Account email").fill("other@example.com")
     await expect(page.getByText("Used only to sign in. Stored in this device's secure storage.")).toBeVisible()
@@ -310,14 +408,40 @@ test.describe("signing in", () => {
     await expect(password(page)).toHaveAttribute("type", "text")
     await page.getByRole("button", { name: "Hide password" }).click()
     await expect(password(page)).toHaveAttribute("type", "password")
+    // The next password starts hidden.
+    await page.getByRole("button", { name: "Show password" }).click()
+    await password(page).fill("")
+    await expect(password(page)).toHaveAttribute("type", "password")
   })
 
   test("says when this device cannot save the password", async ({ page }) => {
+    const cannot = "This device cannot save the password. You will need it again next time."
     const snapshot = recordedSnapshot()
     snapshot.connection.login_not_saved = true
-    await openConnection(page, snapshot, null)
-    await expect(page.locator("#content")).toContainText("Not saved")
-    await expect(page.locator("#content")).toContainText("This device cannot save the password. You will need it again next time.")
+    await openPanel(page, snapshot, null)
+    await expect(panel(page)).toContainText("Not saved")
+    await expect(panel(page)).toContainText(cannot)
+    const out = signedOut()
+    out.connection.login_not_saved = true
+    await emit(page, out)
+    await expect(main(page)).toContainText(cannot)
+  })
+
+  test("forgets the login from the form, and only after a second yes", async ({ page }) => {
+    await open(page, { snapshot: signedOut(), login: LOGIN })
+    const forget = button(page, "Forget saved login")
+    await forget.click()
+    await expect(button(page, "Cancel")).toBeFocused()
+    await page.keyboard.press("Escape")
+    await expect(forget).toBeFocused()
+    await forget.click()
+    await button(page, "Forget login").click()
+    await expect(forget).toHaveCount(0)
+    await expect(title(page)).toBeFocused()
+    await expect(page.getByText("Saved on this device.")).toHaveCount(0)
+    expect(await calls(page, "forget_login")).toBe(1)
+    // None of these buttons submits the form.
+    expect(await calls(page, "connect")).toBe(0)
   })
 })
 
@@ -327,18 +451,18 @@ test.describe("finding a Deco", () => {
     { ip: "192.168.68.1", model: "X55Pro" },
     { ip: "192.168.68.9", model: "" },
   ]
-  const status = (page: Page, text: string) => page.locator("form").getByRole("status").filter({ hasText: text })
+  const spoken = (page: Page, text: string) => page.locator("form").getByRole("status").filter({ hasText: text })
 
   test("picks one with the keyboard", async ({ page }) => {
     await open(page, { snapshot: signedOut(), found: FOUND })
     await address(page).focus()
     await page.keyboard.press("ArrowDown")
     await expect(address(page)).toHaveAttribute("aria-expanded", "true")
-    await expect(status(page, "2 Decos found")).toHaveCount(1)
+    await expect(spoken(page, "2 Decos found")).toHaveCount(1)
     await expect(page.getByRole("option")).toHaveText(["192.168.68.1X55Pro", "192.168.68.9"])
     await page.keyboard.press("ArrowDown")
     await page.keyboard.press("ArrowDown")
-    await expect(page.getByRole("option").nth(1)).toHaveAttribute("aria-selected", "true")
+    await expect(page.getByRole("option").nth(1)).toHaveAttribute("data-highlighted")
     await page.keyboard.press("Enter")
     await expect(address(page)).toHaveValue("192.168.68.9")
     await expect(address(page)).toBeFocused()
@@ -358,11 +482,14 @@ test.describe("finding a Deco", () => {
     await open(page, { snapshot: signedOut() })
     await address(page).focus()
     await page.keyboard.press("ArrowDown")
-    await expect(status(page, "Looking for Decos…")).toHaveCount(1)
+    await expect(spoken(page, "Looking for Decos…")).toHaveCount(1)
     await page.keyboard.type("10.0.0.1")
+    await expect(address(page)).toHaveAttribute("aria-expanded", "true")
     await page.keyboard.press("Escape")
     await expect(address(page)).toHaveAttribute("aria-expanded", "false")
     await expect(address(page)).toHaveValue("10.0.0.1")
+    await page.keyboard.type("2")
+    await expect(address(page)).toHaveAttribute("aria-expanded", "false")
     await page.keyboard.press("ArrowDown")
     await expect(address(page)).toHaveAttribute("aria-expanded", "true")
     expect(await calls(page, "discover")).toBe(1)
@@ -377,169 +504,270 @@ test.describe("finding a Deco", () => {
     test(`offers another search after: ${text}`, async ({ page }) => {
       await open(page, { snapshot: signedOut(), found: found as [] | string })
       await page.getByRole("button", { name: "Toggle suggestions" }).click()
-      await expect(status(page, text)).toHaveCount(1)
-      await expect(page.locator("form").getByText(text).last()).toBeVisible()
+      await expect(spoken(page, text)).toHaveCount(1)
+      await expect(page.getByText(text).filter({ visible: true }).first()).toBeVisible()
       await page.getByRole("button", { name: "Search again" }).click()
       await expect.poll(() => calls(page, "discover")).toBe(2)
+      expect(await calls(page, "connect")).toBe(0)
     })
   }
 })
 
-test.describe("the connected screen", () => {
+test.describe("the panel", () => {
   test.use({ viewport: { width: 960, height: 640 } })
 
   test("shows the session and disconnects without asking", async ({ page }) => {
-    await openConnection(page)
-    await expect(page.getByRole("heading", { name: "Connected to 192.168.68.1" })).toBeVisible()
-    await expect(page.locator("dl")).toContainText("home@example.com")
-    await expect(page.locator("dl")).toContainText("18:30:00")
-    await button(page, "Disconnect").click()
+    await openPanel(page)
+    await expect(panel(page)).toContainText("Connected")
+    await expect(panel(page).getByRole("definition")).toContainText(["192.168.68.1", "home@example.com", "18:30:00"])
+    await panel(page).getByRole("button", { name: "Disconnect" }).click()
     expect(await calls(page, "disconnect")).toBe(1)
     expect(await calls(page, "forget_login")).toBe(0)
     await expect(address(page)).toHaveValue(LOGIN.host)
     await expect(page.getByText("Saved on this device. Leave the password blank to use it.")).toBeVisible()
     await expect(title(page)).toBeFocused()
-    await nav(page).getByRole("button", { name: "Overview" }).click()
-    await expect(page.getByText("Not connected")).toBeVisible()
+    await expect(nav(page)).toHaveCount(0)
   })
 
   test("forgets the login only after a second yes", async ({ page }) => {
-    await openConnection(page)
-    const forget = button(page, "Forget saved login")
-    const dialog = page.getByRole("alertdialog", { name: "Forget the saved login?" })
+    await openPanel(page)
+    const forget = panel(page).getByRole("button", { name: "Forget saved login" })
+    const asked = question(page, /^The address, email and password are removed from this device\./)
     await forget.click()
-    await expect(dialog).toContainText("The address, email and password are removed from this device.")
-    await expect(dialog.getByRole("button", { name: "Cancel" })).toBeFocused()
+    await expect(asked.getByRole("button", { name: "Cancel" })).toBeFocused()
     await page.keyboard.press("Enter")
-    await expect(dialog).toHaveCount(0)
+    await expect(asked).toHaveCount(0)
     await expect(forget).toBeFocused()
     await forget.click()
     await page.keyboard.press("Escape")
-    await expect(dialog).toHaveCount(0)
+    await expect(asked).toHaveCount(0)
+    await expect(panel(page)).toBeVisible()
     expect(await calls(page, "forget_login")).toBe(0)
     await forget.click()
-    await dialog.getByRole("button", { name: "Forget login" }).click()
+    await asked.getByRole("button", { name: "Forget login" }).click()
     expect(await calls(page, "forget_login")).toBe(1)
     await expect(forget).toHaveCount(0)
-    await expect(page.locator("dl")).toContainText("Not saved")
+    await expect(asked).toHaveCount(0)
+    await expect(panel(page)).toContainText("Not saved")
     await expect(title(page)).toBeFocused()
   })
 
   test("stops and starts the automatic refresh, also after a restart", async ({ page }) => {
-    await openConnection(page)
-    await page.getByRole("radio", { name: "Off" }).check()
+    await openPanel(page)
+    const auto = panel(page).getByRole("switch", { name: "Auto-refresh" })
+    await expect(auto).toBeChecked()
+    await auto.click()
+    await expect(auto).not.toBeChecked()
     await page.clock.runFor(60_000)
     expect(await calls(page, "pull")).toBe(0)
     expect(await page.evaluate(() => localStorage.getItem("deco-auto-refresh"))).toBe("off")
-    await page.getByRole("radio", { name: "On (30 s)" }).check()
+    await auto.click()
     await page.clock.runFor(15_000)
     expect(await calls(page, "pull")).toBe(1)
   })
 
-  test("lists the calls, the newest first", async ({ page }) => {
+  test("counts the calls and leads to the log", async ({ page }) => {
     const log = [1, 2, 3, 4].map((i) => ({ when: `18:29:0${i}`, endpoint: `0x400${i}`, note: `Note ${i}`, ok: i !== 2 }))
-    await openConnection(page, recordedSnapshot({ log }))
-    const toggle = page.getByRole("button", { name: /^TMP call log/ })
-    await expect(toggle).toHaveText("TMP call log 3 ok · 1 failed")
-    await expect(toggle).toHaveAttribute("aria-expanded", "false")
-    await toggle.click()
-    const lines = page.getByRole("table").locator("tbody tr")
-    await expect(lines.locator("td:first-child")).toHaveText(["18:29:04", "18:29:03", "18:29:02", "18:29:01"])
-    await expect(lines.nth(2)).toContainText("error")
-    await expect(lines.nth(0)).toContainText("ok")
-    await page.evaluate(() =>
-      Object.defineProperty(navigator, "clipboard", {
-        value: { writeText: async (text: string) => void Object.assign(window, { copied: text }) },
-      }),
-    )
-    await page.getByRole("button", { name: "Copy log" }).click()
-    await expect(page.getByText("Copied")).toBeVisible()
-    const copied = await page.evaluate(() => (window as unknown as { copied: string }).copied)
-    expect(copied.split("\n")[2]).toBe("18:29:02\t0x4002\tNote 2\terror")
-    await nav(page).getByRole("button", { name: "Overview" }).click()
-    await nav(page).getByRole("button", { name: "Connection" }).click()
-    await expect(toggle).toHaveAttribute("aria-expanded", "true")
-    await emit(page, recordedSnapshot({ log: [] }))
-    await expect(toggle).toHaveText("TMP call log No calls yet")
-    await expect(page.getByText("No TMP calls recorded yet.")).toBeVisible()
+    await openPanel(page, recordedSnapshot({ log: [] }))
+    const row = panel(page).getByRole("button", { name: /^Log/ })
+    await expect(row).toHaveText("LogNo calls yet")
+    await emit(page, recordedSnapshot({ log }))
+    await expect(row).toHaveText("Log3 ok · 1 failed")
+    await row.click()
+    await expect(title(page)).toHaveText("Settings")
   })
+
+  const failed = recordedSnapshot({ status: "failed", error: FAILED })
+  for (const [name, snapshot, first, cmd, args] of [
+    ["connected", recordedSnapshot(), "Pause", "pause_session", { background: false }],
+    ["connecting", recordedSnapshot({ status: "connecting" }), "Pause", "pause_session", { background: false }],
+    ["stale", recordedSnapshot({ pulled_at_unix: PULLED_AT - 600 }), "Pause", "pause_session", { background: false }],
+    ["waiting", away({ state: "waiting", retry_at_unix: NOW + 42 }), "Pause", "pause_session", { background: false }],
+    ["paused", away({ state: "paused" }), "Resume", "resume_session", {}],
+    ["unreachable", away({ state: "unreachable" }), "Try again", "resume_session", {}],
+    ["failed", failed, "Try again", "pull", { byUser: true }],
+    ["locked", away({ state: "locked" }), undefined],
+    ["identity", away(KEYS), undefined],
+  ] as const) {
+    test(`${name}: ${first ?? "no button for the connection"}`, async ({ page }) => {
+      await openPanel(page, snapshot)
+      const names = ["Disconnect", "Forget saved login"]
+      await expect(panel(page).locator(".panel-actions").getByRole("button")).toHaveText(first ? [first, ...names] : names)
+      if (first) {
+        await panel(page).getByRole("button", { name: first, exact: true }).click()
+        expect(await sent(page, cmd)).toEqual([args])
+      }
+      expect(await calls(page, "connect")).toBe(0)
+    })
+  }
 })
 
 test.describe("what each state offers", () => {
   test.use({ viewport: { width: 960, height: 640 } })
 
-  test("locked: wants the password again, and no blank one", async ({ page }) => {
+  for (const [name, snapshot] of [
+    ["with data", away({ state: "locked" })],
+    ["without data", empty({ state: "locked" })],
+  ] as const) {
+    test(`locked ${name}: wants the password again, and no blank one`, async ({ page }) => {
+      await open(page, { snapshot, login: LOGIN })
+      await expect(title(page)).toHaveText("Enter the password again")
+      await expect(password(page)).toBeFocused()
+      await expect(page.getByText("Nothing is sent until you press Connect.")).toBeVisible()
+      await expect(main(page)).toContainText(`${LOGIN.email}Deco at ${LOGIN.host}`)
+      await expect(page.getByText("Leave the password blank")).toHaveCount(0)
+      await expect(button(page, "See the last reading")).toHaveCount(name === "with data" ? 1 : 0)
+      await page.keyboard.press("Enter")
+      await expect(password(page)).toHaveAccessibleDescription("Enter the account password.")
+      await button(page, "Connect").click()
+      expect(await calls(page, "connect")).toBe(0)
+      await password(page).fill(SECRET)
+      await page.keyboard.press("Enter")
+      expect(await sent(page, "connect")).toEqual([{ ...LOGIN, password: SECRET }])
+      // Also over old data, the page stays until the answer is there.
+      await expect(title(page)).toHaveText("Enter the password again")
+      await expect(button(page, "Connecting…")).toBeVisible()
+      await emit(page, snapshot)
+      await expect(password(page)).toHaveValue("")
+      await page.keyboard.press("Enter")
+      await page.clock.runFor(3_600_000)
+      expect(await calls(page, "connect")).toBe(1)
+    })
+  }
+
+  test("locked: Change keeps both values and unlocks nothing", async ({ page }) => {
     await open(page, { snapshot: away({ state: "locked" }), login: LOGIN })
-    await page.getByRole("button", { name: "Enter password" }).click()
-    await expect(password(page)).toBeFocused()
-    await expect(page.getByText("Enter the password again. Nothing is sent until you press Connect.")).toBeVisible()
+    await button(page, "Change").click()
+    await expect(address(page)).toBeFocused()
     await expect(address(page)).toHaveValue(LOGIN.host)
-    await expect(page.getByText("Leave the password blank")).toHaveCount(0)
+    await expect(field(page, "Account email")).toHaveValue(LOGIN.email)
     await page.keyboard.press("Enter")
     await expect(password(page)).toHaveAccessibleDescription("Enter the account password.")
-    expect(await calls(page, "connect")).toBe(0)
+    await expect(page.getByText("Leave the password blank")).toHaveCount(0)
+    await expect(status(page)).toContainText("Sign-in stopped")
+    await nothingTried(page)
+  })
+
+  test("locked: without a saved login it asks for everything", async ({ page }) => {
+    await open(page, { snapshot: empty({ state: "locked" }), login: null })
+    await address(page).fill(LOGIN.host)
+    await field(page, "Account email").pressSequentially(LOGIN.email)
+    await expect(field(page, "Account email")).toBeFocused()
     await password(page).fill(SECRET)
     await page.keyboard.press("Enter")
     expect(await sent(page, "connect")).toEqual([{ ...LOGIN, password: SECRET }])
-    await emit(page, away({ state: "locked" }))
+  })
+
+  test("locked: the last reading is only for looking", async ({ page }) => {
+    await open(page, { snapshot: away({ state: "locked" }), login: LOGIN })
+    const before = await page.evaluate(() => window.__CALLS__.length)
+    await button(page, "See the last reading").focus()
+    await page.keyboard.press("Enter")
+    await expect(nav(page)).toBeVisible()
+    await expect(title(page)).toBeFocused()
+    await expect(status(page)).toContainText("Sign-in stopped")
+    expect(await page.evaluate(() => window.__CALLS__.length)).toBe(before)
+    await page.getByRole("button", { name: "Enter password" }).click()
+    await expect(password(page)).toBeFocused()
+    await nothingTried(page)
+  })
+
+  test("a first sign-in that is refused leads to the locked page", async ({ page }) => {
+    await open(page, { snapshot: signedOut() })
+    await address(page).fill(LOGIN.host)
+    await field(page, "Account email").fill(LOGIN.email)
+    await password(page).fill(SECRET)
+    await page.keyboard.press("Enter")
+    await emit(page, empty({ state: "locked" }))
+    await expect(title(page)).toHaveText("Enter the password again")
+    await expect(password(page)).toBeFocused()
     await expect(password(page)).toHaveValue("")
-    await page.clock.runFor(3_600_000)
+    await page.keyboard.press("Enter")
     expect(await calls(page, "connect")).toBe(1)
   })
 
   test("paused: resumes or disconnects", async ({ page }) => {
-    await openConnection(page, away({ state: "paused" }))
-    await expect(page.getByRole("heading", { name: "Paused" })).toBeVisible()
+    await open(page, { snapshot: empty({ state: "paused" }), login: LOGIN })
+    await expect(title(page)).toHaveText("Paused")
     await button(page, "Resume").click()
     expect(await calls(page, "resume_session")).toBe(1)
-    await expect(button(page, "Disconnect")).toHaveCount(1)
+    await button(page, "Disconnect").click()
+    expect(await calls(page, "disconnect")).toBe(1)
   })
 
   test("waiting: pauses, and offers no try before the time", async ({ page }) => {
-    await openConnection(page, away({ state: "waiting", retry_at_unix: NOW + 42 }))
-    await expect(page.locator("section").filter({ hasText: "Waiting" })).toContainText(
-      "The TP-Link Deco app is using the Deco. Trying again in 0:42.",
-    )
+    await open(page, { snapshot: empty({ state: "waiting", retry_at_unix: NOW + 42 }), login: LOGIN })
+    await expect(title(page)).toHaveText("The TP-Link Deco app is using the Deco")
+    await expect(main(page)).toContainText(/Trying again in 0:[34]\d\./)
     await expect(page.getByRole("button", { name: /^(Try|Resume|Connect$)/ })).toHaveCount(0)
     await button(page, "Pause").click()
     expect(await sent(page, "pause_session")).toEqual([{ background: false }])
   })
 
-  test("unreachable: keeps the form and never blames the password", async ({ page }) => {
-    await openConnection(page, away({ state: "unreachable" }))
-    await expect(page.locator("#content")).toContainText("Can't reach your Deco at 192.168.68.1.")
-    await expect(page.locator("#content")).not.toContainText("rejected")
+  test("unreachable: tries once for each press and never blames the password", async ({ page }) => {
+    await open(page, { snapshot: empty({ state: "unreachable" }), login: LOGIN })
+    await expect(title(page)).toHaveText("Can't reach your Deco")
+    await expect(main(page)).toContainText(`Deco at ${LOGIN.host}`)
+    await expect(main(page)).not.toContainText(/refused|rejected|password/)
     await button(page, "Try again").click()
-    expect(await sent(page, "connect")).toEqual([{ ...LOGIN, password: null }])
+    expect(await calls(page, "resume_session")).toBe(1)
+    expect(await calls(page, "connect")).toBe(0)
+    await button(page, "Change").click()
+    await expect(address(page)).toBeFocused()
+    await address(page).fill("192.168.68.2")
+    await password(page).fill(SECRET)
+    await page.keyboard.press("Enter")
+    expect(await sent(page, "connect")).toEqual([{ ...LOGIN, host: "192.168.68.2", password: SECRET }])
+    await emit(page, empty({ state: "unreachable" }, { host: "192.168.68.2" }))
+    await expect(title(page)).toHaveText("Can't reach your Deco")
+    await expect(main(page)).toContainText("Deco at 192.168.68.2")
   })
 
   test("a changed identity needs a second yes", async ({ page }) => {
-    const connection = { state: "host_key_changed", old_fingerprint: "SHA256:old", new_fingerprint: "SHA256:new" } as const
-    await open(page, { snapshot: away(connection), login: LOGIN })
-    await page.getByRole("button", { name: "Review" }).click()
+    await open(page, { snapshot: away(KEYS), login: LOGIN })
     await expect(button(page, "Stay disconnected")).toBeFocused()
     await expect(page.locator("dl > div")).toContainText(["Known fingerprintSHA256:old", "New fingerprintSHA256:new"])
-    await expect(page.locator("#content")).toContainText("No password was sent.")
+    await expect(page.getByRole("alert")).toContainText("No password was sent")
     await expect(password(page)).toHaveCount(0)
-    const trust = page.locator("section").getByRole("button", { name: "Trust this Deco" }).first()
-    const dialog = page.getByRole("alertdialog", { name: "Trust this Deco from now on?" })
+    const trust = button(page, "Trust this Deco")
+    const asked = question(page, "Trust this Deco from now on?")
     await trust.click()
-    await dialog.getByRole("button", { name: "Cancel" }).click()
+    await expect(asked.getByRole("button", { name: "Cancel" })).toBeFocused()
+    await asked.getByRole("button", { name: "Cancel" }).click()
+    await expect(trust).toBeFocused()
     expect(await calls(page, "trust_host_key")).toBe(0)
     await trust.click()
     // Another key arrives while the question is open. The answer is about the one that was shown.
-    await emit(page, away({ ...connection, new_fingerprint: "SHA256:third" }))
-    await dialog.getByRole("button", { name: "Trust this Deco" }).click()
+    await emit(page, away({ ...KEYS, new_fingerprint: "SHA256:third" }))
+    await asked.getByRole("button", { name: "Trust this Deco" }).click()
     expect(await sent(page, "trust_host_key")).toEqual([{ fingerprint: "SHA256:new" }])
     await button(page, "Stay disconnected").click()
     expect(await calls(page, "disconnect")).toBe(1)
     expect(await calls(page, "connect")).toBe(0)
   })
 
+  test("trusting a Deco leads to the form and sends nothing else", async ({ page }) => {
+    await open(page, { snapshot: away(KEYS), login: LOGIN })
+    await button(page, "Trust this Deco").click()
+    await question(page, "Trust this Deco from now on?").getByRole("button", { name: "Trust this Deco" }).click()
+    await emit(page, signedOut())
+    await expect(title(page)).toHaveText("Connect to your Deco")
+    await expect(title(page)).toBeFocused()
+    await nothingTried(page)
+  })
+
+  test("a changed identity can be looked past, and reviewed again", async ({ page }) => {
+    await open(page, { snapshot: away(KEYS), login: LOGIN })
+    await button(page, "See the last reading").click()
+    await page.getByRole("button", { name: "Review" }).click()
+    await expect(button(page, "Stay disconnected")).toBeFocused()
+    await nothingTried(page)
+  })
+
   test("unsupported: leads to another address", async ({ page }) => {
-    await openConnection(page, away({ state: "unsupported" }))
-    await expect(page.locator("#content")).toContainText("This Deco accepts only a TLS connection, which this app cannot use yet.")
+    await open(page, { snapshot: away({ state: "unsupported" }), login: LOGIN })
     await button(page, "Try another address").click()
+    await expect(title(page)).toHaveText("Connect to your Deco")
     await expect(address(page)).toHaveValue("")
     await expect(address(page)).toBeFocused()
   })
@@ -550,71 +778,116 @@ const IDENTITY = {
   old_fingerprint: "SHA256:uNiVztksCsDhcc0u9e8BrpJYjV2p6gyLWsZsGuo8Qnc",
   new_fingerprint: "SHA256:p2QAMXNIC1TJYWeIOttrVc98eGv9Lq0Zk2bJpqS7dFs",
 } as const
-const LOOKS: [string, UiSnapshot][] = [
+const WAITING = { state: "waiting", retry_at_unix: NOW + 42 } as const
+const PAGES: [string, UiSnapshot][] = [
   ["signed out", signedOut()],
-  ["connected", recordedSnapshot()],
+  ["failed", { ...signedOut(), status: "failed", error: FAILED }],
   ["locked", away({ state: "locked" })],
-  ["paused", away({ state: "paused" })],
-  ["waiting", away({ state: "waiting", retry_at_unix: NOW + 42 })],
-  ["unreachable", away({ state: "unreachable" })],
+  ["paused", empty({ state: "paused" })],
+  ["waiting", empty(WAITING)],
+  ["unreachable", empty({ state: "unreachable" })],
   ["identity", away(IDENTITY)],
-  ["unsupported", away({ state: "unsupported" })],
+  ["unsupported", empty({ state: "unsupported" })],
+]
+const WITH_DATA: [string, UiSnapshot][] = [
+  ["connected", recordedSnapshot()],
+  ["partial", recordedSnapshot({ sync_summary: "Could not read: UPnP." })],
+  ["failed", recordedSnapshot({ status: "failed", error: FAILED })],
+  ["paused", away({ state: "paused" })],
+  ["waiting", away(WAITING)],
+  ["unreachable", away({ state: "unreachable" })],
 ]
 
 for (const appearance of ["light", "dark"]) {
   for (const [name, size] of [["computer", [960, 640]], ["phone", [390, 844]]] as const) {
     test(`every state is accessible on a ${name} in ${appearance}`, async ({ page }) => {
       test.slow()
+      // What fades in has its contrast only at the end.
+      await page.emulateMedia({ reducedMotion: "reduce" })
       await page.setViewportSize({ width: size[0], height: size[1] })
-      await open(page, { snapshot: signedOut(), appearance, found: [{ ip: "192.168.68.1", model: "X55Pro" }] })
-      for (const [, snapshot] of LOOKS) {
+      await open(page, { snapshot: signedOut(), login: LOGIN, appearance, found: [{ ip: "192.168.68.1", model: "X55Pro" }] })
+      for (const [, snapshot] of [...PAGES, ...WITH_DATA]) {
         await emit(page, snapshot)
         await expectAccessible(page)
       }
+      await status(page).click()
+      await panel(page).getByRole("button", { name: "Forget saved login" }).click()
+      await expectAccessible(page)
       await emit(page, signedOut())
+      await address(page).fill("")
       await button(page, "Connect").click()
       await page.getByRole("button", { name: "Toggle suggestions" }).click()
       await expect(page.getByRole("option")).toHaveCount(1)
       await expectAccessible(page)
       await page.keyboard.press("Escape")
-      await page.getByRole("button", { name: /^TMP call log/ }).click()
       await emit(page, away(IDENTITY))
       await button(page, "Trust this Deco").click()
-      await expect(page.getByRole("alertdialog")).toBeVisible()
+      await expect(question(page, "Trust this Deco from now on?")).toBeVisible()
       await expectAccessible(page)
     })
   }
 }
 
-test.describe("with a finger", () => {
+for (const [width, height] of [
+  [320, 568],
+  [360, 640],
+  [844, 390],
+  [768, 1024],
+]) {
+  test.describe(`with a finger at ${width}x${height}`, () => {
+    test.use({ viewport: { width, height }, hasTouch: true })
+
+    test("every control is large enough and nothing scrolls sideways", async ({ page }) => {
+      await open(page, { snapshot: signedOut(), login: LOGIN, found: [{ ip: "192.168.68.1", model: "N".repeat(32) }] })
+      const check = async (name: string) => {
+        // The list of addresses grows to its size while it opens.
+        await expect.poll(() => smallTargets(page), name).toEqual([])
+        await expect.poll(() => sideways(page), name).toBe(0)
+      }
+      for (const [name, snapshot] of [...PAGES, ...WITH_DATA]) {
+        await emit(page, snapshot)
+        await check(name)
+        await main(page).evaluate((it) => it.scrollTo(0, it.scrollHeight))
+        await check(`${name}, at the end`)
+      }
+      await status(page).tap()
+      await check("panel")
+      await panel(page).getByRole("button", { name: "Forget saved login" }).tap()
+      await check("panel with a question")
+      await emit(page, signedOut())
+      expect(await password(page).evaluate((it) => getComputedStyle(it).fontSize)).toBe("16px")
+      await page.getByRole("button", { name: "Toggle suggestions" }).tap()
+      await expect(page.getByRole("option")).toBeVisible()
+      // The list has the room that the keyboard would take.
+      await expect(address(page)).not.toBeFocused()
+      await check("list")
+      await page.getByRole("option").tap()
+      await expect(address(page)).toHaveValue("192.168.68.1")
+    })
+  })
+}
+
+test.describe("on a phone", () => {
   test.use({ viewport: { width: 360, height: 640 }, hasTouch: true })
 
-  test("every control is large enough and nothing scrolls sideways", async ({ page }) => {
-    await open(page, { snapshot: signedOut(), login: LOGIN, found: [{ ip: "192.168.68.1", model: "N".repeat(32) }] })
-    await page.getByRole("button", { name: /^More/ }).tap()
-    await page.getByRole("main").getByRole("button", { name: /^Connection/ }).tap()
-    await page.getByRole("button", { name: /^TMP call log/ }).tap()
-    for (const [name, snapshot] of LOOKS) {
-      await emit(page, snapshot)
-      expect(await smallTargets(page), name).toEqual([])
-      expect(await page.locator("#content").evaluate((it) => it.scrollWidth - it.clientWidth), name).toBe(0)
-    }
-    await emit(page, signedOut())
-    expect(await password(page).evaluate((it) => getComputedStyle(it).fontSize)).toBe("16px")
-    await page.getByRole("button", { name: "Toggle suggestions" }).tap()
-    // The list has the room that the keyboard would take.
-    await expect(address(page)).not.toBeFocused()
-    expect(await smallTargets(page)).toEqual([])
-    await page.getByRole("option").tap()
-    await expect(address(page)).toHaveValue("192.168.68.1")
+  test("offers the pause that the page bar has no room for", async ({ page }) => {
+    await connected(page)
+    await status(page).tap()
+    await panel(page).getByRole("button", { name: "Pause", exact: true }).tap()
+    expect(await sent(page, "pause_session")).toEqual([{ background: false }])
   })
 
-  test("offers the pause that the page bar has no room for", async ({ page }) => {
-    await open(page, { snapshot: recordedSnapshot(), login: LOGIN })
-    await page.getByRole("button", { name: /^More/ }).tap()
-    await page.getByRole("main").getByRole("button", { name: /^Connection/ }).tap()
-    await page.getByRole("button", { name: "Pause and let the TP-Link Deco app connect" }).tap()
-    expect(await sent(page, "pause_session")).toEqual([{ background: false }])
+  test("the panel covers the page between the page bar and the menu", async ({ page }) => {
+    await connected(page)
+    await status(page).tap()
+    const box = (await panel(page).boundingBox())!
+    expect([box.x, box.width]).toEqual([0, 360])
+  })
+
+  test("a strip stands inside the page, with its button at full width", async ({ page }) => {
+    await open(page, { snapshot: away({ state: "paused" }), login: LOGIN })
+    const resume = main(page).getByRole("button", { name: "Resume" })
+    expect((await resume.boundingBox())!.width).toBeGreaterThan(280)
   })
 })
 
@@ -625,24 +898,52 @@ test.describe("Back on Android", () => {
     userAgent: "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/140.0 Mobile Safari/537.36",
   })
 
-  test("closes a list and a dialog before it leaves the screen", async ({ page }) => {
+  test("closes a list and a question before it leaves the app", async ({ page }) => {
     await open(page, { snapshot: signedOut(), login: LOGIN, found: [] })
-    await page.getByRole("button", { name: /^More/ }).tap()
-    await page.getByRole("main").getByRole("button", { name: /^Connection/ }).tap()
     await page.getByRole("button", { name: "Toggle suggestions" }).tap()
     await expect(address(page)).toHaveAttribute("aria-expanded", "true")
     await pressBack(page)
     await expect(address(page)).toHaveAttribute("aria-expanded", "false")
     await button(page, "Forget saved login").tap()
-    await expect(page.getByRole("alertdialog")).toBeVisible()
+    await expect(button(page, "Forget login")).toBeVisible()
     await pressBack(page)
-    await expect(page.getByRole("alertdialog")).toHaveCount(0)
-    await expect(title(page)).toHaveText("Connection")
-    await pressBack(page)
-    await expect(title(page)).toHaveText("More")
-    await pressBack(page)
-    await expect(title(page)).toHaveText("Overview")
+    await expect(button(page, "Forget login")).toHaveCount(0)
+    await expect(title(page)).toHaveText("Connect to your Deco")
     await expect.poll(() => pressBack(page)).toBe(false)
     expect(await calls(page, "forget_login")).toBe(0)
+    expect(await calls(page, "connect")).toBe(0)
+  })
+
+  test("comes back from the log and About Deco to the link, with the typed address", async ({ page }) => {
+    await open(page, { snapshot: { ...signedOut(), status: "failed", error: FAILED }, login: LOGIN })
+    await address(page).fill("10.0.0.1")
+    for (const link of ["Log", "About Deco"]) {
+      await button(page, link).tap()
+      await expect(title(page)).toHaveText(link)
+      await pressBack(page)
+      await expect(button(page, link)).toBeFocused()
+      await expect(address(page)).toHaveValue("10.0.0.1")
+    }
+    expect(await calls(page, "connect")).toBe(0)
+  })
+
+  test("a question is gone with its page", async ({ page }) => {
+    await open(page, { snapshot: empty(KEYS), login: LOGIN })
+    await button(page, "Trust this Deco").tap()
+    await emit(page, empty({ state: "paused" }))
+    await expect.poll(() => pressBack(page)).toBe(false)
+  })
+
+  test("closes the question, then the panel", async ({ page }) => {
+    await connected(page)
+    await status(page).tap()
+    await expect(panel(page).getByRole("heading", { name: "Connection" })).toBeFocused()
+    await panel(page).getByRole("button", { name: "Forget saved login" }).tap()
+    await pressBack(page)
+    await expect(panel(page).getByRole("button", { name: "Forget saved login" })).toBeFocused()
+    await pressBack(page)
+    await expect(panel(page)).toHaveCount(0)
+    await expect(status(page)).toBeFocused()
+    await expect.poll(() => pressBack(page)).toBe(false)
   })
 })

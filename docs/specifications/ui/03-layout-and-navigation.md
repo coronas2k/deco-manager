@@ -1,102 +1,119 @@
 # 03. Layout and navigation
 
+To see in [mockup.html](mockup.html). The [README](README.md#the-mock-app-and-this-text) lists where this text wins over it.
+
 ## Window shell
 
-From 600px width. For phones see [Phone layout](#phone-layout).
+Above 720px width and from 480px height. Anything smaller uses the [Phone layout](#phone-layout).
 
 ```
-960 x 640
-+----------+-----------------------------------------------------+
-| [#] Deco | Overview          (o) Connected  Updated 18:30:00 @ |  56  page bar <header>
-|----------+-----------------------------------------------------|
-| Overview | [ banner, only when there is something to say ]     |  auto
-| Clients  |-----------------------------------------------------|
-| Deco un. |                                                     |
-| Network  |  page content, the only part that scrolls           |
-|  Wi-Fi   |                                                     |
-|  ...     |                                                     |
-|----------|                                                     |
-| host     |                                                     |
-| account  |                                                     |
-| [S|L|D]  |                                                     |
-+----------+-----------------------------------------------------+
-   208                          752
+1440 x 900
++--------------------------------------------------------------------------------+
+| Deco [Network] Devices Settings Messages 1  [Find anything] (o) Connected || @ | 54  page bar
+|--------------------------------------------------------------------------------|
+| (i) strip, only when there is something to say                       [Button]  | auto
+|----------------------------------------------------------+---------------------|
+|                                                          | Living room TV  [x] |
+|  page content                                            | details, only when  |
+|                                                          | something is chosen |
++----------------------------------------------------------+---------------------+
+                                                                    320
 ```
 
 | Region | Element | Size | Rule |
 |---|---|---|---|
-| Root | `div`, CSS grid, `height: 100dvh`, no page scroll | columns `208px 1fr`; `240px 1fr` from 1200px | Set `min-width: 0` on both columns |
-| Sidebar | `<nav aria-label="Main">` plus footer | full height, 1px right hairline | Nav part scrolls if it must; footer never does |
-| App row | mark 20px, "Deco" | 56px high, 20px left inset | Not a link |
-| Nav item | `<button>` | 36px high, 8px side margin, 12px inner padding | See C-01 |
-| Group label | `<h2>` caption | 12px top, 4px bottom padding | "Network", "App" |
-| Footer | host, account, appearance | 1px top hairline, 8px padding | About 94px high |
-| Page bar | `<header>` (banner landmark) | 56px, 1px bottom hairline, side padding as page | `<h1>` left, status right |
-| Banner slot | `div` | full width, inside page padding, 12px above | See C-14 |
-| Content | `<main id="content" tabindex="-1">` | fills the rest, `overflow: auto` | Scroll position resets on screen change |
+| Root | `div`, `height: 100dvh`, no page scroll | | `min-width: 0` on every column |
+| Page bar | `<header>` | 54px, 1px bottom hairline, side padding 28 | In this order: app name, menu, Find, connection button, Pause, Refresh |
+| Menu | `<nav aria-label="Main">` | C-01 | Four items, and no more: see [Navigation](#navigation) |
+| Strip | `div` | full window width, padding 10 28 | C-14. Under the page bar, on every page |
+| Content | `<main id="content" tabindex="-1">` | fills the rest, `overflow: auto`, padding 24 28 32 | Starts at the top after a page change |
+| Panel | `<aside>` | 320px wide, 1px left hairline, scrolls by itself | C-24. Only while something is chosen |
 
-Do not use Solid UI's `sidebar.tsx`. It is 733 lines, sets a cookie, binds Ctrl/Cmd+B and turns into a sheet under 768px. A plain `<nav>` does the job.
-
-**Desktop systems.** Use the system title bar (window title "Deco"). Draw no window buttons and no drag region. Do not style scrollbars; reserve space with `scrollbar-gutter: stable` on the content and list panes, because Windows and Linux scrollbars take width. If WebKitGTK ignores the property, nothing breaks.
+**Desktop systems.** Use the system title bar (window title "Deco"). Draw no window buttons and no drag region. Do not style scrollbars; reserve space with `scrollbar-gutter: stable` on the content and the panel, because Windows and Linux scrollbars take width. If WebKitGTK ignores the property, nothing breaks.
 
 ## Breakpoints
 
-Viewport width in CSS pixels. The desktop window is at least 860x600. Under 600px width or 480px height, [Phone layout](#phone-layout) applies instead of this table.
+Viewport in CSS pixels. The desktop window opens at 960x640 and is at least 860x600.
 
-| Name | Width | Sidebar | Split list | Detail pane | Overview |
-|---|---|---|---|---|---|
-| rail | 600 to 719 (small tablets, split screen, display scaling) | 56px icons, labels become tooltips and accessible names | list above detail, one column | full width | one column |
-| small | 720 to 899 | 208 | 312 | 340 at 860 | one column, 604 at 860 |
-| default | 900 to 1199 | 208 | 340 | 412 at 960 | one column, 704 at 960 |
-| wide | 1200 and up | 240 | 416 | 624 at 1280, 704 maximum | two columns, gap 48: left `1fr`, right `clamp(340px, 38%, 440px)` |
+| Width | What changes |
+|---|---|
+| up to 720, or height under 480 | Phone layout |
+| 721 to 859 | The connection button leaves out the time |
+| 721 to 899 | In the tree only name and download |
+| 721 to 1000 | Find is an icon |
+| 1001 and up | Find is a field of up to 240px |
+| 1180 and up | The panel stands beside the content. Below, it lies over the right side of it, with a shadow and without a backdrop. Devices shows the MAC address, with a panel open only from 1440px |
 
-| At this window | Main column | Content width | Overview columns |
-|---|---|---|---|
-| 860 | 652 | 604 | 604 |
-| 960 | 752 | 704 | 704 |
-| 1280 | 1040 | 976 | 557 + 371 |
-| 1440 | 1200 | 1136 | 656 + 432 |
-| 1920 | 1680 | 1200 (maximum) | 712 + 440 |
+Settings is a list of its sections, 168px, a gap of 44px, and one column of at most 640px. The list pages use at most 1080px, Messages 760px, About and the page Log 640px. All are left aligned. The flow and the table of devices use the whole width.
 
-These widths were checked with a throwaway HTML mock at 860x600, 960x640, 1280x800 and 1440x900 in Chromium. All ten nav items fit without scrolling at 600px height.
+### Columns or tree
 
-Single-column screens (Wi-Fi, Internet, Security, Messages, Connection, About) use a 704px maximum, left aligned. Tables on Local network may use 960px. Extra space stays empty on the right; do not centre.
+The network page shows the flow in one of two forms. The app chooses; there is no switch for it.
 
-Height: below 640px only the content scrolls. At 860x600 Overview shows verdict, figures, map and the Internet row without scrolling.
+```
+lead   = space for Internet, and for Router in access point mode
+pitch  = (content width - lead) / number of Decos
+```
+
+| Rule | Value |
+|---|---|
+| `lead` | 136px, or 272px with a router. 100px and 172px if the content is under 1000px wide or the pitch would be under 210px |
+| Columns | pitch at least 175px |
+| Tree | otherwise, and always in the phone layout |
+
+A panel beside the content takes its 320px first. If the columns then no longer fit, the panel lies over the content instead: choosing a device never changes the form of the flow.
+
+| Window | Decos | Form |
+|---|---|---|
+| 860x600 | 4 | Columns |
+| 860x600, access point | 4 | Tree |
+| 960x640 | 4, or 4 as access points | Columns |
+| 960x640 | 5 | Tree |
+| 1120x720 | 5, or 4 as access points | Columns |
+| 1440x900 | 7 | Columns |
+| 768x1024 | 4 | Tree |
 
 ## Navigation
 
-| Group | Item | Accessible name | Badge | Shortcut (Cmd on macOS) |
-|---|---|---|---|---|
-| (none) | Overview | Overview | | Ctrl+1 |
-| | Clients | Clients | | Ctrl+2 |
-| | Deco units | Deco units | | Ctrl+3 |
-| Network | Wi-Fi | Wi-Fi | | Ctrl+4 |
-| | Internet | Internet | | Ctrl+5 |
-| | Local network | Local network | | Ctrl+6 |
-| | Security | Security | | Ctrl+7 |
-| App | Messages | "Messages, 2 unread" | unread count from `snap.messages[].read`; hidden at 0; "99+" above 99 | Ctrl+8 |
-| | Connection | "Connection" or "Connection, needs attention" | 8px dot, `--warn` or `--destructive`, when the state is not connected, connecting or signed out | Ctrl+9 |
-| | About | About | | Ctrl+0 |
+| Item | Accessible name | Badge | Shortcut (Cmd on macOS) |
+|---|---|---|---|
+| Network | Network | | Ctrl+1 |
+| Devices | Devices | | Ctrl+2 |
+| Settings | Settings | | Ctrl+3 |
+| Messages | "Messages, 2 unread" | unread count; hidden at 0; "99+" above 99 | Ctrl+4 |
 
-- **Start screen:** Connection when there is no saved login. With a saved login, start on Overview, which shows "Connecting".
-- After a successful manual Connect from the Connection screen, go to Overview once. Never navigate on later refreshes or on failure.
-- All items stay usable when signed out. Data screens then show the "Not connected" empty state (C-13).
-- Links inside screens (for example "All clients") call the same navigation function. There are no URLs.
-- Screen changes move focus to the `<h1>` (`tabindex="-1"`) only when they come from a link inside content. From the sidebar or a shortcut, focus stays where it is.
+**When more is added.** A new setting goes into a section of Settings, or into a new section: that list grows downwards (C-27). The menu holds four pages, because at 860px and on a phone of 320px there is no room for a fifth. If a fifth page is ever needed, the menu becomes a bar of icons, 56px wide, at the left. Do not shorten or shrink the words instead.
+
+The rest is reached from where it belongs:
+
+| What | Opened from |
+|---|---|
+| A device | the flow, Devices, Find |
+| A Deco | the flow, Find |
+| Connection | the connection button in the page bar |
+| Log | its section in Settings, the Connection panel, the strip after a partial read, every page without a menu |
+| About Deco | Settings, every page without a menu |
+| A long list, such as port forwarding | its row in Settings |
+
+- **Start:** the sign-in page without a saved login, otherwise Network.
+- After a successful Connect, go to Network once. Never navigate on later refreshes or after a failure.
+- About Deco, the list pages and the page Log begin with a Back button that returns to the page, scroll position and row they were opened from. The menu keeps marking the page they belong to.
+- There are no URLs. A page change moves the focus to its `<h1>` (`tabindex="-1"`), except from the menu or a shortcut, where the focus stays.
+- The filters and the order of Devices stay when another page is opened ([05](05-screens.md#devices)).
+- Choosing another item replaces what the panel shows. A page change closes it.
 
 ## Page bar status
 
-Right side, in this order: dot, state word, time, Pause button (while Connected, not on phones), Refresh button.
+One button: dot, state word, time. It opens the Connection panel. Its accessible name is "Connection: " and the state word. Without data it is plain text, because the page itself is about the connection.
 
-| State | Dot | Word | Time text |
+| State | Dot | Word | Time |
 |---|---|---|---|
 | Signed out | idle | "Signed out" | none |
-| Connecting | idle | "Connecting" | none |
+| Connecting | idle | "Connecting" | if there is data |
 | Connected | ok | "Connected" | "Updated 18:30:00" |
 | Refreshing | ok | "Refreshing" | keeps the last time |
 | Stale | warn | "Out of date" | "Updated 18:30:00" |
-| Failed | destructive | "Connection failed" | "Updated 18:30:00" if there is data |
+| Failed | destructive | "Connection failed" | if there is data |
 | Locked | destructive | "Sign-in stopped" | if there is data |
 | Paused | warn | "Paused" | if there is data |
 | Waiting for the TP-Link Deco app | warn | "Waiting" | if there is data |
@@ -105,6 +122,8 @@ Right side, in this order: dot, state word, time, Pause button (while Connected,
 | Unsupported | destructive | "Not supported" | none |
 
 Time is `formatClockTime(snap.pulled_at_unix)`. It is the oldest of the fast reads without the client list, which may be up to two minutes older. If it is null, leave it out. When the date is not today, show `formatTimestamp` instead, so yesterday's data is not mistaken for today's.
+
+Pause and Refresh stand beside it only while Connected or Refreshing. In every other state the strip has the one step that helps.
 
 In a browser there is one more state, "Server not reachable" ([07](07-web.md#server-not-reachable)).
 
@@ -127,6 +146,22 @@ One pure function `connectionView(snap, local, now)` decides the state. Everythi
 - Data is kept on Failed: only Disconnect clears it. "There is data" means `snap.pulled_at_unix` is not null.
 - `snap.error` is shown as it is. Do not parse it to guess a state.
 
+### Which page a state shows
+
+"Live" means Connected, Refreshing, or Connecting over data that is not old.
+
+| State | With data | Without data |
+|---|---|---|
+| Connected, Refreshing | the pages | the placeholders of C-15 |
+| Connecting | the pages, without a strip | the placeholders; after Connect on the sign-in page, that page with "Connecting…" |
+| Stale, paused, waiting, not reachable, failed, server not reachable | the pages, not live, with the strip | a page without a menu |
+| Locked, identity changed | a page without a menu first. Its button "See the last reading" shows the pages, not live, with the strip | the same page without that button |
+| Signed out, unsupported | | a page without a menu |
+
+"See the last reading" lasts until the state changes. The strip then leads back to the page without a menu.
+
+The pages without a menu are in [05, Connection](05-screens.md#connection). They keep the page bar with the app name and the status.
+
 ## Connection contract
 
 The types are `UiConnection` and `UiConnectionState` in `src/bindings/`.
@@ -142,62 +177,50 @@ The types are `UiConnection` and `UiConnectionState` in `src/bindings/`.
 | Command | Used by | Note |
 |---|---|---|
 | `pause_session` | Pause, and a phone app that leaves the screen (`background`) | Ends the SSH session, keeps the last data and the login |
-| `resume_session` | Resume, "Try again" in the banner, and a phone app that returns | Refused while waiting: it does not shorten that time (SES-025) |
-| `trust_host_key` | "Trust this Deco" | Must send the fingerprint that was shown, so another key cannot be accepted by accident |
+| `resume_session` | Resume, "Try again" while not reachable, and a phone app that returns | Refused while waiting: it does not shorten that time (SES-025) |
+| `pull` with `byUser` | Refresh, and "Try again" after a failed connection with data | Connects once if the session has ended |
+| `trust_host_key` | "Trust this Deco" | Must send the fingerprint that was shown, so another key cannot be accepted by accident. It does not sign in |
 
-These are local session decisions, not router writes. The user approved them (README, decision 4) and `CLAUDE.md` lists them. A command that is refused answers with a sentence, which the danger banner "The app could not do that" shows (C-14).
+Each press causes at most one sign-in (`CLAUDE.md`, rule 2). A command that is refused answers with a sentence, which the strip "The app could not do that" shows (C-14).
 
 ## Phone layout
 
-Applies under 600px width, or under 480px height (a phone on its side). Tablets use the layouts from 600px up, with touch sizes. A desktop window reaches this layout only through display scaling, and then it must work with a keyboard too.
+Applies up to 720px width, or under 480px height (a phone on its side). A desktop window reaches it only through display scaling, and then it must work with a keyboard too.
 
 ```
-390 x 844, a tab                     390 x 844, a pushed screen
+390 x 844                            a device, a Deco or Connection
 +----------------------------+       +----------------------------+
 | (safe area)                |       | (safe area)                |
-| Overview                @  | 56    | <  Living Room iPhone   @  | 56
-| (o) Connected · 18:30:00   |       | (o) Connected · 18:30:00   |
+| Deco      Q  (o) Conn..  @ | 54    | Deco      Q  (o) Conn..  @ |
+|----------------------------|       | Living room TV         [x] |
+| [ strip ]                  |       | TV, online                 |
+| (o) Everything is online   |       |----------------------------|
+|  tree, scrolls             |       | panel over the whole page, |
+|                            |       | scrolls                    |
 |----------------------------|       |----------------------------|
-| [ banner ]                 |       |                            |
-| page content, scrolls      |       | page content, scrolls      |
-|                            |       |                            |
-|----------------------------|       |----------------------------|
-| Overview  Clients   More   | 56    | Overview  Clients   More   | 56
+| Netw. Devices Settings Me. | 58    | Netw. Devices Settings Me. |
 | (safe area)                |       | (safe area)                |
 +----------------------------+       +----------------------------+
 ```
 
 | Region | Rule |
 |---|---|
-| Page bar | 56px plus the top safe area. `<h1>` (title style, one line, ellipsis) with a second line: dot, state word, time. Refresh at the right, Back at the left on pushed screens |
-| Content | One column, 16px side padding. The only part that scrolls |
-| Bottom bar | `<nav aria-label="Main">`, 56px plus the bottom safe area, 1px top hairline. Three equal tabs: icon 22 above a caption. Hidden while the on-screen keyboard is open |
-| Tabs | Overview, Clients, More. Current tab: `aria-current="page"`, text 600, icon `--foreground`, 3px `--nav-marker` bar at its top edge. More is current for every screen it leads to |
-| Badge on More | 8px dot when Messages has unread items or Connection needs attention. The accessible name says which: "More, 2 unread messages" |
-
-**More** lists the other eight screens in 52px rows with their icons, badges and the groups of the sidebar ("Deco units" first, without a group), then the footer of the sidebar: address, account, appearance.
+| Page bar | 54px plus the top safe area: app name, Find as an icon, the connection button without the time, Refresh. Under 360px the app name is left out, so that "Server not reachable" fits. With larger text the status takes a second line. No Pause: it is in the Connection panel |
+| Strip | A rounded box inside the page, its button at full width below the text |
+| Content | One column, 16px side padding on every page, in the panel and on the pages without a menu. The only part that scrolls |
+| Right edge | Refresh, close and copy stand with the icon itself on the 16px edge, not with the 48px that take the press. Without Refresh, the state word ends there |
+| Menu | The same `<nav>`, at the bottom: 58px plus the bottom safe area, four items of the same width, each an icon above its word. Hidden while the on-screen keyboard is open |
+| Panel | Covers the page between the page bar and the menu |
+| Find | The same dialog, 16px from the sides |
+| Menus | A sheet from the lower edge, over a backdrop (C-28) |
 
 **Moving around**
 
-- Choosing a row in Clients, Deco units or More pushes a screen with a Back button named "Back to Clients" and so on. Nothing is selected at first; the list does not open its first item by itself.
-- Deco units is a list that starts with "All Decos". A map node on Overview pushes that unit's detail; Back returns to Overview.
-- Back restores the scroll position and puts focus on the row that was opened. A pushed screen puts focus on its `<h1>`.
-- Tapping the current tab returns to its first screen, then scrolls to the top.
-- Android's Back closes, in this order: an open dialog or list, the pushed screen, then goes to Overview. On Overview, do not register a Back handler, so that the system leaves the app with its own animation. Use `onBackButtonPress` from `@tauri-apps/api/app` only while there is something to go back to.
-- iOS: the Back button is enough. An edge swipe is not part of this build.
-- Turning the device or resizing keeps the screen, the selected item, filters and typed text, across the 600px line too.
-
-**Screens**
-
-| Screen | On a phone |
-|---|---|
-| Overview | One column. The map uses its tree list when the columns do not fit (C-08). 5 online clients |
-| Clients | Search on its own line, then the two selects side by side, then count and sort. The toolbar scrolls away with the list |
-| Client and unit detail | Metrics in two columns, so four values make two rows |
-| Local network | Tables scroll sideways inside their own region; the first column stays in place |
-| Connection | Form at full width. When the keyboard opens, the focused field and its error stay visible, and "Connect" can be reached by scrolling |
-| Page bar Pause | Not in the bar. It stays on Connection. Leaving the app already frees the session |
-| All others | The same rows, 52px high, at full width |
+- Closing a panel or going Back restores the scroll position and puts the focus on the row that was opened.
+- Tapping the current menu item closes the panel, then scrolls to the top.
+- Android's Back closes, in this order: an open menu or list, Find, an open question, the panel, a page with a Back button, then goes to Network. On Network, do not register a Back handler, so that the system leaves the app with its own animation. Use `onBackButtonPress` from `@tauri-apps/api/app` only while there is something to go back to.
+- iOS: the buttons are enough. An edge swipe is not part of this build.
+- Turning the device or resizing keeps the page, the chosen item and typed text, across the 720px line too.
 
 ## Touch
 
@@ -206,23 +229,25 @@ Applies with `@media (pointer: coarse)`, at any width.
 | Item | Size |
 |---|---|
 | Everything that can be tapped | at least 48 x 48px, including the space around a smaller icon |
-| Buttons, inputs, selects, sidebar items | 48px high |
-| List rows | at least 52px; client rows keep 68px |
-| Text in inputs and selects | 16px, because iOS zooms the page for anything smaller |
+| Buttons, inputs, entries of a menu that opens, the list of sections beside Settings | 48px high |
+| The menu and Find in the page bar above 720px | look 36px high and take presses on 48px. The items of the menu stand 2px apart, so theirs grows only up and down |
+| Pills, Highlight, Appearance, and the list of sections on phones | look 36px high and take presses on 48px. So leave 12px between two rows of them, and do not clip them with `overflow` |
+| Rows, also those that open the other devices, and the header of a table that sorts | at least 48px; a Deco in the tree 58px. A header is also at least 48px wide |
+| Text in inputs | 16px, because iOS zooms the page for anything smaller |
 
-- Nothing may depend on hover. A tooltip only repeats what the screen or the accessible name already says.
-- Text that a list cuts with an ellipsis is complete in the detail.
+- Nothing may depend on hover. A tooltip only repeats what the page or the accessible name already says.
+- Text that a row cuts with an ellipsis is complete in the panel.
 - Fill a pressed item with `--accent`. Turn off the browser's own tap highlight.
 - Do not add pull-to-refresh, long-press menus or swipe actions. Set `overscroll-behavior: contain` on scroll areas.
 - Values such as addresses can be selected; navigation and buttons cannot.
 
 ## Safe areas and system bars
 
-- `viewport-fit=cover` in the viewport tag, and padding from `env(safe-area-inset-*)` on the page bar, the bottom bar, dialogs and the sides when the phone is on its side. Android draws behind its system bars too.
+- `viewport-fit=cover` in the viewport tag, and padding from `env(safe-area-inset-*)` on the page bar, the menu, the panel, Find and the sides when the phone is on its side. Android draws behind its system bars too.
 - Do not block zoom in the viewport tag.
 - Some Android WebView versions report zero for these values. Test it; if so, pass the sizes in from the native side.
 - Status bar icons must stay readable when the app's appearance differs from the system's.
 
 ## When the app leaves the screen
 
-Phones only. The app ends the router session when it is no longer visible and reconnects once on return ([`docs/platforms.md`](../../platforms.md#background-and-return)). On return, show the last data at once with its time and the state "Connecting". Do not show skeletons or an error first. This is not the "Paused" state: Paused is chosen by the user and lasts until Resume.
+Phones only. The app ends the router session when it is no longer visible and reconnects once on return ([`docs/platforms.md`](../../platforms.md#background-and-return)). On return, show the last data at once with its time and the state "Connecting". Do not show placeholders or an error first. This is not the "Paused" state: Paused is chosen by the user and lasts until Resume.

@@ -1,6 +1,6 @@
 import { createEffect, createSignal, Show } from "solid-js"
 import { IconCheck, IconCopy } from "~/components/icons"
-import { Button } from "~/components/ui/button"
+import { IconButton } from "~/components/parts"
 
 /** Copies `text`. When the system refuses, it selects `source`, so that the user can copy it by hand. */
 export function createCopy(text: () => string, source: () => HTMLElement) {
@@ -22,27 +22,30 @@ export function createCopy(text: () => string, source: () => HTMLElement) {
   return { result, copy }
 }
 
-export function CopyButton(props: { text: string; label: string; source: () => HTMLElement }) {
+/** A value with a button that copies it, or only `copy`, the part of it that is an address. C-12. */
+export function Copyable(props: { text: string; copy?: string; label: string; class?: string }) {
+  let source!: HTMLSpanElement
   const { result, copy } = createCopy(
-    () => props.text,
-    () => props.source(),
+    () => props.copy ?? props.text,
+    () => source,
   )
   return (
-    <>
-      <span role="status" class={result() === "failed" ? "shrink-0 text-destructive" : "sr-only"}>
+    <span class="flex items-center justify-end gap-2">
+      <span ref={source} class={["min-w-0 select-text", props.class]}>
+        {props.text}
+      </span>
+      <span role="status" class={result() === "failed" ? "bad-text shrink-0" : "sr-only"}>
         {result() === "copied" ? "Copied" : result() === "failed" ? "Could not copy" : ""}
       </span>
-      <Button
-        variant="icon"
-        aria-label={`Copy ${props.label}`}
-        title="Copy"
-        class="-my-0.75 -mr-1.5 size-7 pointer-coarse:-my-3 pointer-coarse:-mr-4"
-        onClick={() => void copy()}
+      <Show
+        when={result() === "copied"}
+        fallback={<IconButton icon={IconCopy} size={16} class={PLACE} label={`Copy ${props.label}`} onClick={() => void copy()} />}
       >
-        <Show when={result() === "copied"} fallback={<IconCopy size={16} />}>
-          <IconCheck size={16} />
-        </Show>
-      </Button>
-    </>
+        <IconButton icon={IconCheck} size={16} class={PLACE} label={`Copy ${props.label}`} onClick={() => void copy()} />
+      </Show>
+    </span>
   )
 }
+
+/** The icon stands on the edge of the row, and the button does not make the row higher. */
+const PLACE = "-my-2 -mr-[9px] pointer-coarse:-my-3.5 pointer-coarse:-mr-[16px]"

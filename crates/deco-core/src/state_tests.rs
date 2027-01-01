@@ -176,6 +176,22 @@ fn apply_client_list_maps_one_client() {
 }
 
 #[test]
+fn the_network_of_a_client_is_not_its_link() {
+    let mut net = NetData::default();
+    net.apply_client_list(&json!({
+        "client_list": [
+            { "mac": "01", "online": false, "interface": "main", "wire_type": "unknown" },
+            { "mac": "02", "online": true, "interface": "Guest" },
+            { "mac": "03", "online": true, "interface": "iot", "wire_type": "wired" },
+            { "mac": "04", "online": true, "interface": "main",
+              "linked_device_info": { "connection_type": ["band5"] } },
+        ]
+    }));
+    let links: Vec<&str> = net.clients.iter().map(|it| it.interface.as_str()).collect();
+    assert_eq!(links, ["", "", "wired", "band5"]);
+}
+
+#[test]
 fn apply_qos_stays_none_without_bandwidth_keys() {
     let mut tmp = TmpData::default();
     tmp.apply_qos(&serde_json::json!({ "bandwidth_mode": "auto" }));

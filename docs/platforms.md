@@ -24,7 +24,7 @@ Set them in the Tauri configuration (`bundle.macOS.minimumSystemVersion`, `bundl
 | Window size and position | `tauri-plugin-window-state` | no window |
 | Updates | `tauri-plugin-updater`, when configured | app stores |
 | Opening links | `tauri-plugin-opener` | same plugin, web links only |
-| Navigation | sidebar, shortcuts | bottom bar, Back |
+| Navigation | menu at the top, shortcuts | menu at the bottom, Back |
 | When the app is not visible | keeps the session, stops refreshing | ends the session |
 
 Put the three desktop plugins under a desktop-only dependency target and `#[cfg(desktop)]`. Their own metadata says they do not support phones.
@@ -98,7 +98,7 @@ A browser cannot open the SSH connection to the router. So a small server progra
 | Number | Requirement |
 |---|---|
 | WEB-01 | It is a separate program. The desktop and phone apps do not contain it and never listen on the network |
-| WEB-02 | It uses the same router crate, core, session rules and screens as the apps. All ten screens show the same data. There is no second copy of the session rules |
+| WEB-02 | It uses the same router crate, core, session rules and screens as the apps. All pages show the same data. There is no second copy of the session rules |
 | WEB-03 | It offers the same commands as the app (`CLAUDE.md`, rule 5) and pushes new snapshots to open pages. It has no command that the app does not have. It can send the same changes as the app (`CLAUDE.md`, rule 1), by the owner's decision of 2027-01-01 |
 | WEB-04 | It runs on Linux, as a plain program and as a container. The container does not run as root |
 | WEB-05 | The pages load nothing from the internet |
