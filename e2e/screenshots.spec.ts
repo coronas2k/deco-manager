@@ -61,8 +61,8 @@ const refused = {
   ...signedOut(),
   ...failed,
   log: [
-    { when: `${PULLED_AT - 9}`, endpoint: "ssh 192.168.68.1:20001", ok: false, note: "no answer after 10000 ms" },
     { when: `${PULLED_AT - 20}`, endpoint: "discover", ok: true, note: "1 Deco" },
+    { when: `${PULLED_AT - 9}`, endpoint: "ssh 192.168.68.1:20001", ok: false, note: "no answer after 10000 ms" },
   ],
 } as UiSnapshot
 const identity = away({
@@ -164,11 +164,11 @@ const SHOTS: Shot[] = [
     snapshot: recordedSnapshot({ sync_summary: "2 of 48 requests failed" }),
     act: (page) => page.getByRole("button", { name: "View log" }).click(),
   },
-  { name: "sign-in-log-dark", snapshot: refused, act: press("Log") },
+  { name: "sign-in-log-dark", snapshot: refused, act: press(/^Log$/) },
   { name: "connection-panel-light", size: [1180, 720], act: (page) => page.getByTestId("connection-status").click() },
   { name: "sign-in-dark", snapshot: signedOut(), login: null },
   { name: "sign-in-light", snapshot: signedOut(), login: null },
-  { name: "sign-in-list-dark", snapshot: signedOut(), login: null, found, act: (page) => page.getByRole("combobox", { name: "Deco address" }).click() },
+  { name: "sign-in-list-dark", snapshot: signedOut(), login: null, found, act: (page) => page.getByRole("button", { name: "Toggle suggestions" }).click() },
   { name: "sign-in-failed-light", snapshot: { ...signedOut(), ...failed } },
   { name: "sign-in-locked-dark", snapshot: away({ state: "locked" }) },
   { name: "sign-in-paused-dark", snapshot: away({ state: "paused" }, nothingRead) },

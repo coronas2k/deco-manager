@@ -105,10 +105,15 @@ export function BackButton() {
 /** Asked in place, under what it is about. It opens with the focus on the button that changes nothing. C-21. */
 export function Question(props: { title?: string; text: string; cancel: string; action: string; onAction: () => void }) {
   const deco = useDeco()
+  let box!: HTMLDivElement
   let cancel!: HTMLButtonElement
-  onSettled(() => cancel.focus())
+  onSettled(() => {
+    cancel.focus()
+    // The focus shows only its button.
+    box.scrollIntoView({ block: "nearest" })
+  })
   return (
-    <div role="group" aria-label={props.title ?? props.text} class="question basis-full">
+    <div ref={box} role="group" aria-label={props.title ?? props.text} class="question basis-full">
       <p>
         <Show when={props.title}>
           <b class="block font-semibold">{props.title}</b>
