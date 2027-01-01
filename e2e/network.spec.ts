@@ -84,6 +84,8 @@ test.describe("desktop", () => {
     await expect(main(page).locator(".wires text").filter({ hasText: "39 Mbps" })).toHaveCount(0)
     const router = flow(page).getByRole("button", { name: "Router" })
     await expect(router).toHaveText("Router")
+    // A satellite can be faster, so the figures say whose they are.
+    await expect(main(page).getByRole("group", { name: "Speed" }).getByRole("term")).toHaveText(["Main Deco download", "Main Deco upload"])
     await router.click()
     await expect(nav(page).locator("[aria-current]")).toHaveText("Settings")
   })
