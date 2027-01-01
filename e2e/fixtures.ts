@@ -194,20 +194,26 @@ export const emit = (page: Page, snap: UiSnapshot) => page.evaluate((it) => wind
 
 export const pressBack = (page: Page) => page.evaluate(() => window.__BACK__())
 
-/** Checks what is on screen now against WCAG 2.2 AA. */
+/**
+ * Menus and dialogs fade and grow into place. Halfway there, colours and sizes are not what the user gets.
+ * What turns for ever does not count, nor does a sheet, whose animation follows the finger and not the clock.
+ */
+export const settled = (page: Page) =>
+  expect
+    .poll(() =>
+      page.evaluate(() => {
+        const ends = (it: Animation) => it.timeline === document.timeline && it.effect?.getComputedTiming().endTime !== Infinity
+        return document.getAnimations().filter((it) => it.playState === "running" && ends(it)).length
+      }),
+    )
+    .toBe(0)
+
+/** Checks what is on screen against WCAG 2.2 AA. */
 export async function expectAccessible(page: Page): Promise<void> {
+  await settled(page)
   const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze()
   expect(violations.map((it) => `${it.id}: ${it.nodes.map((node) => node.target).join(", ")}`)).toEqual([])
 }
-
-/** The controls that are smaller than a finger. */
-export const smallTargets = (page: Page) =>
-  page.evaluate(() =>
-    [...document.querySelectorAll<HTMLElement>("button, select, input, [role=option]")]
-      .map((it) => ({ it, box: it.getBoundingClientRect() }))
-      .filter(({ box }) => box.width > 0 && (box.width < 47.5 || box.height < 47.5))
-      .map(({ it, box }) => `${it.getAttribute("aria-label") ?? it.textContent}: ${box.width}x${box.height}`),
-  )
 
 /** Fails a test on any error, blocked style or blocked request, whatever else it checks. */
 export const test = base.extend<{ quiet: void }>({

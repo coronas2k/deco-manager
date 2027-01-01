@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test"
-import { client, expect, recordedSnapshot, unit } from "./fixtures.ts"
+import { client, expect, recordedSnapshot, settled, unit } from "./fixtures.ts"
 import type { UiClient } from "../src/bindings/UiClient.ts"
 import type { UiSnapshot } from "../src/bindings/UiSnapshot.ts"
 
@@ -29,8 +29,9 @@ export const sideways = (page: Page) =>
  * The controls that do not take a press on 48 x 48 px, measured by pressing around them and not by their box.
  * What is covered or scrolled away does not count.
  */
-export const smallTargets = (page: Page) =>
-  page.evaluate(() => {
+export async function smallTargets(page: Page): Promise<string[]> {
+  await settled(page)
+  return page.evaluate(() => {
     const found: string[] = []
     const controls = "button, a[href], input, select, [role=switch], [role=radio], [role=menuitemcheckbox], [role=menuitemradio], [role=option]"
     for (const it of document.querySelectorAll<HTMLElement>(controls)) {
@@ -55,6 +56,7 @@ export const smallTargets = (page: Page) =>
     }
     return found
   })
+}
 
 const KINDS = ["phone", "laptop", "tv", "iot", "tablet", "game", "printer"]
 const LINKS = ["band5", "band2_4", "band6", "wired", "mlo"]
