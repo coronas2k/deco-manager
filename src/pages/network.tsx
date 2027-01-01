@@ -4,7 +4,6 @@ import { StatusDot } from "~/components/parts"
 import { ToggleGroup, ToggleGroupItem } from "~/components/ui/toggle-group"
 import { rateLabel } from "~/lib/format"
 import { headline, sentence } from "~/lib/headline"
-import { isAccessPoint } from "~/lib/mode"
 import { mainRates } from "~/lib/overview"
 import { useDeco } from "~/state"
 
@@ -15,8 +14,6 @@ export function Network() {
   const look = () => ({ past: deco.past(), time: deco.view().time })
   const answer = createMemo(() => headline(deco.snapshot(), deco.network.home(), look()))
   const rates = () => mainRates(deco.snapshot())
-  // Of an access point it may not be the speed of the home: satellites were seen to be faster.
-  const named = (what: string) => (isAccessPoint(deco.snapshot()) ? `Main Deco ${what.toLowerCase()}` : what)
   return (
     <>
       <div class="summary">
@@ -30,13 +27,13 @@ export function Network() {
         <div role="group" aria-label="Speed" title="Reading of the main Deco" class="figures">
           <dl>
             <div>
-              <dt>{named("Download")}</dt>
+              <dt>Download</dt>
               <dd>
                 <RateText text={rateLabel(rates().down)} />
               </dd>
             </div>
             <div>
-              <dt>{named("Upload")}</dt>
+              <dt>Upload</dt>
               <dd>
                 <RateText text={rateLabel(rates().up)} />
               </dd>

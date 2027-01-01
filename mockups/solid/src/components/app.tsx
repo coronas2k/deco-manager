@@ -109,11 +109,11 @@ function Network() {
         </div>
         <dl class={["figures", { muted: flow.past() }]}>
           <div>
-            <dt>{flow.ap() ? "Main Deco download" : "Download"}</dt>
+            <dt>Download</dt>
             <dd>{total(flow.down)}</dd>
           </div>
           <div>
-            <dt>{flow.ap() ? "Main Deco upload" : "Upload"}</dt>
+            <dt>Upload</dt>
             <dd>{total(flow.up)}</dd>
           </div>
         </dl>

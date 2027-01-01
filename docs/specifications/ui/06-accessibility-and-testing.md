@@ -92,7 +92,7 @@ Numbers of earlier criteria that no longer apply are not reused: UI-002, UI-003,
 | UI-113 | A device without a known Deco appears under "Deco not reported". No device of the snapshot is missing from the page |
 | UI-114 | An offline Deco has a dashed amber box, a dashed connector without a speed, and the word "Offline" |
 | UI-115 | A BE63 and an X55 have their own icons, and any other model has the tall one |
-| UI-116 | An access point shows "Router" between Internet and the main Deco, without a second line, and both figures are named after the main Deco |
+| UI-116 | An access point shows "Router" between Internet and the main Deco, without a second line |
 | UI-117 | Highlight offers only links in use, with the right numbers, dims all other devices and can be switched off |
 | UI-118 | 10 Decos in 4 levels and 200 devices: no overlap, and a refresh takes less than 100ms on a mid-range laptop |
 | UI-119 | A 64-character name is cut with an ellipsis in the flow and wraps in the panel |
