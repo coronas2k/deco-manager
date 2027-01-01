@@ -69,6 +69,8 @@
   min-height: 0;
 }
 .stage {
+  /* Holds what is there only for screen readers. Without it that makes the window itself scroll. */
+  position: relative;
   flex: 1;
   min-width: 0;
   padding: 24px max(28px, env(safe-area-inset-right)) calc(32px + env(safe-area-inset-bottom)) max(28px, env(safe-area-inset-left));
@@ -91,6 +93,7 @@
 /* Panel and rows */
 
 .panel {
+  position: relative;
   flex: none;
   width: 320px;
   padding: 22px 24px calc(24px + env(safe-area-inset-bottom));
