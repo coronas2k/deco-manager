@@ -209,14 +209,18 @@ async fn requests_take_turns_and_keep_their_distance() {
 /// slowly from then on, also on the next link.
 #[tokio::test]
 async fn a_router_that_refuses_quick_requests_is_asked_slowly() {
+    // Far apart, because timers on Windows are up to 16 ms late.
+    let too_soon = Duration::from_millis(80);
+    let mut times = short_times();
+    times.between_requests_careful = Duration::from_millis(120);
     for refusal in [Fault::Refused, Fault::Status(5), Fault::ErrorCode(1)] {
         let router = simulator().await;
-        router.change(|now| now.too_soon = Some((Duration::from_millis(15), refusal)));
-        let app = router.connector(short_times());
+        router.change(|now| now.too_soon = Some((too_soon, refusal)));
+        let app = router.connector(times);
         let mut link = sign_in(&router, &app).await.expect("signs in").link;
         assert!(link.read(Read::LanIp).await.is_ok());
         let timing = link.take_record().expect("a record").timing;
-        assert!(timing.asked_twice && timing.pause >= Duration::from_millis(15));
+        assert!(timing.asked_twice && timing.pause >= too_soon);
         for _ in 0..2 {
             for read in [Read::Upnp, Read::Ddns] {
                 assert!(link.read(read).await.is_ok());
