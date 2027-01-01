@@ -1,6 +1,6 @@
 # Deco UI specification
 
-Status: the owner approved the design on 2027-01-01. On the same day the mock app, [mockup.html](mockup.html), became its reference, and this specification describes it. *Planned*: the app still has the earlier design, with a sidebar and ten screens. That one is described in this folder at commit `8e25499`. Target stack: Tauri 2, SolidJS 2, Solid UI (copied components), Tailwind CSS 4.
+Status: the owner approved the design on 2027-01-01. On the same day the mock app, [mockup.html](mockup.html), became its reference, and this specification describes it. Target stack: Tauri 2, SolidJS 2, Solid UI (copied components), Tailwind CSS 4.
 
 This folder tells the implementing agent what to build: layout, tokens, components, screens, states, wording and acceptance criteria. The first design was inspired by screenshots of an existing control panel, the present one by panels of other router makers ([01](01-reference-analysis.md)). Of the first, only the images were viewed. None of that project's source, documentation or repository pages were opened for this spec, and its name, logo and sentences must not appear in our app.
 

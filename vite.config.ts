@@ -5,8 +5,8 @@ import { defineConfig } from "vitest/config"
 
 // Set by `tauri ios dev` and `tauri android dev`: the address the phone can reach.
 const host = process.env.TAURI_DEV_HOST
-// `DECO_LAYOUT=new` builds the new layout while the old one is still the default.
-const layout = process.env.DECO_LAYOUT === "new" ? "./src/app.tsx" : "./src/old/app.tsx"
+// `DECO_LAYOUT=old` builds the layout before the design of 2027-01-01.
+const layout = process.env.DECO_LAYOUT === "old" ? "./src/old/app.tsx" : "./src/app.tsx"
 
 export default defineConfig({
   plugins: [solid(), tailwindcss()],
