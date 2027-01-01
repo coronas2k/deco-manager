@@ -28,7 +28,7 @@ Without this state, old data would look current. It comes before every other one
 ## Keys and Back
 
 - No keyboard shortcuts, and none in the tooltips or in the field of Find: Ctrl+R, F5, Ctrl+F and Ctrl+1 belong to the browser. Find opens from its field.
-- On a narrow page the browser's Back does what Android's Back does (03): it closes a menu, Find, a question, a panel or a page with a Back button. From Network it leaves the page. Forward does nothing.
+- On a narrow page the browser's Back does what Android's Back does (03): it closes a menu, Find, a question, a panel or a page with a Back button. From Network it leaves the page. Forward does nothing. The history holds exactly one entry for each step, also when one thing closes and another opens at once, as when Find leads to a device.
 
 ## Several pages
 
@@ -45,6 +45,7 @@ UI-1001 to UI-1003 were about the sign-in to the server, which the owner removed
 | UI-1006 | "this device" and "secure storage" do not appear next to the login |
 | UI-1007 | The browser's shortcuts work as always |
 | UI-1008 | On a narrow page, Back goes back inside the app first |
+| UI-1010 | After Find led from any page to a device, each Back takes one step, and none leaves the app before Network |
 | UI-1009 | The address opens the same first screen as the app. With the same data, all pages have the same text and the same controls as in the app, apart from the texts above |
 
 ## Screenshots

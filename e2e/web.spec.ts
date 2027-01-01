@@ -163,6 +163,47 @@ test("leaves the keys of the browser alone", async ({ page }) => {
   await expect(page.getByRole("dialog")).toHaveCount(0)
 })
 
+// Here one thing closes and another opens at once, but the browser moves in its history only later.
+for (const from of ["Network", "Devices", "Settings", "Messages"] as const) {
+  test(`Back takes one step at a time after Find led from ${from} to a device`, async ({ page }) => {
+    await connected(page)
+    if (from !== "Network") await show(page, from)
+    await page.getByRole("banner").getByRole("button", { name: "Find anything" }).click()
+    await page.keyboard.type("studio tablet")
+    await expect(page.getByRole("option")).toHaveCount(1)
+    await page.keyboard.press("Enter")
+    await expect(panel(page)).toBeVisible()
+
+    await show(page, "Settings")
+    await main(page).getByRole("button", { name: /^About Deco/ }).click()
+    await expect(title(page)).toHaveText("About Deco")
+    await page.goBack()
+    await expect(title(page)).toHaveText("Settings")
+    await page.goBack()
+    await expect(nav(page).locator("[aria-current]")).toHaveText("Network")
+  })
+}
+
+test("Back closes a device that was closed and opened again at once", async ({ page }) => {
+  await connected(page)
+  const device = main(page).getByRole("button", { name: /^Studio Tablet/ })
+  await device.click()
+  await expect(panel(page)).toBeVisible()
+  // Nobody presses Back before the browser has moved, so wait for that.
+  await device.evaluate(
+    (it: HTMLElement) =>
+      new Promise<void>((moved) => {
+        window.addEventListener("popstate", () => moved(), { once: true })
+        it.click()
+        it.click()
+      }),
+  )
+  await expect(panel(page)).toBeVisible()
+  await page.goBack()
+  await expect(panel(page)).toHaveCount(0)
+  await expect(nav(page).locator("[aria-current]")).toHaveText("Network")
+})
+
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 320, height: 640 }, hasTouch: true })
 
