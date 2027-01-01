@@ -371,7 +371,7 @@ test.describe("the page", () => {
     await page.evaluate(() => {
       navigator.clipboard.writeText = async (text) => void Object.assign(window, { copied: text })
     })
-    await expect(main(page).getByRole("button", { name: /^Copy/ })).toHaveCount(3)
+    await expect(main(page).getByRole("button", { name: /^Copy (?!log)/ })).toHaveCount(3)
     for (const [name, address] of [
       ["Address", "203.0.113.42"],
       ["IPv6", "2001:db8::42"],

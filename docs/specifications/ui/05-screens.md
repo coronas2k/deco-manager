@@ -61,11 +61,12 @@ Highlight  [Wired 3] [6 GHz 2] [5 GHz 6] [2.4 GHz 8]
 | Not live, `snap.internet` is `online` or `offline` | idle | "Internet was online at 18:30:00", "Internet was offline at 18:30:00" |
 | `snap.internet` is `offline` | destructive | "The internet is down" |
 | `snap.internet` is neither | idle | "Internet status not reported" |
+| `snap.units_reported` is false | ok | "The internet is online" |
 | one Deco has `snap.units[].online` false | warn | "{Deco} is offline" |
 | more than one | warn | "2 Decos are offline" |
 | otherwise | ok | "Everything is online" |
 
-**Sentence below**, muted
+**Sentence below**, muted. Not live comes before all others, because they speak of now.
 
 | Condition | Text |
 |---|---|
@@ -107,7 +108,7 @@ The first number counts Decos that are online, the second online devices out of 
 | Reported, but no Decos | Internet, then "No Decos were reported." |
 | `snap.clients_reported` false | The Decos without devices, and below them "Devices not reported" |
 | A Deco without devices | "No devices" in place of the rows |
-| A Deco is offline | Its devices are offline too; they stand behind the count |
+| A Deco is offline | Its devices count as offline on every page, also if the older list of devices still calls them online; they stand behind the count |
 
 ## Devices
 

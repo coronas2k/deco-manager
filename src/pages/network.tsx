@@ -2,7 +2,6 @@ import { createMemo, For, Show } from "solid-js"
 import { FlowView, RateText } from "~/components/flow"
 import { StatusDot } from "~/components/parts"
 import { ToggleGroup, ToggleGroupItem } from "~/components/ui/toggle-group"
-import { linksInUse } from "~/lib/flow"
 import { rateLabel } from "~/lib/format"
 import { headline, sentence } from "~/lib/headline"
 import { mainRates } from "~/lib/overview"
@@ -51,7 +50,7 @@ export function Network() {
 /** Dims every device on another link. At most one is chosen, and choosing it again ends that. C-26. */
 function Highlight() {
   const deco = useDeco()
-  const links = createMemo(() => linksInUse(deco.network.home().clients))
+  const { links } = deco.network
   return (
     <Show when={links().length > 1}>
       <div class="under">

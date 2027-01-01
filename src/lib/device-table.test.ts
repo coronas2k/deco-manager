@@ -196,3 +196,12 @@ test("a chosen value stays when no device has it any more", () => {
   expect(kinds.options.map((it) => it.label)).toEqual(["Camera", "Phone", "TV", "Not reported"])
   expect(links.options.map((it) => it.label)).toEqual(["Wired", "MLO", "5 GHz", "Not reported"])
 })
+
+test("a device counts as offline behind a Deco that is offline, as on Network", () => {
+  const units = [unit("A1", "Hall", { main: true }), unit("A2", "Attic", { online: false })]
+  const snap = { ...home([client("near"), client("far", { unit_mac: "A2", down_kbps: 900 })], units), units_reported: true }
+  expect(devicesOf(snap).map((it) => [it.client.name, it.traits.status, it.down])).toEqual([
+    ["near", "Idle", "Idle"],
+    ["far", "Offline", "Offline"],
+  ])
+})

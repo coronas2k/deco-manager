@@ -19,6 +19,7 @@ export function headline(snap: UiSnapshot, { decos }: Home, look: Look): { tone:
   if (look.past && known) return { tone: "idle", text: `Internet was ${snap.internet} at ${look.time}` }
   if (snap.internet === "offline") return { tone: "destructive", text: "The internet is down" }
   if (!known) return { tone: "idle", text: "Internet status not reported" }
+  if (!snap.units_reported) return { tone: "ok", text: "The internet is online" }
   const offline = decos.filter((it) => !it.unit.online)
   if (offline.length === 0) return { tone: "ok", text: "Everything is online" }
   const who = offline.length === 1 ? `${decoName(offline[0].unit)} is` : `${offline.length} Decos are`

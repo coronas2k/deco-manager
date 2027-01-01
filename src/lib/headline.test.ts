@@ -31,7 +31,7 @@ it.each<[string, Partial<UiSnapshot>, string, string, string]>([
   ["down, and a Deco offline", { internet: "offline", units: oneOff }, "destructive", "The internet is down", "Hall has no connection to the internet, and 1 Deco is offline."],
   ["down, and two offline", { internet: "offline", units: twoOff }, "destructive", "The internet is down", "Hall has no connection to the internet, and 2 Decos are offline."],
   ["internet unknown", { internet: "unreported", units: oneOff }, "idle", "Internet status not reported", "The devices on Loft have no connection."],
-  ["no Decos read", { units_reported: false }, "ok", "Everything is online", "Decos not reported, 2 of 3 devices"],
+  ["no Decos read", { units_reported: false }, "ok", "The internet is online", "Decos not reported, 2 of 3 devices"],
   ["no devices read", { clients_reported: false }, "ok", "Everything is online", "2 Decos, devices not reported"],
 ])("%s", (_, changes, ...answer) => {
   expect(say(changes)).toEqual(answer)

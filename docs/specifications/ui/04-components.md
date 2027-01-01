@@ -255,7 +255,7 @@ Height 36, 38 on the pages without a menu, 48 with touch, radius 8, padding 0 14
 
 ## C-21 Question
 
-Asked in place, right under the button or the row it is about, not in a dialog. Radius 10, `--muted` fill, padding 12, the text, then two buttons: the step (primary), then the one that changes nothing (outline). It opens with the focus on the second. On phones the two share the width. Escape cancels. Closing returns the focus to the opener. `role="group"`, named by its text. Only one question is open at a time.
+Asked in place, right under the button or the row it is about, not in a dialog. Radius 10, `--warn-surface` fill, padding 12, the text, then two buttons: the step (primary), then the one that changes nothing (outline). It opens with the focus on the second. On phones the two share the width. Escape cancels. Closing returns the focus to the opener. `role="group"`, named by its text. Only one question is open at a time.
 
 | Question | Text | Buttons |
 |---|---|---|

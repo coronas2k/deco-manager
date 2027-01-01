@@ -1,6 +1,6 @@
 import { type Accessor, createMemo, createSignal } from "solid-js"
 import type { UiSnapshot } from "~/bindings/UiSnapshot"
-import { flowOf, type Order, orderOf, readHome } from "~/lib/flow"
+import { flowOf, linksInUse, type Order, orderOf, readHome } from "~/lib/flow"
 
 /** What the page Network remembers while the app runs. */
 export function createNetwork(snapshot: Accessor<UiSnapshot>, refreshed: Accessor<number>) {
@@ -11,6 +11,7 @@ export function createNetwork(snapshot: Accessor<UiSnapshot>, refreshed: Accesso
   const setOpen = (key: string, open: boolean) => void setOpened((all) => ({ ...all, [key]: open }))
 
   const home = createMemo(() => readHome(snapshot()))
+  const links = createMemo(() => linksInUse(home().clients))
   let order: Accessor<Order> | undefined
   return {
     /** The Decos in the order of the flow, and every device once. */
@@ -24,7 +25,9 @@ export function createNetwork(snapshot: Accessor<UiSnapshot>, refreshed: Accesso
       order = () => sorted().order
       return createMemo(() => flowOf(home(), sorted().order))
     },
-    highlight,
+    links,
+    /** Nothing, once no device uses that link any more: its button is gone then. */
+    highlight: () => (links().length > 1 && links().some((it) => it.label === highlight()) ? highlight() : null),
     setHighlight,
     opened,
     setOpen,

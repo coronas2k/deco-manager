@@ -166,8 +166,13 @@ test.describe("desktop", () => {
     await expect(group.getByRole("button", { name: "2.4 GHz" })).toBeFocused()
     await five.click()
     await expect(main(page).locator("[data-dim]")).toHaveCount(0)
-    // The chosen link can go away. Then nothing may stay dimmed.
+    // The chosen link can go away while others stay. Then nothing may stay dimmed.
     await five.click()
+    const { clients } = bigHome(4, 21)
+    await emit(page, { ...bigHome(4, 21), clients: clients!.filter((it) => !(it.interface ?? "").includes("5")) })
+    await expect(five).toHaveCount(0)
+    await expect(group.getByRole("button").first()).toBeVisible()
+    await expect(main(page).locator("[data-dim]")).toHaveCount(0)
     await emit(page, few({ One: 1 }))
     await expect(group).toHaveCount(0)
     await expect(main(page).locator("[data-dim]")).toHaveCount(0)

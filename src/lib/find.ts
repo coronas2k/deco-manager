@@ -1,6 +1,7 @@
 import type { Setting } from "~/bindings/Setting"
 import type { UiSnapshot } from "~/bindings/UiSnapshot"
 import { clientName, unitOf } from "~/lib/clients"
+import { readHome } from "~/lib/flow"
 import { connLabel, kindLabel, rateLabel } from "~/lib/format"
 import { clientKey } from "~/lib/overview"
 import { type ListId, listPage, type SectionId, settingSections } from "~/lib/settings-rows"
@@ -19,8 +20,7 @@ const LIMIT = 7
 
 /** Everything in the last reading that can be found: devices, Decos, settings, entries of lists. */
 function entries(snap: UiSnapshot, waiting?: Setting): Entry[] {
-  // A second device with the same address would be the same row twice.
-  const clients = [...new Map(snap.clients.map((it) => [clientKey(it), it])).values()]
+  const { clients } = readHome(snap)
   const sections = settingSections(snap, waiting)
   return [
     ...clients.map((it): Entry => {

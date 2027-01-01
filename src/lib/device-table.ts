@@ -1,7 +1,7 @@
 import type { UiClient } from "~/bindings/UiClient"
 import type { UiSnapshot } from "~/bindings/UiSnapshot"
-import type { UiUnit } from "~/bindings/UiUnit"
 import { clientName, unitOf } from "~/lib/clients"
+import { decoName, deviceRate, isBusy, NO_RATE, readHome } from "~/lib/flow"
 import { connLabel, kindLabel, rateLabel } from "~/lib/format"
 import { meshNodes, meshTree } from "~/lib/mesh"
 import { clientKey } from "~/lib/overview"
@@ -25,8 +25,6 @@ export type Sort = { key: SortKey; turned: boolean }
 const isRate = (key: SortKey) => key === "down" || key === "up"
 /** Words start from A, rates from the highest. */
 export const descending = (sort: Sort) => isRate(sort.key) !== sort.turned
-
-const unitName = (unit: UiUnit) => unit.nickname.trim() || "Deco"
 
 const NOT_REPORTED = "Not reported"
 const LINKS = ["Wired", "MLO", "6 GHz", "5 GHz", "2.4 GHz"]
@@ -53,31 +51,22 @@ export type Device = {
 }
 
 export function devicesOf(snap: UiSnapshot): Device[] {
-  // A second entry with the same address would be the same row twice.
-  const clients = new Map(snap.clients.map((client) => [clientKey(client), client]))
-  return [...clients].map(([key, client]) => {
+  return readHome(snap).clients.map((client) => {
     const unit = unitOf(snap, client.unit_mac)
-    const busy = client.online && (client.down_kbps > 0 || client.up_kbps > 0)
-    const word = !client.online
-      ? "Offline"
-      : client.internet_paused
-        ? "Paused"
-        : client.down_kbps === 0 && client.up_kbps === 0
-          ? "Idle"
-          : ""
+    const { text, quiet } = deviceRate(client)
     return {
-      key,
+      key: clientKey(client),
       client,
       traits: {
         unit: unit ? unitKey(unit) : NOT_REPORTED,
         kind: kindLabel(client.kind) || NOT_REPORTED,
         link: connLabel(client.interface).trim() || NOT_REPORTED,
-        status: client.online ? (busy ? "Active" : "Idle") : "Offline",
+        status: client.online ? (isBusy(client) ? "Active" : "Idle") : "Offline",
       },
-      unitName: unit ? unitName(unit) : NOT_REPORTED,
-      down: word || rateLabel(client.down_kbps),
-      up: word ? "—" : rateLabel(client.up_kbps),
-      quiet: word !== "" || !busy,
+      unitName: unit ? decoName(unit) : NOT_REPORTED,
+      down: text,
+      up: quiet && text !== NO_RATE ? "—" : rateLabel(client.up_kbps),
+      quiet,
     }
   })
 }
@@ -198,7 +187,7 @@ export function filterMenus(snap: UiSnapshot, devices: Device[], filters: Filter
     menu("unit", "Deco", [
       ...meshNodes(meshTree(snap.units).root).map(({ unit }) => ({
         value: unitKey(unit),
-        label: unitName(unit),
+        label: decoName(unit),
       })),
       ...unknown,
     ]),
