@@ -38,7 +38,49 @@
   overflow: auto;
 }
 
+/* A long value wraps in its own half. What belongs to a switch stands below its row. */
+.settings .row:not(.setting) {
+  flex-wrap: nowrap;
+  > :is(dt, span:first-child) {
+    flex: none;
+    max-width: 45%;
+  }
+  > .value {
+    min-width: 0;
+  }
+}
+
+/* The entries of a long list. C-17. */
+.entries {
+  th,
+  td {
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--border);
+    &:first-child {
+      padding-left: 0;
+    }
+    &:last-child {
+      padding-right: 0;
+    }
+  }
+  th {
+    height: 36px;
+    color: var(--muted-foreground);
+    font-size: var(--text-caption);
+    font-weight: 500;
+  }
+  td {
+    height: 40px;
+  }
+}
+
 :where([data-phone]) {
+  /* The name stays in place while the rest scrolls. */
+  .entries :is(th, td):first-child {
+    position: sticky;
+    left: 0;
+    background: var(--background);
+  }
   .settings {
     display: block;
   }

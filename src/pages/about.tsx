@@ -2,8 +2,7 @@ import type { JSX } from "@solidjs/web"
 import type { Setting } from "~/bindings/Setting"
 import { BackButton } from "~/components/parts"
 import { isAccessPoint } from "~/lib/mode"
-import { SETTING_NAMES } from "~/lib/setting-names"
-import { SETTINGS } from "~/lib/settings"
+import { SETTINGS } from "~/lib/setting-names"
 import { useDeco } from "~/state"
 import { version } from "../../package.json"
 
@@ -12,7 +11,7 @@ export function About() {
   const settings = () =>
     (Object.keys(SETTINGS) as Setting[])
       .filter((it) => !SETTINGS[it].routerOnly || !isAccessPoint(deco.snapshot()))
-      .map((it) => SETTING_NAMES[it])
+      .map((it) => SETTINGS[it].label)
       .join(", ")
   return (
     <div class="page max-w-160">

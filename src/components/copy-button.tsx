@@ -22,11 +22,11 @@ export function createCopy(text: () => string, source: () => HTMLElement) {
   return { result, copy }
 }
 
-/** A value with a button that copies it. C-12. */
-export function Copyable(props: { text: string; label: string; class?: string }) {
+/** A value with a button that copies it, or only `copy`, the part of it that is an address. C-12. */
+export function Copyable(props: { text: string; copy?: string; label: string; class?: string }) {
   let source!: HTMLSpanElement
   const { result, copy } = createCopy(
-    () => props.text,
+    () => props.copy ?? props.text,
     () => source,
   )
   return (
