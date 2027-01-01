@@ -24,7 +24,7 @@ Set them in the Tauri configuration (`bundle.macOS.minimumSystemVersion`, `bundl
 | Window size and position | `tauri-plugin-window-state` | no window |
 | Updates | `tauri-plugin-updater`, when configured | app stores |
 | Opening links | `tauri-plugin-opener` | same plugin, web links only |
-| Navigation | sidebar, shortcuts | bottom bar, Back |
+| Navigation | menu at the top, shortcuts (*planned*; today a sidebar) | menu at the bottom, Back |
 | When the app is not visible | keeps the session, stops refreshing | ends the session |
 
 Put the three desktop plugins under a desktop-only dependency target and `#[cfg(desktop)]`. Their own metadata says they do not support phones.

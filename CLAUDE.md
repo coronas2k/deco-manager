@@ -125,6 +125,11 @@ Linux needs the packages from Tauri's [prerequisites](https://v2.tauri.app/start
 - Rust 1.95, with `resolver = "3"` and `rust-version = "1.95"` in the workspace, and a committed `Cargo.lock`. Without that resolver, Cargo picks a Tauri dependency that needs Rust 1.97.
 - Pin exact versions, in Cargo and npm, and the images in `Dockerfile` by digest.
 - Solid 2 only. Use `@lucide/solid` for icons, not `lucide-solid`. Solid UI is the only UI kit.
+- Compose the UI in this order, and take the next step only when the one before has nothing that fits:
+  1. A Solid UI component, copied into `src/components/ui/` with `solidui-cli add`.
+  2. A `@ui-sdk/solid` component, styled by us. Do not import `@ui-sdk/core/web.css`: it is a second default look.
+  3. Our own part, built on the behaviours of `@ui-sdk/core`.
+- Before using ui-sdk, read its installed docs, which match our version: the skill `node_modules/@ui-sdk/core/skills/ui-sdk/SKILL.md` and the index `node_modules/@ui-sdk/solid/docs/llms.txt`. To build a part, also search `node_modules/@ui-sdk/solid/docs/core.md` by heading and read `rendering.md` next to it.
 - `ts-rs` generates `src/bindings/`. Set `TS_RS_LARGE_INT=number`, or 64-bit integers become `bigint`.
 - Check every new package on all five systems before adding it. Packages that only the web server needs stay out of the desktop and phone apps. Put a package that is missing on some system under a target-specific dependency.
 - Saved login: `keyring-core` with one store crate per system (`docs/platforms.md`). Do not use the `keyring` crate: its defaults do not work on phones.
