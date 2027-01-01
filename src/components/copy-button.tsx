@@ -48,4 +48,4 @@ export function Copyable(props: { text: string; copy?: string; label: string; cl
 }
 
 /** The icon stands on the edge of the row, and the button does not make the row higher. */
-const PLACE = "-my-2 -mr-2.25 pointer-coarse:-my-3.5 pointer-coarse:-mr-4"
+const PLACE = "-my-2 -mr-[9px] pointer-coarse:-my-3.5 pointer-coarse:-mr-[16px]"

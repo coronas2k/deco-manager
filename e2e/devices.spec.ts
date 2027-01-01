@@ -275,6 +275,8 @@ test.describe("on a computer", () => {
   })
 
   test("Escape closes the menu and leaves the panel open", async ({ page }) => {
+    // Narrower, the panel lies over the filters and gives way to them.
+    await page.setViewportSize({ width: 1440, height: 900 })
     await openDevices(page)
     await opener(page, "Studio Tablet").click()
     await pill(page, /^Type/).focus()

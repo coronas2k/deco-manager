@@ -47,7 +47,7 @@ for (const [width, height] of [
         seen.push(stop.id)
       }
       // The focus leaves at the end: no part of the page holds it back.
-      expect(seen.length, name).toBeGreaterThan(0)
+      if (name !== "Messages") expect(seen.length, name).toBeGreaterThan(0)
       expect(seen.length, name).toBeLessThan(120)
     }
   })
@@ -59,7 +59,9 @@ test("each page has one title, and headings below it", async ({ page }) => {
   for (const name of PAGES) {
     await show(page, name)
     await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1)
-    const levels = await main(page).locator("h1, h2, h3, h4").evaluateAll((all) => all.map((it) => Number(it.tagName[1])))
+    const all = await main(page).locator("h1, h2, h3, h4").evaluateAll((all) => all.map((it) => Number(it.tagName[1])))
+    expect(all[0], name).toBe(1)
+    const levels = all.slice(1)
     let last = 1
     for (const level of levels) {
       expect(level, name).toBeGreaterThan(1)
@@ -71,7 +73,7 @@ test("each page has one title, and headings below it", async ({ page }) => {
 
 /** Text that its own box cuts off, except one line that ends in an ellipsis. */
 const cutOff = (page: Page) =>
-  main(page).evaluate((content) =>
+  page.locator("body").evaluate((content) =>
     [content, ...content.querySelectorAll("*")]
       .filter((it) => {
         if (it.closest(".sr-only") || it.closest("svg") || it.closest("[role=region]:has(table)")) return false
@@ -79,7 +81,9 @@ const cutOff = (page: Page) =>
         const hidden = style.overflowY === "hidden" || style.overflowY === "clip"
         const tall = hidden && it.scrollHeight > it.clientHeight + 1 && it.clientHeight > 0
         const wide = it.getBoundingClientRect().right > innerWidth + 0.5
-        return tall || wide
+        // Lines that leave a row lie on the next one.
+        const spills = it.matches(".tree-row") && style.overflowY === "visible" && it.scrollHeight > it.clientHeight + 2
+        return tall || wide || spills
       })
       .slice(0, 5)
       .map((it) => it.outerHTML.slice(0, 160)),

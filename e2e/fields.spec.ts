@@ -113,7 +113,7 @@ test("without any value, no place is blank", async ({ page }) => {
     await show(page, name)
     const content = main(page)
     await expect(content).not.toContainText(/undefined|null|NaN|\[object/)
-    const blank = await content.locator("dd, td").evaluateAll((all) => all.filter((it) => !it.textContent?.trim() && !it.querySelector("[role=switch]")).map((it) => it.parentElement?.textContent))
+    const blank = await content.locator("dd:not(.sr-only), td").evaluateAll((all) => all.filter((it) => !it.textContent?.trim()).map((it) => it.parentElement?.textContent))
     expect(blank, name).toEqual([])
   }
   await show(page, "Settings")

@@ -256,7 +256,7 @@ function FilterPill(props: { filter: Filter }) {
   return (
     <PillMenu
       title={props.filter.title}
-      class="max-w-60 phone:shrink-0 phone:grow phone:px-2 phone:data-chosen:min-w-12 phone:data-chosen:shrink"
+      class="max-w-60 phone:shrink-0 phone:grow phone:px-2 phone:data-chosen:min-w-12 phone:data-chosen:max-w-max phone:data-chosen:basis-12 phone:data-chosen:grow-[1000]"
       chosen={chosen().length > 0}
       pill={
         <>

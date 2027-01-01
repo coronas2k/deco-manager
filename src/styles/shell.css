@@ -195,6 +195,8 @@ button.row {
 }
 :where([data-phone]) {
   .page-bar {
+    /* Only large text needs the second line. */
+    flex-wrap: wrap;
     gap: 0;
     padding-right: max(16px, env(safe-area-inset-right));
     padding-left: max(16px, env(safe-area-inset-left));

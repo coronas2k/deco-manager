@@ -114,8 +114,14 @@ async function visit(page: Page, server: Server): Promise<void> {
 }
 
 async function fillLogin(page: Page, server: Server, password = server.facts.password): Promise<void> {
-  await page.getByRole("combobox", { name: "Deco address" }).fill(server.facts.host)
-  await page.getByLabel("Account email").fill(server.facts.email)
+  // A locked page with a known account asks for the password alone.
+  const known = await page.getByRole("button", { name: "Change", exact: true }).isVisible()
+  if (known) {
+    await expect(main(page)).toContainText(server.facts.email)
+  } else {
+    await page.getByRole("combobox", { name: "Deco address" }).fill(server.facts.host)
+    await page.getByLabel("Account email").fill(server.facts.email)
+  }
   await passwordField(page).fill(password)
 }
 

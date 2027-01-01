@@ -156,7 +156,6 @@
   }
   .filters {
     flex: 0 0 100%;
-    flex-wrap: nowrap;
     min-width: 0;
     justify-content: flex-start;
   }
@@ -208,12 +207,12 @@
       grid-area: unit;
       max-width: none;
       font-size: var(--text-caption);
-      line-height: 18px;
+      line-height: 1.125rem;
     }
     .ip {
       grid-area: ip;
       font-size: var(--text-caption);
-      line-height: 18px;
+      line-height: 1.125rem;
       text-align: right;
     }
     :is(.down, .up) {
