@@ -5,17 +5,10 @@ import { defineConfig } from "vitest/config"
 
 // Set by `tauri ios dev` and `tauri android dev`: the address the phone can reach.
 const host = process.env.TAURI_DEV_HOST
-// `DECO_LAYOUT=old` builds the layout before the design of 2027-01-01.
-const layout = process.env.DECO_LAYOUT === "old" ? "./src/old/app.tsx" : "./src/app.tsx"
 
 export default defineConfig({
   plugins: [solid(), tailwindcss()],
-  resolve: {
-    alias: {
-      "~layout": fileURLToPath(new URL(layout, import.meta.url)),
-      "~": fileURLToPath(new URL("./src", import.meta.url)),
-    },
-  },
+  resolve: { alias: { "~": fileURLToPath(new URL("./src", import.meta.url)) } },
   // Pre-bundled apart, the app and @ui-sdk/solid would each get their own copy of the core.
   optimizeDeps: { exclude: ["@ui-sdk/core"] },
   clearScreen: false,

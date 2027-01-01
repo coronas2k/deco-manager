@@ -15,15 +15,8 @@ concurrency:
 
 jobs:
   interface:
-    name: Interface, browsers and screenshots (${{ matrix.layout }})
+    name: Interface, browsers and screenshots
     runs-on: ubuntu-24.04
-    # Until the old layout is gone: docs/plans/replace-old-layout.md.
-    strategy:
-      fail-fast: false
-      matrix:
-        layout: [old, new]
-    env:
-      DECO_LAYOUT: ${{ matrix.layout }}
     # The version of @playwright/test. The reference images come from this image.
     container:
       image: mcr.microsoft.com/playwright:v1.65.0-noble
@@ -37,7 +30,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: ${{ failure() }}
         with:
-          name: browser-report-${{ matrix.layout }}
+          name: browser-report
           path: |
             playwright-report/
             test-results/

@@ -5,9 +5,9 @@ All values here are final choices for our app. The [mock app](mockup.html) uses 
 ## Where tokens live
 
 - Solid UI generates `solid-ui.css`. Do not edit it. Put the overrides below in `index.css`, after that import.
-- Light values go in `:root`, dark values in `.dark`. Extra tokens are exposed to Tailwind with `@theme inline` (example at the end of this section).
+- Light values go in `:root`, dark values in `.dark`. Extra tokens are exposed to Tailwind with `@theme inline`.
 - `<html>` always carries exactly one class, `light` or `dark`. "System" resolves to one of them and follows `prefers-color-scheme` changes live. Also set `color-scheme` to the same value so native selects and scrollbars match.
-- In Solid UI `--accent` is the **neutral** hover and selection fill. It is not the brand accent. The brand accent has its own `--brand*` tokens.
+- In Solid UI `--accent` is the **neutral** hover and selection fill. It is not the brand accent, which is `--primary` and, for text, `--brand-text`.
 
 ## Colour tokens
 
@@ -23,39 +23,31 @@ All values here are final choices for our app. The [mock app](mockup.html) uses 
 | `--secondary` | #EEF0F2 | #222427 | Secondary button, badge fill |
 | `--muted` | #F3F4F6 | #1A1B1E | Skeleton, code block |
 | `--muted-foreground` | #5A6068 | #A6A9B0 | Secondary text, icons |
-| `--accent` | #EEF0F2 | #222427 | Hover and selected fill, segmented track |
+| `--accent` | #EEF0F2 | #222427 | Hover and selected fill |
 | `--destructive` | #B3191F | #FF7B75 | Error text, icon, offline internet |
 | `--border` | #DFE1E4 | #2D2F33 | Hairlines (decorative) |
 | `--input` | #858B94 | #6F747C | Outline of inputs and selects |
 | `--ring` | #00758A | #1BCFEB | Focus ring |
-| `--sidebar` | #FFFFFF | #0E0F11 | Sidebar |
-| `--sidebar-accent` | #EEF0F2 | #222427 | Hover and selected nav item |
-| `--sidebar-border` | #DFE1E4 | #2D2F33 | Sidebar edge |
 
-`--card`, `--card-foreground`, `--popover-foreground`, `--secondary-foreground`, `--accent-foreground`, `--sidebar-foreground`, `--sidebar-accent-foreground` equal `--foreground` or `--background` as their name suggests. `--sidebar-primary` = `--primary`, `--sidebar-ring` = `--ring`. `--chart-1` to `--chart-5` are unused: leave the generated values.
+`--card`, `--card-foreground`, `--popover-foreground`, `--secondary-foreground`, `--accent-foreground` equal `--foreground` or `--background` as their name suggests. `--sidebar*` and `--chart-1` to `--chart-5` are unused: leave the generated values.
 
 ### Added variables
 
 | Variable | Light | Dark | Use |
 |---|---|---|---|
 | `--primary-hover` | #006275 | #5ADDF2 | Primary button hover and pressed |
-| `--brand` | #1BCFEB | #1BCFEB | Brand mark only on light; accent on dark |
-| `--brand-foreground` | #062A31 | #062A31 | Glyph on brand |
 | `--brand-text` | #006778 | #1BCFEB | Links and text buttons |
-| `--nav-marker` | #00758A | #1BCFEB | 3px bar on selected item, outline of selected segment |
 | `--ok` | #0B6B31 | #3BDC73 | Good |
-| `--ok-surface` | #E9F6ED | #0F2718 | Good badge fill |
 | `--warn` | #8A4B00 | #F5B642 | Attention |
 | `--warn-surface` | #FFF4E0 | #2B200B | Attention banner and badge fill |
 | `--danger-surface` | #FDECEC | #2F1516 | Error banner fill |
 | `--info-surface` | #E6F8FB | #0A2A31 | Information banner fill |
 | `--idle` | #767C85 | #81868F | Offline or unknown dot |
-| `--map-line` | #767C85 | #81868F | Map connectors and node outline |
-| `--segment-thumb` | #FFFFFF | #44474D | Selected segment fill; goes with the segmented control of the earlier design |
-| `--flow-past` (*planned*) | #4594A3 | #17899A | Connectors, bars and Deco outlines while the data is not live |
-| `--branch` (*planned*) | #A9B0B9 | #59616B | Thin lines from a Deco to its devices. Decorative |
+| `--map-line` | #767C85 | #81868F | The line to an offline Deco |
+| `--flow-past` | #4594A3 | #17899A | Connectors, bars and Deco outlines while the data is not live |
+| `--branch` | #A9B0B9 | #59616B | Thin lines from a Deco to its devices. Decorative |
 
-The `--sidebar*` tokens have no use in the design of 2027-01-01. Remove them from `index.css` and from the table below in the commit that removes the sidebar. `contrast.test.ts` compares the two.
+`contrast.test.ts` compares the table below with `index.css`.
 
 ### Using the accent
 
@@ -104,7 +96,6 @@ Computed with the WCAG 2.x formula from the hex values above. Text needs 4.5:1. 
 | `--ok` | `--background` | 6.64 | 10.66 | 4.5 |
 | `--ok` | `--muted` | 6.04 | 9.57 | 4.5 |
 | `--ok` | `--accent` | 5.81 | 8.65 | 4.5 |
-| `--ok` | `--ok-surface` | 5.97 | 8.82 | 4.5 |
 | `--warn` | `--background` | 6.80 | 10.64 | 4.5 |
 | `--warn` | `--muted` | 6.18 | 9.56 | 4.5 |
 | `--warn` | `--accent` | 5.95 | 8.63 | 4.5 |
@@ -115,34 +106,25 @@ Computed with the WCAG 2.x formula from the hex values above. Text needs 4.5:1. 
 | `--destructive` | `--danger-surface` | 5.98 | 6.73 | 4.5 |
 | `--primary-foreground` | `--primary` | 5.37 | 8.08 | 4.5 |
 | `--primary-foreground` | `--primary-hover` | 6.99 | 9.44 | 4.5 |
-| `--brand-foreground` | `--brand` | 8.08 | 8.08 | 4.5 |
-| `--sidebar-accent-foreground` | `--sidebar-accent` | 15.87 | 14.25 | 4.5 |
-| `--sidebar-foreground` | `--sidebar` | 18.13 | 17.57 | 4.5 |
 | `--foreground` | `--info-surface` | 16.56 | 13.86 | 4.5 |
-| `--foreground` | `--ok-surface` | 16.29 | 14.53 | 4.5 |
 | `--foreground` | `--warn-surface` | 16.64 | 14.64 | 4.5 |
 | `--foreground` | `--danger-surface` | 15.87 | 15.52 | 4.5 |
 | `--muted-foreground` | `--info-surface` | 5.80 | 6.43 | 4.5 |
 | `--muted-foreground` | `--warn-surface` | 5.83 | 6.79 | 4.5 |
 | `--muted-foreground` | `--danger-surface` | 5.56 | 7.20 | 4.5 |
-| `--foreground` | `--segment-thumb` | 18.13 | 8.53 | 4.5 |
 | `--brand-text` | `--warn-surface` | 6.00 | 8.50 | 4.5 |
 | `--brand-text` | `--danger-surface` | 5.73 | 9.01 | 4.5 |
 | `--brand-text` | `--popover` | 6.54 | 9.16 | 4.5 |
 | `--ring` | `--background` | 5.37 | 10.20 | 3 |
 | `--ring` | `--muted` | 4.88 | 9.16 | 3 |
 | `--ring` | `--accent` | 4.70 | 8.28 | 3 |
-| `--ring` | `--sidebar` | 5.37 | 10.20 | 3 |
 | `--input` | `--background` | 3.43 | 4.08 | 3 |
 | `--ok` | `--background` | 6.64 | 10.66 | 3 |
 | `--warn` | `--background` | 6.80 | 10.64 | 3 |
 | `--destructive` | `--background` | 6.83 | 7.62 | 3 |
 | `--idle` | `--background` | 4.21 | 5.24 | 3 |
 | `--idle` | `--accent` | 3.68 | 4.25 | 3 |
-| `--idle` | `--sidebar` | 4.21 | 5.24 | 3 |
 | `--map-line` | `--background` | 4.21 | 5.24 | 3 |
-| `--nav-marker` | `--sidebar-accent` | 4.70 | 8.28 | 3 |
-| `--muted-foreground` | `--segment-thumb` | 6.35 | 3.96 | 3 |
 | `--input` | `--warn-surface` | 3.15 | 3.40 | 3 |
 | `--input` | `--danger-surface` | 3.01 | 3.60 | 3 |
 | `--input` | `--info-surface` | 3.14 | 3.22 | 3 |
@@ -151,56 +133,13 @@ Computed with the WCAG 2.x formula from the hex values above. Text needs 4.5:1. 
 | `--ring` | `--danger-surface` | 4.70 | 9.01 | 3 |
 | `--ring` | `--info-surface` | 4.90 | 8.05 | 3 |
 | `--ring` | `--popover` | 5.37 | 9.16 | 3 |
-| `--nav-marker` | `--accent` | 4.70 | 8.28 | 3 |
+| `--primary` | `--info-surface` | 4.90 | 8.05 | 3 |
+| `--flow-past` | `--background` | 3.49 | 4.64 | 3 |
+| `--flow-past` | `--info-surface` | 3.19 | 3.66 | 3 |
 
-Planned, for the two new tokens. Move these rows into the table above, in its form, in the commit that adds the tokens:
-
-| Foreground and surface | Light | Dark | Needs |
-|---|---|---|---|
-| `--primary` on `--info-surface` | 4.90 | 8.05 | 3 |
-| `--flow-past` on `--background` | 3.49 | 4.64 | 3 |
-| `--flow-past` on `--info-surface` | 3.19 | 3.66 | 3 |
-| `--warn` on `--background` (offline Deco) | 6.80 | 10.64 | 3 |
-
-69 pairs were checked in each theme. The 8 not listed repeat a surface with the same or a neighbouring colour (`--sidebar`, `--card`, `--secondary`, `--popover`) and pass. Lowest text ratio: 5.37:1.
+Surfaces with the same colour are listed once: `--card` is `--background`, `--secondary` is `--accent`. Lowest text ratio: 5.37:1.
 
 `--border` is decorative (1.31:1 light, 1.43:1 dark) and so is `--branch` (2.19:1, 3.06:1). They may only separate or accompany what position already says. Anything the user must see to operate a control uses `--input` or `--ring`.
-
-### CSS skeleton
-
-```css
-@custom-variant dark (&:is(.dark *));
-
-:root {
-  --radius: 0.625rem;
-  --brand: #1bcfeb;
-  --brand-text: #006778;
-  /* …all light values from the tables above */
-}
-.dark {
-  --brand-text: #1bcfeb;
-  /* …all dark values */
-}
-@theme inline {
-  --color-brand: var(--brand);
-  --color-brand-foreground: var(--brand-foreground);
-  --color-brand-text: var(--brand-text);
-  --color-nav-marker: var(--nav-marker);
-  --color-ok: var(--ok);
-  --color-ok-surface: var(--ok-surface);
-  --color-warn: var(--warn);
-  --color-warn-surface: var(--warn-surface);
-  --color-danger-surface: var(--danger-surface);
-  --color-info-surface: var(--info-surface);
-  --color-idle: var(--idle);
-  --color-map-line: var(--map-line);
-  --color-segment-thumb: var(--segment-thumb);
-}
-@theme {
-  --breakpoint-pane: 56.25rem; /* 900px */
-  --breakpoint-wide: 75rem;    /* 1200px */
-}
-```
 
 ## Typography
 
@@ -269,7 +208,7 @@ Seven sizes, each with one job. They are theme variables in `src/index.css`, so 
 |---|---|---|
 | `--dur-fast` | 120ms ease-out | Hover and pressed fill |
 | `--dur-base` | 180ms ease-out | Thumb of a switch, Find, menus |
-| `--dur-bar` (*planned*) | 500ms ease-out | Length of a traffic bar after a refresh |
+| `--dur-bar` | 500ms ease-out | Length of a traffic bar after a refresh |
 | Refresh icon | 800ms linear, one turn repeated while refreshing | Header |
 | Skeleton | `animate-pulse`, 2s | First load |
 
