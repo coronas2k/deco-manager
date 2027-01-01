@@ -47,8 +47,8 @@ export function clientCount(snap: UiSnapshot, unit: UiUnit): string {
 }
 
 /**
- * The speed of one Deco. Satellites of some models always report 0, also while their clients
- * are busy. Then it is the sum of the clients, and `summed` is true.
+ * The speed of one Deco. Satellites sometimes report 0 while their clients are busy.
+ * Then it is the sum of the clients, and `summed` is true.
  */
 export function unitRates(snap: UiSnapshot, unit: UiUnit): { down: number | null; up: number | null; summed: boolean } {
   const own = { down: unit.down_kbps, up: unit.up_kbps, summed: false }

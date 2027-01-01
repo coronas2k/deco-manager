@@ -232,7 +232,7 @@ Same split as Clients. The list has one listbox: "All Decos" first (selected at 
 | 12 | Hardware and firmware | Firmware | `snap.units[].firmware` | text |
 | 13 | Hardware and firmware | Update | `snap.units[].need_upgrade`, `snap.units[].new_version` | "Update 1.3.6 …", "Update available", "Up to date"; caption "Install it from the TP-Link Deco app." when there is one |
 
-**Speed of a satellite**: some satellites always report 0, also while their clients are busy (seen on BE63 1.3.5 and X55Pro 1.7.5). If an online satellite reports no speed, the list and the detail show the sum of its online clients. The detail says "This Deco reports no speed of its own. Download and Upload are the sum of its clients.", the list says below the rows "Satellites that report no speed show the sum of their clients." The main Deco always shows its own reading.
+**Speed of a satellite**: satellites sometimes report 0 while their clients are busy. Seen on 2027-01-01 with BE63 1.3.5 and X55Pro 1.7.5: all four satellites at about 14:50, and real speeds from all four half an hour later. Why is not known. If an online satellite reports no speed, the list and the detail show the sum of its online clients. The detail says "This Deco reports no speed of its own. Download and Upload are the sum of its clients.", the list says below the rows "Satellites that report no speed show the sum of their clients." The main Deco always shows its own reading.
 
 **Detail for "All Decos"**
 
