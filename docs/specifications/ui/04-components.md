@@ -227,7 +227,7 @@ Real `<table>` with `<caption class="sr-only">` and `<th scope="col">`. Header 3
 - The name is a `<button aria-pressed>` that opens the panel; its accessible name is that of a DeviceRow. A press anywhere else in the row does the same, except when it selects text. Hover underlines the name; chosen: fill `--accent`.
 - The count of the offline devices is a row as high as the others, with a `<button aria-expanded>` over its whole width: `IconChevronDown`, turned round while open, then "201 offline", `--muted-foreground`, hover `--foreground`. It keeps its text and its place, so that it can be closed again without going through the whole list.
 - It never scrolls sideways: [03](03-layout-and-navigation.md#breakpoints) says when the MAC address is left out.
-- Phones: no header. Each device has two lines, name and rate, then "Study, 5 GHz" and the IP address as caption. The pill "Sort" (C-28) stands beside the title. It is still a `<table>` for screen readers: set the roles, because `display` removes them.
+- Phones: no header. Each device has two lines, name and rate, then "Study, 5 GHz" and the IP address as caption. If neither the Deco nor the link was reported, "Not reported" stands there once. The pill "Sort" (C-28) stands beside the title. It is still a `<table>` for screen readers: set the roles, because `display` removes them.
 
 ## C-19 AddressCombobox
 

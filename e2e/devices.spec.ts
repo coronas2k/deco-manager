@@ -388,6 +388,15 @@ test.describe("on a phone", () => {
     await expectAccessible(page)
   })
 
+  test("says only once that neither the Deco nor the link was reported", async ({ page }) => {
+    const unknown = { online: false, ip: "", unit_mac: "", interface: "" }
+    await openAll(page, {
+      clients: [client({ mac: "01", name: "On" }), client({ mac: "02", name: "Off", ...unknown }), client({ mac: "03", name: "Half", ...unknown, interface: "band5" })],
+    })
+    await expect(row(page, "Off").getByRole("cell").nth(1)).toHaveText("Not reported")
+    await expect(row(page, "Half").getByRole("cell").nth(1)).toHaveText("Not reported, 5 GHz")
+  })
+
   test("sorts with a sheet, and then shows what it sorts by", async ({ page }) => {
     await openAll(page)
     await sort(page).tap()

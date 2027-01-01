@@ -223,7 +223,10 @@ function DeviceRow(props: { device: Device }) {
       </TableCell>
       <TableCell role="cell" class="unit">
         <bdi title={props.device.unitName}>{props.device.unitName}</bdi>
-        <span class="also">, {props.device.traits.link}</span>
+        {/* On phones the link stands here. Nothing known about either is said once. */}
+        <Show when={props.device.unitName !== NOT_REPORTED || props.device.traits.link !== NOT_REPORTED}>
+          <span class="also">, {props.device.traits.link}</span>
+        </Show>
       </TableCell>
       <TableCell role="cell" class="link">
         {props.device.traits.link}
