@@ -160,7 +160,7 @@ test.describe("phone", () => {
         expect(box.x + box.width).toBeLessThanOrEqual(width - 16)
         expect(box.y + box.height).toBeLessThanOrEqual(height)
         expect(await smallTargets(page)).toEqual([])
-        expect(await sideways(page)).toBeLessThanOrEqual(0)
+        await expect.poll(() => sideways(page)).toBeLessThanOrEqual(0)
         expect(await field(page).evaluate((it) => getComputedStyle(it).fontSize)).toBe("16px")
         await field(page).fill("sixty-four")
         await expect(hits(page)).toHaveCount(1)

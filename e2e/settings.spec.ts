@@ -501,7 +501,7 @@ test.describe("list pages", () => {
       await page.keyboard.press("ArrowRight")
       await page.clock.runFor(500)
       await expect.poll(() => region.evaluate((it) => it.scrollLeft)).toBeGreaterThan(0)
-      expect(await sideways(page)).toBeLessThanOrEqual(0)
+      await expect.poll(() => sideways(page)).toBeLessThanOrEqual(0)
     }
   })
 })
@@ -523,10 +523,10 @@ test.describe("with touch", () => {
           await main(page).evaluate((it, at) => it.scrollTo(0, (at * it.clientHeight) / 2), step)
           expect(await smallTargets(page)).toEqual([])
         }
-        expect(await sideways(page)).toBeLessThanOrEqual(0)
+        await expect.poll(() => sideways(page)).toBeLessThanOrEqual(0)
         await row(page, "ports").tap()
         expect(await smallTargets(page)).toEqual([])
-        expect(await sideways(page)).toBeLessThanOrEqual(0)
+        await expect.poll(() => sideways(page)).toBeLessThanOrEqual(0)
         await page.getByRole("button", { name: "Back to Settings" }).tap()
         await expect(row(page, "ports")).toBeFocused()
       })

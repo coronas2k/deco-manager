@@ -18,7 +18,7 @@ export async function show(page: Page, name: (typeof PAGES)[number]): Promise<vo
   await expect(item).toHaveAttribute("aria-current", "page")
 }
 
-/** How far anything reaches out of the window or the content sideways. */
+/** How far anything reaches out of the window or the content sideways. Poll it: after a change the flow takes a moment to fit. */
 export const sideways = (page: Page) =>
   page.evaluate(() => {
     const content = document.getElementById("content")!

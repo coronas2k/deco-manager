@@ -110,7 +110,7 @@ for (const [width, height] of [[320, 568], [360, 640], [390, 844], [844, 390], [
       // In a very low window the box keeps 160px, and the page scrolls.
       if (height > 400) expect(inner.y + inner.height).toBeLessThanOrEqual(outer.y + outer.height)
       expect(await box(page).evaluate((it) => it.scrollWidth - it.clientWidth)).toBe(0)
-      expect(await sideways(page)).toBeLessThanOrEqual(0)
+      await expect.poll(() => sideways(page)).toBeLessThanOrEqual(0)
     }
     await openPage(page, [...calls(0, 99), { ...calls(1, 2)[0], endpoint: "W".repeat(90), note: "N".repeat(200) }])
     await fits()

@@ -156,7 +156,7 @@ for (const [width, height] of [
       await page.evaluate((it) => window.__EMIT__(it), snapshot)
       for (const name of PAGES) {
         await show(page, name)
-        expect.soft(await sideways(page), `${name}, ${home}`).toBeLessThanOrEqual(0)
+        await expect.configure({ soft: true }).poll(() => sideways(page), `${name}, ${home}`).toBeLessThanOrEqual(0)
       }
     }
   })

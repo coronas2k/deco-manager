@@ -194,7 +194,7 @@ test.describe("on a phone", () => {
     await connected(page)
     for (const name of PAGES) {
       await show(page, name)
-      expect(await sideways(page), name).toBe(0)
+      await expect.poll(() => sideways(page), name).toBe(0)
     }
   })
 })

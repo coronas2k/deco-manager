@@ -170,7 +170,7 @@ test("stands beside the columns only while they fit", async ({ page }) => {
     await deco(page, "Main Hall").click()
     expect((await width()) === before, `${size}px with ${decos} Decos`).toBe(over)
     await expect(main(page).locator(".columns")).toBeVisible()
-    expect(await sideways(page)).toBeLessThanOrEqual(0)
+    await expect.poll(() => sideways(page)).toBeLessThanOrEqual(0)
     await page.keyboard.press("Escape")
   }
 })

@@ -842,7 +842,7 @@ for (const [width, height] of [
       const check = async (name: string) => {
         // The list of addresses grows to its size while it opens.
         await expect.poll(() => smallTargets(page), name).toEqual([])
-        expect(await sideways(page), name).toBe(0)
+        await expect.poll(() => sideways(page), name).toBe(0)
       }
       for (const [name, snapshot] of [...PAGES, ...WITH_DATA]) {
         await emit(page, snapshot)
