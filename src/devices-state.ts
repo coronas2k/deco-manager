@@ -6,6 +6,7 @@ import { type Choice, devicesOf, type FilterKey, filtered, type Filters, NO_FILT
 export function createDevices(snapshot: Accessor<UiSnapshot>, refreshed: Accessor<number>) {
   const [sort, setSort] = createSignal<Sort>({ key: "name", turned: false })
   const [filters, setFilters] = createSignal<Filters>(NO_FILTERS)
+  const [offlineOpen, setOfflineOpen] = createSignal(false)
   const all = createMemo(() => devicesOf(snapshot()))
   return {
     all,
@@ -16,6 +17,9 @@ export function createDevices(snapshot: Accessor<UiSnapshot>, refreshed: Accesso
     sortBy: (key: SortKey) => void setSort({ key, turned: false }),
     /** A second press on the same header turns the order round. */
     pressHeader: (key: SortKey) => void setSort((now) => ({ key, turned: now.key === key && !now.turned })),
+    /** Whether the offline devices are shown, below the count that stands for them. */
+    offlineOpen,
+    setOfflineOpen,
     filters,
     filtered: () => filtered(filters()),
     toggle: (key: FilterKey, choice: Choice) => void setFilters((now) => toggled(now, key, choice)),

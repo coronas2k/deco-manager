@@ -125,7 +125,7 @@ What to know before you do:
 
 ## Not tried yet
 
-- The Windows, Linux, Android and iOS apps on a real Deco. The web version and the Mac app signed in to one and read it, but nobody compared every value on screen with the TP-Link app. The design with four pages was only tried with recorded replies and the simulated router. A refused password was only tried with the simulated router.
+- The Windows, Linux, Android and iOS apps on a real Deco. The web version and the Mac app signed in to one and read it, but nobody compared every value on screen with the TP-Link app. The four pages were looked at with a real Deco on 2027-01-01, in access point mode and in the web version only; no switch was pressed there. A refused password was only tried with the simulated router.
 - Fast roaming, beamforming, client isolation, UPnP and the SIP helper on a real Deco. Of the switches, only night mode was used there.
 - The web version with several people at once on a real home network, or behind a real reverse proxy.
 - A real iPhone, iPad, Android phone or Windows computer.

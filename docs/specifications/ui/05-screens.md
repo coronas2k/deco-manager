@@ -77,7 +77,7 @@ Highlight  [Wired 3] [6 GHz 2] [5 GHz 6] [2.4 GHz 8]
 
 The first number counts Decos that are online, the second online devices out of all in `snap.clients`. "1 Deco". If `snap.units_reported` is false: "Decos not reported"; if `snap.clients_reported` is false: "Devices not reported".
 
-**Download and Upload**: `snap.units[].down_kbps` and `up_kbps` of the unit with `main` true, `rateLabel`, so 0 is "0 kbps"; "- -" when there is no main Deco or the value is null or negative. The `title` and the accessible description say "Reading of the main Deco".
+**Download and Upload**: `snap.units[].down_kbps` and `up_kbps` of the unit with `main` true, `rateLabel`, so 0 is "0 kbps"; "- -" when there is no main Deco or the value is null or negative. The `title` and the accessible description say "Reading of the main Deco". For an access point the labels say it too: "Main Deco download" and "Main Deco upload". There it is not the speed of the whole home: on 2027-01-01 a satellite was faster in each of three samples. Do not add the Decos up either, because traffic that passes two of them could count twice.
 
 **The flow** is C-08, as Columns or as Tree ([03](03-layout-and-navigation.md#columns-or-tree)). Both show the same things in the same order:
 
@@ -112,7 +112,7 @@ The first number counts Decos that are online, the second online devices out of 
 
 ## Devices
 
-Requirements: UI-230 to UI-243. The same devices as in the flow, in one table (C-17), to compare them, to narrow them down and to look one up.
+Requirements: UI-230 to UI-244. The same devices as in the flow, in one table (C-17), to compare them, to narrow them down and to look one up.
 
 ```
 Devices
@@ -127,14 +127,15 @@ Name ^                  Deco        Link      IP address       MAC address      
 |---|---|---|---|---|
 | 1 | Name | `snap.clients[].name`, icon from `kind` | "Unknown device" if empty | by text, numbers in names as numbers |
 | 2 | Deco | `unit_mac` | name of the Deco; "Not reported" | by text |
-| 3 | Link | `interface` | `connLabel`; "Not reported" | Wired, MLO, 6 GHz, 5 GHz, 2.4 GHz |
+| 3 | Link | `interface` | `connLabel`; "Not reported", as for offline devices: the router then gives only the name of their network (`main`, `guest`, `iot`), and that is not a link | Wired, MLO, 6 GHz, 5 GHz, 2.4 GHz |
 | 4 | IP address | `ip` | "Not reported" if empty | as a number |
 | 5 | MAC address | `mac` | | by text |
 | 6 | Download | `down_kbps` | as in C-09: the rate, "Idle", "Paused", "Offline" or "- -" | highest first |
 | 7 | Upload | `up_kbps` | the rate; "—" where Download has a word | highest first |
 
 - **Line under the title**: "19 of 21 online"; not live "19 of 21 were online". With a filter in use "3 of 21 devices" and the text button "Clear filters".
-- **Order**: by name at first, because the flow already puts the busiest first. A press on a header sorts by it, a second press turns the order round. Offline devices always come last when sorting by a rate, and values that were not reported always come last. Equal values sort by name.
+- **Order**: by name at first, because the flow already puts the busiest first. A press on a header sorts by it, a second press turns the order round. Offline devices always come last, and values that were not reported come last among the online and among the offline ones. Equal values sort by name.
+- **Offline devices** stand behind a count after the online ones, a row "201 offline" (C-17), because a Deco remembers devices for a long time: at home, 201 of 257 were offline. Pressing it shows them below the count, in the order of the table. Closed at first; the choice is kept while the app runs. There is no count, and they are shown at once, if no online device is left or "Offline" is chosen in Status. The numbers under the title include them.
 - The order is kept while the app runs. Rows do not jump: the rule of the flow applies here too.
 - **Phones**: the pill "Sort" (C-28) beside the title offers Name, Deco, Link, IP address, Download and Upload, each in its first direction. MAC address is there only if the table is sorted by it already. The filters stand in a line below the title. A row shows the download, or the upload while sorting by it.
 - A row opens the panel of the device. Blocked devices are not in this table; they are in Settings, Security.

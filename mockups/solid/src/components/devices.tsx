@@ -69,7 +69,7 @@ export function Devices() {
     const turn = falling() ? -1 : 1
     return flow.home.clients
       .filter((it) => flow.fits(it))
-      .map((client) => ({ client, value: value(client), off: highFirst(key()) && !flow.isOn(client) }))
+      .map((client) => ({ client, value: value(client), off: !flow.isOn(client) }))
       .sort((a, b) => {
         const order =
           typeof a.value === "string" ? a.value.localeCompare(String(b.value), undefined, { numeric: true }) : a.value - Number(b.value)
@@ -77,6 +77,10 @@ export function Devices() {
       })
       .map((it) => it.client)
   })
+
+  const offline = () => list().filter((it) => !flow.isOn(it))
+  /** The offline ones wait behind a count, unless there is nothing else or the user asked for them. */
+  const folds = () => offline().length > 0 && offline().length < list().length && !flow.ui.filter.status.includes("offline")
 
   let heading!: HTMLHeadingElement
   const filtered = () => Object.values(flow.ui.filter).some((it) => it.length)
@@ -109,6 +113,45 @@ export function Devices() {
         <Show when={key() === props.of}>{falling() ? <IconDown size={14} /> : <IconUp size={14} />}</Show>
       </button>
     </TableHead>
+  )
+
+  const Row = (props: { it: Client }) => (
+    <TableRow
+      role="row"
+      data-quiet={busy(props.it) ? undefined : ""}
+      data-state={flow.ui.selected === props.it.id ? "selected" : undefined}
+      onClick={(event) => {
+        if ((event.target as Element).closest("button") || String(getSelection())) return
+        event.currentTarget.querySelector("button")?.focus({ preventScroll: true })
+        flow.select(props.it.id)
+      }}
+    >
+      <TableCell role="cell" class="name">
+        <button type="button" aria-pressed={flow.ui.selected === props.it.id ? "true" : "false"} onClick={() => flow.select(props.it.id)}>
+          <ClientIcon name={props.it.icon} />
+          <b title={props.it.name}>{props.it.name}</b>
+        </button>
+      </TableCell>
+      <TableCell role="cell" class="deco">
+        {flow.unit(props.it.unit)?.name}
+        <span class="also">, {BANDS[props.it.band]}</span>
+      </TableCell>
+      <TableCell role="cell" class="link">
+        {BANDS[props.it.band]}
+      </TableCell>
+      <TableCell role="cell" class="ip">
+        {props.it.ip}
+      </TableCell>
+      <TableCell role="cell" class="mac">
+        {props.it.mac}
+      </TableCell>
+      <TableCell role="cell" class="number" data-hidden-on-phones={key() === "up" ? "" : undefined}>
+        {download(props.it)}
+      </TableCell>
+      <TableCell role="cell" class="number" data-hidden-on-phones={key() === "up" ? undefined : ""}>
+        {upload(props.it)}
+      </TableCell>
+    </TableRow>
   )
 
   return (
@@ -209,46 +252,18 @@ export function Devices() {
           </TableRow>
         </TableHeader>
         <TableBody role="rowgroup">
-          <For each={list()}>
-            {(it) => (
-              <TableRow
-                role="row"
-                data-quiet={busy(it) ? undefined : ""}
-                data-state={flow.ui.selected === it.id ? "selected" : undefined}
-                onClick={(event) => {
-                  if ((event.target as Element).closest("button") || String(getSelection())) return
-                  event.currentTarget.querySelector("button")?.focus({ preventScroll: true })
-                  flow.select(it.id)
-                }}
-              >
-                <TableCell role="cell" class="name">
-                  <button type="button" aria-pressed={flow.ui.selected === it.id ? "true" : "false"} onClick={() => flow.select(it.id)}>
-                    <ClientIcon name={it.icon} />
-                    <b title={it.name}>{it.name}</b>
-                  </button>
-                </TableCell>
-                <TableCell role="cell" class="deco">
-                  {flow.unit(it.unit)?.name}
-                  <span class="also">, {BANDS[it.band]}</span>
-                </TableCell>
-                <TableCell role="cell" class="link">
-                  {BANDS[it.band]}
-                </TableCell>
-                <TableCell role="cell" class="ip">
-                  {it.ip}
-                </TableCell>
-                <TableCell role="cell" class="mac">
-                  {it.mac}
-                </TableCell>
-                <TableCell role="cell" class="number" data-hidden-on-phones={key() === "up" ? "" : undefined}>
-                  {download(it)}
-                </TableCell>
-                <TableCell role="cell" class="number" data-hidden-on-phones={key() === "up" ? undefined : ""}>
-                  {upload(it)}
-                </TableCell>
-              </TableRow>
-            )}
-          </For>
+          <For each={folds() ? list().filter(flow.isOn) : list()}>{(it) => <Row it={it} />}</For>
+          <Show when={folds()}>
+            <TableRow role="row" class="offline">
+              <TableCell role="cell" colspan={KEYS.length}>
+                <button type="button" aria-expanded={flow.ui.offline ? "true" : "false"} onClick={() => flow.setUi((d) => void (d.offline = !d.offline))}>
+                  <IconOpen size={16} />
+                  {offline().length} offline
+                </button>
+              </TableCell>
+            </TableRow>
+            <For each={flow.ui.offline ? offline() : []}>{(it) => <Row it={it} />}</For>
+          </Show>
         </TableBody>
       </Table>
     </div>

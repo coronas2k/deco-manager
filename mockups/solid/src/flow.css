@@ -835,6 +835,22 @@ button.row {
       text-overflow: ellipsis;
     }
   }
+  .offline button {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    height: 39px;
+    padding-left: 1px;
+    color: var(--muted-foreground);
+    text-align: left;
+    &:hover {
+      color: var(--foreground);
+    }
+    &[aria-expanded="true"] svg {
+      transform: rotate(180deg);
+    }
+  }
   .also {
     display: none;
   }
@@ -1093,6 +1109,16 @@ button.row {
       padding: 9px 0;
       border-bottom: 1px solid var(--border);
     }
+    .offline {
+      display: block;
+      padding: 0;
+      button {
+        height: auto;
+        min-height: 48px;
+        gap: 8px;
+        padding-left: 0;
+      }
+    }
     td,
     td + td {
       display: block;
@@ -1187,7 +1213,7 @@ button.row {
     td {
       height: 48px;
     }
-    .name button {
+    :is(.name, .offline) button {
       height: 47px;
     }
   }

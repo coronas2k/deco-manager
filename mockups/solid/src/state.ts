@@ -65,6 +65,8 @@ interface Ui {
   turned: boolean
   filter: Filter
   question: string | null
+  /** Whether Devices shows the offline ones, below their count. */
+  offline: boolean
   saving: { key: string; word: string } | null
   done: string[]
   open: Record<string, boolean>
@@ -105,6 +107,7 @@ export function createFlow() {
     turned: false,
     filter: noFilter(),
     question: null,
+    offline: false,
     saving: null,
     done: [],
     open: {},

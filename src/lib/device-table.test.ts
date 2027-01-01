@@ -3,6 +3,7 @@ import type { UiClient } from "~/bindings/UiClient"
 import type { UiSnapshot } from "~/bindings/UiSnapshot"
 import type { UiUnit } from "~/bindings/UiUnit"
 import {
+  behindCount,
   descending,
   devicesOf,
   filterMenus,
@@ -85,6 +86,23 @@ test("a device without a MAC address comes last by it", () => {
   const snap = home([client("x", { mac: "", ip: "1" }), client("b", { mac: "02" }), client("a", { mac: "01" })])
   expect(names(snap, "mac")).toEqual(["a", "b", "x"])
   expect(names(snap, "mac", true)).toEqual(["b", "a", "x"])
+})
+
+test("offline devices are last in every order, and those without a value last among them", () => {
+  const snap = home([client("a", { online: false }), client("b"), client("", { online: false, mac: "1" }), client(""), client("c")])
+  expect(names(snap, "name")).toEqual(["b", "c", "?", "a", "?"])
+  expect(names(snap, "name", true)).toEqual(["c", "b", "?", "a", "?"])
+})
+
+test("a count stands for the offline devices, unless there are no others or the user asks for them", () => {
+  const off = client("off", { online: false })
+  const behind = (clients: UiClient[], filters = NO_FILTERS) => behindCount(devicesOf(home(clients)), filters)
+  expect(behind([client("on"), off])).toBe(1)
+  expect(behind([client("on")])).toBe(0)
+  expect(behind([off])).toBe(0)
+  expect(behind([])).toBe(0)
+  expect(behind([client("on"), off], { ...NO_FILTERS, status: [choice("Idle"), choice("Offline")] })).toBe(0)
+  expect(behind([client("on"), off], { ...NO_FILTERS, kind: [choice("Phone")] })).toBe(1)
 })
 
 test("by a rate, offline devices are last in both directions, after those without a rate", () => {

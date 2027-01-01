@@ -4,7 +4,8 @@ import { bigHome, main, show, sideways, smallTargets, title } from "./pages.ts"
 import type { UiSnapshot } from "../src/bindings/UiSnapshot.ts"
 
 const table = (page: Page) => page.getByRole("table", { name: "Devices" })
-const rows = (page: Page) => table(page).locator("tbody").getByRole("row")
+const rows = (page: Page) => table(page).locator("tbody tr:not(.offline)")
+const offline = (page: Page) => table(page).getByRole("button", { name: /^\d+ offline$/ })
 const row = (page: Page, name: string) => rows(page).filter({ has: page.getByRole("button", { name, exact: true }) })
 const opener = (page: Page, name: string) => table(page).getByRole("button", { name, exact: true })
 const names = (page: Page) => rows(page).getByRole("button").allTextContents()
@@ -19,6 +20,13 @@ const spoken = (page: Page) => main(page).getByRole("status")
 async function openDevices(page: Page, snap: Partial<UiSnapshot> = {}): Promise<void> {
   await connected(page, snap)
   await show(page, "Devices")
+}
+
+/** The same, with the offline devices shown too. */
+async function openAll(page: Page, snap: Partial<UiSnapshot> = {}): Promise<void> {
+  await openDevices(page, snap)
+  await offline(page).click()
+  await expect(offline(page)).toHaveAttribute("aria-expanded", "true")
 }
 
 /** Opens a filter, chooses, and closes it again. */
@@ -53,7 +61,7 @@ test.describe("on a computer", () => {
 
   test("lists every device once, with what the Deco reported", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 })
-    await openDevices(page)
+    await openAll(page)
     await expect(main(page)).toContainText("2 of 3 online")
     await expect(table(page).getByRole("columnheader")).toHaveText(
       ["Name", "Deco", "Link", "IP address", "MAC address", "Download", "Upload"],
@@ -94,7 +102,7 @@ test.describe("on a computer", () => {
   })
 
   test("sorts with the headers, also by keyboard", async ({ page }) => {
-    await openDevices(page, { clients: [...three(10, 30, 20), client({ mac: "04", name: "Dora", online: false, down_kbps: 99 })] })
+    await openAll(page, { clients: [...three(10, 30, 20), client({ mac: "04", name: "Dora", online: false, down_kbps: 99 })] })
     await expect(header(page, "Name")).toHaveAttribute("aria-sort", "ascending")
     await header(page, "IP address").getByRole("button").click()
     await expect(table(page).locator("[aria-sort]")).toHaveCount(1)
@@ -128,14 +136,62 @@ test.describe("on a computer", () => {
     await page.clock.runFor(100)
     await expect.poll(() => names(page)).toEqual(["Anna", "Carl", "Bert"])
     await expect(opener(page, "Carl")).toBeFocused()
-    // So does a device that goes offline.
+    // So does a device that goes offline. With the count open it keeps the focus.
+    await emit(page, recordedSnapshot({ clients: [...three(40, 5, 30), client({ mac: "04", name: "Dora", online: false })], pulled_at_unix: PULLED_AT + 4 }))
+    await offline(page).click()
+    await opener(page, "Carl").focus()
     await emit(page, recordedSnapshot({ clients: three(1, 50, 0), pulled_at_unix: PULLED_AT + 5 }))
     await expect.poll(() => names(page)).toEqual(["Bert", "Anna", "Carl"])
     await expect(opener(page, "Carl")).toBeFocused()
+    await expect(offline(page)).toHaveText("1 offline")
+  })
+
+  test("offline devices wait behind a count, below the others", async ({ page }) => {
+    const clients = [
+      client({ mac: "01", name: "Anna", online: false }),
+      client({ mac: "02", name: "Bert" }),
+      client({ mac: "03", name: "Carl", online: false, kind: "tv", interface: "" }),
+      client({ mac: "04", name: "Dora" }),
+    ]
+    await openDevices(page, { clients })
+    await expect(main(page)).toContainText("2 of 4 online")
+    expect(await names(page)).toEqual(["Bert", "Dora"])
+    await expect(offline(page)).toHaveText("2 offline")
+    await expect(offline(page)).toHaveAttribute("aria-expanded", "false")
+    await offline(page).focus()
+    await page.keyboard.press("Enter")
+    expect(await names(page)).toEqual(["Bert", "Dora", "Anna", "Carl"])
+    await expect(offline(page)).toBeFocused()
+    await expect(row(page, "Carl").getByRole("cell").nth(2)).toHaveText("Not reported")
+    await expectAccessible(page)
+    // The other way round they still come last, and another page does not close them.
+    await header(page, "Name").getByRole("button").click()
+    expect(await names(page)).toEqual(["Dora", "Bert", "Carl", "Anna"])
+    await show(page, "Messages")
+    await show(page, "Devices")
+    await expect(rows(page)).toHaveCount(4)
+    await offline(page).click()
+    await expect(rows(page)).toHaveCount(2)
+    // Without an online one, or when the user asks for them, there is nothing to hide them behind.
+    await choose(page, /^Type/, /^TV/)
+    expect(await names(page)).toEqual(["Carl"])
+    await expect(offline(page)).toHaveCount(0)
+    await clear(page).click()
+    await choose(page, /^Status/, /^Active/, /^Offline/)
+    await expect(rows(page)).toHaveCount(4)
+    await expect(offline(page)).toHaveCount(0)
+  })
+
+  test("a row with the focus that goes behind the closed count hands it to the title", async ({ page }) => {
+    await openDevices(page, { clients: three(10, 20, 30) })
+    await opener(page, "Carl").focus()
+    await emit(page, recordedSnapshot({ clients: three(10, 20, 0), pulled_at_unix: PULLED_AT + 1 }))
+    await expect(opener(page, "Carl")).toHaveCount(0)
+    await expect(title(page)).toBeFocused()
   })
 
   test("a row opens its panel, and the focus returns to it", async ({ page }) => {
-    await openDevices(page)
+    await openAll(page)
     await opener(page, "Smart Plug").click()
     await expect(opener(page, "Smart Plug")).toHaveAttribute("aria-pressed", "true")
     await expect(row(page, "Smart Plug")).toHaveAttribute("data-state", "selected")
@@ -162,7 +218,7 @@ test.describe("on a computer", () => {
   })
 
   test("the header stays in view and does not cover the row with the focus", async ({ page }) => {
-    await openDevices(page, bigHome(5, 61))
+    await openAll(page, bigHome(5, 61))
     await opener(page, "Device 61").focus()
     const top = (await main(page).boundingBox())!.y
     const bottom = async () => {
@@ -194,7 +250,7 @@ test.describe("on a computer", () => {
   })
 
   test("filters add up in one pill and narrow down together", async ({ page }) => {
-    await openDevices(page, bigHome(3, 21))
+    await openAll(page, bigHome(3, 21))
     await expect(pills(page)).toHaveText([/^Deco/, /^Type/, /^Link/, /^Status/])
     await pill(page, /^Deco/).click()
     await expect(page.getByRole("menuitemcheckbox")).toHaveText([/Main Hall\s*7/, /Deco 2\s*7/, /Deco 3\s*7/])
@@ -222,7 +278,7 @@ test.describe("on a computer", () => {
   })
 
   test("clears the filters, and says when nothing is left", async ({ page }) => {
-    await openDevices(page)
+    await openAll(page)
     await choose(page, /^Type/, /^Tablet/)
     const before = await pills(page).first().evaluate((it) => it.getBoundingClientRect().top)
     await choose(page, /^Status/, /^Offline 0|^Offline\s*0/)
@@ -240,7 +296,7 @@ test.describe("on a computer", () => {
   })
 
   test("filters stay through a refresh and on other pages, and go with the home", async ({ page }) => {
-    await openDevices(page)
+    await openAll(page)
     await choose(page, /^Status/, /^Active/)
     await expect(rows(page)).toHaveCount(2)
     const words = await spoken(page).textContent()
@@ -306,7 +362,7 @@ test.describe("on a computer", () => {
   })
 
   test("shows and filters 200 devices", async ({ page }) => {
-    await openDevices(page, bigHome(10, 200))
+    await openAll(page, bigHome(10, 200))
     await expect(rows(page)).toHaveCount(200)
     await choose(page, /^Type/, /^Laptop/)
     await expect(rows(page)).toHaveCount(29)
@@ -333,7 +389,7 @@ test.describe("on a phone", () => {
   })
 
   test("sorts with a sheet, and then shows what it sorts by", async ({ page }) => {
-    await openDevices(page)
+    await openAll(page)
     await sort(page).tap()
     await expect(menu(page)).toHaveAttribute("data-presentation", "sheet")
     await expect(page.getByRole("menuitemradio")).toHaveText(["Name", "Deco", "Link", "IP address", "Download", "Upload"])

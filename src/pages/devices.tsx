@@ -7,6 +7,7 @@ import { DropdownMenuCheckboxItem, DropdownMenuRadioGroup, DropdownMenuRadioItem
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "~/components/ui/table"
 import { clientName } from "~/lib/clients"
 import {
+  behindCount,
   COLUMNS,
   descending,
   type Device,
@@ -18,6 +19,9 @@ import {
   type SortKey,
 } from "~/lib/device-table"
 import { openerOf, useDeco } from "~/state"
+
+/** A line of the table: a device, or the count that stands for the offline ones. */
+type Line = { key: string; device: Device | null }
 
 const labelOf = (key: SortKey) => COLUMNS.find((it) => it.key === key)!.label
 
@@ -33,12 +37,21 @@ export function Devices() {
       .filter((it): it is Device => it !== undefined && passes(it, filters()))
   })
 
+  const folded = createMemo(() => behindCount(rows(), filters()))
+  const lines = createMemo((): Line[] => {
+    const all = rows().map((device): Line => ({ key: `device:${device.key}`, device }))
+    if (folded() === 0) return all
+    const isOnline = (it: Line) => it.device!.client.online
+    const offline = deco.devices.offlineOpen() ? all.filter((it) => !isOnline(it)) : []
+    return [...all.filter(isOnline), { key: "count", device: null }, ...offline]
+  })
+
   let heading!: HTMLHeadingElement
   let body: HTMLTableSectionElement | undefined
   // A row that moves to another place in the page loses the focus.
   createEffect(
     () => {
-      rows()
+      lines()
       const focused = document.activeElement
       return { row: body?.contains(focused) ? (focused as HTMLElement) : undefined }
     },
@@ -120,8 +133,13 @@ export function Devices() {
               </TableRow>
             </TableHeader>
             <TableBody role="rowgroup" ref={(it: HTMLTableSectionElement) => (body = it)}>
-              <For each={rows()} keyed={(it) => it.key}>
-                {(it) => <DeviceRow device={it()} />}
+              {/* One list, so that a row with the focus can move from one part to the other. */}
+              <For each={lines()} keyed={(it) => it.key}>
+                {(it) => (
+                  <Show when={it().device} fallback={<OfflineCount count={folded()} />}>
+                    {(device) => <DeviceRow device={device()} />}
+                  </Show>
+                )}
               </For>
             </TableBody>
           </Table>
@@ -151,6 +169,21 @@ function Head(props: { of: SortKey; label: string }) {
         <Show when={sorted()}>{descending(sort()) ? <IconSortDown size={14} /> : <IconSortUp size={14} />}</Show>
       </button>
     </TableHead>
+  )
+}
+
+/** Most devices that a Deco knows can be offline. They wait here, as in the flow, and the row stays where it is. */
+function OfflineCount(props: { count: number }) {
+  const { offlineOpen, setOfflineOpen } = useDeco().devices
+  return (
+    <TableRow role="row" class="offline">
+      <TableCell role="cell" colspan={COLUMNS.length}>
+        <button type="button" aria-expanded={offlineOpen() ? "true" : "false"} onClick={() => setOfflineOpen(!offlineOpen())}>
+          <IconChevronDown size={16} />
+          {props.count} offline
+        </button>
+      </TableCell>
+    </TableRow>
   )
 }
 

@@ -111,11 +111,11 @@ function compare(a: string | number, b: string | number): number {
   return typeof a === "number" ? -1 : 1
 }
 
-/** Missing values come last in both directions, and offline devices after them when sorting by a rate. */
+/** Offline devices come after the others, and missing values last in both parts, whichever way it sorts. */
 export function sortDevices(devices: Device[], sort: Sort): Device[] {
   const sign = descending(sort) ? -1 : 1
   const last = (device: Device, value: string | number | null) =>
-    isRate(sort.key) && !device.client.online ? 2 : value === null ? 1 : 0
+    (device.client.online ? 0 : 2) + (value === null ? 1 : 0)
   return devices
     .map((device) => {
       const value = sortValue(device, sort.key)
@@ -158,6 +158,15 @@ export const passes = (device: Device, filters: Filters, except?: FilterKey) =>
     (key) =>
       key === except || filters[key].length === 0 || filters[key].some((choice) => choice.value === device.traits[key]),
   )
+
+/**
+ * How many of these devices stand behind the count "201 offline". None if there is nothing
+ * else to see, or if the user asked for the offline ones.
+ */
+export function behindCount(rows: Device[], filters: Filters): number {
+  const offline = rows.filter((it) => !it.client.online).length
+  return offline === rows.length || filters.status.some((it) => it.value === "Offline") ? 0 : offline
+}
 
 export type Option = Choice & { count: number }
 export type Filter = { key: FilterKey; title: string; options: Option[] }

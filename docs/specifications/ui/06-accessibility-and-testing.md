@@ -92,7 +92,7 @@ Numbers of earlier criteria that no longer apply are not reused: UI-002, UI-003,
 | UI-113 | A device without a known Deco appears under "Deco not reported". No device of the snapshot is missing from the page |
 | UI-114 | An offline Deco has a dashed amber box, a dashed connector without a speed, and the word "Offline" |
 | UI-115 | A BE63 and an X55 have their own icons, and any other model has the tall one |
-| UI-116 | An access point shows "Router" between Internet and the main Deco, without a second line |
+| UI-116 | An access point shows "Router" between Internet and the main Deco, without a second line, and both figures are named after the main Deco |
 | UI-117 | Highlight offers only links in use, with the right numbers, dims all other devices and can be switched off |
 | UI-118 | 10 Decos in 4 levels and 200 devices: no overlap, and a refresh takes less than 100ms on a mid-range laptop |
 | UI-119 | A 64-character name is cut with an ellipsis in the flow and wraps in the panel |
@@ -119,7 +119,7 @@ Numbers of earlier criteria that no longer apply are not reused: UI-002, UI-003,
 | UI-224 | What was typed in Find is not stored |
 | UI-230 | Devices lists every device of the snapshot once, with the columns of 05 |
 | UI-231 | A press on a header sorts, a second one turns the order round, and `aria-sort` says so. It works by keyboard |
-| UI-232 | IP addresses sort as numbers, rates from the highest. Offline devices are last when sorting by a rate, in both directions |
+| UI-232 | IP addresses sort as numbers, rates from the highest. Offline devices are last in every order, in both directions |
 | UI-233 | Rows do not change places on an automatic refresh |
 | UI-234 | A row opens its panel. Closing it returns the focus to the row |
 | UI-235 | The header row stays visible while scrolling and does not cover the focused row |
@@ -131,6 +131,7 @@ Numbers of earlier criteria that no longer apply are not reused: UI-002, UI-003,
 | UI-241 | "Clear filters" shows all devices again and puts the focus on the title. Without a match the page says so and keeps the filters |
 | UI-242 | Filters stay through a refresh and on other pages, and are gone after Disconnect and after a restart |
 | UI-243 | The pills work by keyboard alone: open, move, choose several, close, and the focus returns to the pill. On phones the menu is a sheet, and Back closes it |
+| UI-244 | Offline devices stand behind a count after the online ones, and are shown at once if there are no others or the user filters for them. Their link is never the name of a network |
 | UI-303 | The Deco panel shows every field of the table in 05 in order |
 | UI-304 | Null CPU, RAM or rates never hide the other values |
 | UI-305 | "Connected through" opens the panel of that Deco |
