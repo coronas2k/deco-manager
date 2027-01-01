@@ -1,0 +1,531 @@
+{
+  "system_info": {
+    "operation_mode": "Router",
+    "working_status": "well",
+    "region": "US"
+  },
+  "device_list": {
+    "device_list": [
+      {
+        "device_id": "SIMULATED-UNIT-1",
+        "mac": "02-00-5E-10-00-01",
+        "device_model": "X00",
+        "nickname": "custom",
+        "custom_nickname": "TGlnaHRob3VzZQ==",
+        "role": "master",
+        "device_ip": "192.0.2.1",
+        "online": true,
+        "inet_status": "online",
+        "inet_error_msg": "well",
+        "group_status": "connected",
+        "software_ver": "1.0.0 Build 20250101 Rel. 10001",
+        "hardware_ver": "1.0",
+        "signal_level": {
+          "band2_4": "0",
+          "band5": "0"
+        }
+      },
+      {
+        "device_id": "SIMULATED-UNIT-2",
+        "mac": "02-00-5E-10-00-02",
+        "device_model": "X00",
+        "nickname": "custom",
+        "custom_nickname": "SGFyYm91cg==",
+        "role": "slave",
+        "device_ip": "192.0.2.2",
+        "online": true,
+        "inet_status": "online",
+        "inet_error_msg": "well",
+        "group_status": "connected",
+        "software_ver": "1.0.0 Build 20250101 Rel. 10001",
+        "hardware_ver": "1.0",
+        "signal_level": {
+          "band2_4": "3",
+          "band5": "4"
+        },
+        "parent_device_id": "SIMULATED-UNIT-1",
+        "connection_type": [
+          "band5"
+        ]
+      },
+      {
+        "device_id": "SIMULATED-UNIT-3",
+        "mac": "02-00-5E-10-00-03",
+        "device_model": "X01",
+        "nickname": "custom",
+        "custom_nickname": "T3JjaGFyZA==",
+        "role": "slave",
+        "device_ip": "192.0.2.3",
+        "online": true,
+        "inet_status": "online",
+        "inet_error_msg": "well",
+        "group_status": "connected",
+        "software_ver": "1.1.0 Build 20250201 Rel. 20002",
+        "hardware_ver": "1.0",
+        "signal_level": {
+          "band2_4": "2",
+          "band5": "3"
+        },
+        "parent_device_id": "SIMULATED-UNIT-1",
+        "connection_type": [
+          "band5"
+        ]
+      }
+    ]
+  },
+  "device_resource_info": {
+    "device_list": [
+      {
+        "device_id": "SIMULATED-UNIT-1",
+        "cpu_usage": 14,
+        "memory_usage": 262144,
+        "memory_total": 524288
+      }
+    ]
+  },
+  "device_list_speed": {
+    "device_list_speed": [
+      {
+        "device_id": "SIMULATED-UNIT-1",
+        "down_speed": 28150,
+        "up_speed": 4200
+      },
+      {
+        "device_id": "SIMULATED-UNIT-2",
+        "down_speed": 12400,
+        "up_speed": 850
+      },
+      {
+        "device_id": "SIMULATED-UNIT-3",
+        "down_speed": 0,
+        "up_speed": 0
+      }
+    ]
+  },
+  "client_list": {
+    "client_list": [
+      {
+        "name": "TGFudGVybiBUYWJsZXQ=",
+        "client_type": "tablet",
+        "mac": "02-00-5E-20-00-01",
+        "ip": "192.0.2.101",
+        "interface": "main",
+        "wire_type": "wireless",
+        "online": true,
+        "enable_priority": true,
+        "enable_internet": true,
+        "linked_device_info": {
+          "device_id": "SIMULATED-UNIT-2",
+          "connection_type": [
+            "band5"
+          ]
+        }
+      },
+      {
+        "name": "QW5jaG9yIERlc2s=",
+        "client_type": "pc",
+        "mac": "02-00-5E-20-00-02",
+        "ip": "192.0.2.102",
+        "interface": "main",
+        "wire_type": "wired",
+        "online": true,
+        "enable_priority": false,
+        "enable_internet": true,
+        "linked_device_info": {
+          "device_id": "SIMULATED-UNIT-1",
+          "connection_type": [
+            "wired"
+          ]
+        }
+      },
+      {
+        "name": "Q29tcGFzcyBQaG9uZQ==",
+        "client_type": "phone",
+        "mac": "02-00-5E-20-00-03",
+        "ip": "192.0.2.103",
+        "interface": "guest",
+        "wire_type": "wireless",
+        "online": true,
+        "enable_priority": false,
+        "enable_internet": true,
+        "linked_device_info": {
+          "device_id": "SIMULATED-UNIT-3",
+          "connection_type": [
+            "band2_4"
+          ]
+        }
+      },
+      {
+        "name": "S2V0dGxlIFBsdWc=",
+        "client_type": "iot_device",
+        "mac": "02-00-5E-20-00-04",
+        "ip": "",
+        "interface": "main",
+        "wire_type": "unknown",
+        "online": false,
+        "enable_priority": false,
+        "enable_internet": true
+      }
+    ]
+  },
+  "client_list_speed": {
+    "client_list_speed": [
+      {
+        "mac": "02-00-5E-20-00-01",
+        "down_speed": 18500,
+        "up_speed": 2100
+      },
+      {
+        "mac": "02-00-5E-20-00-02",
+        "down_speed": 6400,
+        "up_speed": 950
+      }
+    ]
+  },
+  "wan_lan_status": {
+    "lan": {
+      "ip_info": {
+        "ip": "192.0.2.1",
+        "mask": "255.255.255.0",
+        "mac": "02-00-5E-10-00-01"
+      }
+    },
+    "wan": {
+      "dial_type": "pppoe",
+      "enable_auto_dns": true,
+      "user_info": {
+        "username": "simulated-secret"
+      },
+      "ip_info": {
+        "ip": "198.51.100.42",
+        "mask": "255.255.255.0",
+        "gateway": "198.51.100.1",
+        "dns1": "203.0.113.53",
+        "dns2": "203.0.113.54"
+      }
+    }
+  },
+  "operation_mode": {
+    "mode": "Router",
+    "modeList": [
+      "Router",
+      "AP"
+    ]
+  },
+  "wifi_bands_info": {
+    "band2_4": {
+      "backhaul": {
+        "channel": 6
+      },
+      "host": {
+        "enable": true,
+        "ssid": "U2ltdWxhdGVkIEhvbWU=",
+        "password": "c2ltdWxhdGVkLXNlY3JldA==",
+        "encryption_mode": "wpa2"
+      },
+      "guest": {
+        "enable": false,
+        "ssid": "U2ltdWxhdGVkIEd1ZXN0",
+        "password": "c2ltdWxhdGVkLXNlY3JldA==",
+        "encryption_mode": "wpa2"
+      },
+      "iot": {
+        "enable": false,
+        "ssid": "U2ltdWxhdGVkIFRoaW5ncw==",
+        "password": "c2ltdWxhdGVkLXNlY3JldA==",
+        "encryption_mode": "wpa2"
+      }
+    },
+    "band5_1": {
+      "backhaul": {
+        "channel": 44
+      },
+      "host": {
+        "enable": true,
+        "ssid": "U2ltdWxhdGVkIEhvbWU=",
+        "password": "c2ltdWxhdGVkLXNlY3JldA==",
+        "encryption_mode": "wpa2"
+      },
+      "guest": {
+        "enable": false,
+        "ssid": "U2ltdWxhdGVkIEd1ZXN0",
+        "password": "c2ltdWxhdGVkLXNlY3JldA==",
+        "encryption_mode": "wpa2"
+      },
+      "iot": {
+        "enable": false,
+        "ssid": "U2ltdWxhdGVkIFRoaW5ncw==",
+        "password": "c2ltdWxhdGVkLXNlY3JldA==",
+        "encryption_mode": "wpa2"
+      }
+    }
+  },
+  "wifi_bands": {
+    "band2_4": {
+      "channel": 6,
+      "channel_width": "40MHz"
+    },
+    "band5": {
+      "channel": 44,
+      "channel_width": "80MHz"
+    }
+  },
+  "mlo": {
+    "mlo": {
+      "enable": false,
+      "ssid": "U2ltdWxhdGVkIE1MTw==",
+      "password": "c2ltdWxhdGVkLXNlY3JldA==",
+      "band": [
+        "band5",
+        "band6"
+      ]
+    }
+  },
+  "speedtest": {
+    "down_speed": 512000,
+    "up_speed": 128000,
+    "ping_time": 12,
+    "last_speed_test_time": 1767225600,
+    "ever_tested": true
+  },
+  "qos_bandwidth": {
+    "enable": false,
+    "downstream_bandwidth": 2560000,
+    "upstream_bandwidth": 1280000
+  },
+  "parental_controls": {
+    "owner_list": [
+      {
+        "owner_id": "simulated-owner-1",
+        "name": "Q3Jldw==",
+        "filter_level": "teen",
+        "internet_paused": false,
+        "client_list": [
+          "02-00-5E-20-00-01"
+        ],
+        "time_limits": {
+          "enable": true
+        },
+        "bed_time": {
+          "enable": true
+        },
+        "off_time": {
+          "enable": false
+        }
+      }
+    ]
+  },
+  "blocked_list": {
+    "client_list": [
+      {
+        "name": "U3Rvd2F3YXkgUGhvbmU=",
+        "mac": "02-00-5E-20-00-05",
+        "client_type": "phone"
+      }
+    ]
+  },
+  "dhcp_leases": {
+    "client_lease": [
+      {
+        "name": "Anchor Desk",
+        "ip": "192.0.2.102",
+        "mac": "02-00-5E-20-00-02",
+        "lease_time": "12h"
+      }
+    ]
+  },
+  "reservations": {
+    "reservation_list": [
+      {
+        "name": "Anchor Desk",
+        "ip": "192.0.2.102",
+        "mac": "02-00-5E-20-00-02"
+      }
+    ]
+  },
+  "port_forwarding": {
+    "port_forwarding_list": [
+      {
+        "name": "Simulated service",
+        "protocol": "TCP",
+        "external_port": "8443",
+        "internal_ip": "192.0.2.102",
+        "internal_port": "443",
+        "enable": true
+      }
+    ]
+  },
+  "ipv6": {
+    "enable_ipv6": true,
+    "wan": {
+      "dial_type": "pppoev6",
+      "ip": "2001:db8::42",
+      "user_info": {
+        "username": "simulated-secret",
+        "password": "simulated-secret"
+      }
+    }
+  },
+  "doh": {
+    "enable": true,
+    "config": {
+      "provider": "Example DNS"
+    }
+  },
+  "upnp": {
+    "enable": true
+  },
+  "homeshield": {
+    "web_protection": true,
+    "intrusion_prevention": false,
+    "iot_protection": true
+  },
+  "led_schedule": {
+    "enable": true,
+    "enable_night_mode": true,
+    "led_individual_control": false,
+    "schedule": [],
+    "time_begin": 1320,
+    "time_end": 420
+  },
+  "wireless_link": {
+    "band2_4": {
+      "mode": "wireless_link_down"
+    }
+  },
+  "ieee_802_11r": {
+    "enable": true
+  },
+  "beamforming": {
+    "enable": true
+  },
+  "client_isolation": {
+    "enable": false
+  },
+  "reboot_schedule": {
+    "enable": true,
+    "setting": {
+      "mode": "every_week",
+      "day": 0,
+      "time": 300
+    }
+  },
+  "auto_update": {
+    "enable": false
+  },
+  "timezone": {
+    "tz_region": "Etc/UTC",
+    "timezone": 0
+  },
+  "lan_ip": {
+    "ip": "192.0.2.1",
+    "mask": "255.255.255.0"
+  },
+  "dhcp_server": {
+    "enable": true,
+    "ip_start": "192.0.2.100",
+    "ip_end": "192.0.2.200",
+    "gateway": "192.0.2.1"
+  },
+  "ddns": {
+    "enable": true,
+    "ddns_enable": true,
+    "ddns_info": {
+      "mode": "no_ip",
+      "connection_status": "connected",
+      "domain_name": "home.example.com",
+      "username": "c2ltdWxhdGVkLXNlY3JldA==",
+      "password": "c2ltdWxhdGVkLXNlY3JldA=="
+    }
+  },
+  "iptv_vlan": {
+    "enable": false
+  },
+  "sip_alg": {
+    "enable": true
+  },
+  "mac_clone": {
+    "enable": false
+  },
+  "fixed_wan_port": {
+    "fixed_wan_port": -1,
+    "linked_port": 0,
+    "port_list": [
+      0,
+      1,
+      2,
+      3
+    ]
+  },
+  "static_routes": {
+    "route_static_list": [
+      {
+        "name": "Simulated route",
+        "network": "203.0.113.0",
+        "mask": "255.255.255.0",
+        "gateway": "192.0.2.254",
+        "interface": "LAN",
+        "enable": true
+      }
+    ]
+  },
+  "vpn_client_info": {
+    "enable": false
+  },
+  "internet_backup": {
+    "enable": false
+  },
+  "dpi_qos": {
+    "enable": false
+  },
+  "network_quality": {
+    "network_quality": {
+      "state": "idle",
+      "detail": [
+        {
+          "type": "channel_quality",
+          "state": "optimal"
+        }
+      ]
+    },
+    "network_security": {
+      "detail": [
+        {
+          "type": "upnp",
+          "state": "unsafe"
+        },
+        {
+          "type": "wps",
+          "state": "unsafe"
+        },
+        {
+          "type": "firmware_ver",
+          "state": "unsafe"
+        },
+        {
+          "type": "wan_ping",
+          "state": "safe"
+        }
+      ]
+    }
+  },
+  "access_control_mode": {
+    "access_control_mode": "block_list",
+    "guest_network_access": false
+  },
+  "access_control_white_list": {
+    "client_list": [
+      {
+        "name": "QW5jaG9yIERlc2s=",
+        "mac": "02-00-5E-20-00-02",
+        "client_type": "pc"
+      }
+    ]
+  },
+  "family_time": {
+    "enable": "false"
+  },
+  "family_care": {
+    "family_care": []
+  }
+}

@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, feat/scaffold-cross-platform-app]
   pull_request:
 
 permissions:
@@ -10,85 +10,213 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # A push waits for the run before it, so that slow systems still report.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  verify:
-    name: Rust, Frontend, and E2E Screenshot Verification
-    runs-on: macos-latest
+  interface:
+    name: Interface, browsers and screenshots
+    runs-on: ubuntu-24.04
+    # The version of @playwright/test. The reference images come from this image.
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.0-noble
+      options: --ipc=host
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Set up Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
-
-      - name: Cache Cargo registries and targets
-        uses: actions/cache@v4
+      - uses: actions/checkout@v7
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: npm run test:e2e
+      - uses: actions/upload-artifact@v7
+        if: ${{ failure() }}
         with:
+          name: browser-report
           path: |
-            ~/.cargo/registry/index/
-            ~/.cargo/registry/cache/
-            ~/.cargo/git/db/
-            crates/pydeco/target/
-            app/target/
-            desktop/src-tauri/target/
-          key: cargo-${{ runner.os }}-${{ hashFiles('**/Cargo.lock') }}
-          restore-keys: |
-            cargo-${{ runner.os }}-
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: "22.14.0"
-          cache: npm
-          cache-dependency-path: desktop/package-lock.json
-
-      - name: Run pydeco crate tests
-        run: cargo test --manifest-path crates/pydeco/Cargo.toml
-
-      - name: Run core Rust tests (app/)
-        working-directory: app
-        run: cargo test
-
-      - name: Run Tauri backend tests
-        run: cargo test --manifest-path desktop/src-tauri/Cargo.toml
-
-      - name: Install frontend dependencies
-        working-directory: desktop
-        run: npm ci
-
-      - name: Run frontend unit tests
-        working-directory: desktop
-        run: npm test
-
-      - name: Type-check and build frontend
-        working-directory: desktop
-        run: npm run build
-
-      - name: Cache Playwright Chromium browser
-        id: playwright-cache
-        uses: actions/cache@v4
-        with:
-          path: ~/Library/Caches/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('desktop/package-lock.json') }}
-
-      - name: Install Playwright Chromium
-        if: steps.playwright-cache.outputs.cache-hit != 'true'
-        working-directory: desktop
-        run: npx playwright install chromium
-
-      - name: Run Playwright E2E and screenshot verification
-        working-directory: desktop
-        run: npm run test:e2e
-
-      - name: Upload Playwright report and screenshot diffs
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: playwright-e2e-report
-          path: |
-            desktop/playwright-report/
-            desktop/test-results/
+            playwright-report/
+            test-results/
           retention-days: 14
           if-no-files-found: ignore
+
+  # The `desktop` job runs the Rust tests of the server too.
+  server:
+    name: Web server and container
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22.23.5"
+          cache: npm
+      - uses: dtolnay/rust-toolchain@1.95.0
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry/
+            target/
+          key: server-${{ hashFiles('Cargo.lock') }}
+      - run: npm ci
+      # The server embeds dist/, so this comes before Cargo.
+      - run: npm run build
+      - run: cargo build --locked -p deco-server --example simulated
+      - name: Check that the apps have no package of the server
+        run: |
+          cargo tree --locked -p deco --target all -e normal,build --prefix none > app-packages.txt
+          ! grep -E '^(deco-server|axum|rcgen|tokio-rustls) ' app-packages.txt
+      - name: Open the server in browsers, without a network
+        run: >
+          docker run --rm --ipc=host --network none -e CI -v "$PWD:/w" -w /w
+          mcr.microsoft.com/playwright:v1.65.0-noble npm run test:server
+      - name: Build and check the container
+        run: e2e/container.sh
+      - uses: actions/upload-artifact@v7
+        if: ${{ failure() }}
+        with:
+          name: server-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14
+          if-no-files-found: ignore
+
+  desktop:
+    name: Desktop (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15, windows-2025]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22.23.5"
+          cache: npm
+      - uses: dtolnay/rust-toolchain@1.95.0
+        with:
+          components: rustfmt, clippy
+      - name: Install the system packages
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libdbus-1-dev librsvg2-dev
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry/
+            target/
+          key: desktop-${{ matrix.os }}-${{ hashFiles('Cargo.lock') }}
+      - run: npm ci
+      # The app embeds dist/, so this comes before Cargo.
+      - run: npm run build
+      - run: cargo fmt --all --check
+      - run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      - run: cargo clippy --locked --workspace --all-targets --features deco/recorded-replies -- -D warnings
+      - run: cargo test --locked --workspace
+      - run: cargo test --locked -p deco --features recorded-replies
+      - name: Check that the generated types are committed
+        if: runner.os == 'Linux'
+        run: test -z "$(git status --porcelain src/bindings)"
+      - name: Build the Linux debug package
+        if: runner.os == 'Linux'
+        run: |
+          rm -rf target/debug/bundle
+          npm run tauri build -- --debug --bundles deb --ci
+      - name: Build and pack the macOS debug app
+        if: runner.os == 'macOS'
+        env:
+          # Apple silicon refuses unsealed bundles; "-" signs ad hoc without a certificate.
+          APPLE_SIGNING_IDENTITY: "-"
+        run: |
+          rm -rf target/debug/bundle
+          npm run tauri build -- --debug --bundles app --ci
+          ditto -c -k --sequesterRsrc --keepParent target/debug/bundle/macos/Deco.app target/debug/bundle/macos/Deco.app.zip
+      - name: Build the Windows debug installer
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          if (Test-Path target/debug/bundle) { Remove-Item -Recurse -Force target/debug/bundle }
+          npm run tauri build -- --debug --bundles nsis --ci
+      - name: Upload the Linux debug package
+        if: runner.os == 'Linux'
+        uses: actions/upload-artifact@v7
+        with:
+          name: deco-linux
+          path: target/debug/bundle/deb/*.deb
+          retention-days: 14
+          if-no-files-found: error
+      - name: Upload the macOS debug app
+        if: runner.os == 'macOS'
+        uses: actions/upload-artifact@v7
+        with:
+          name: deco-macos-apple-silicon
+          path: target/debug/bundle/macos/Deco.app.zip
+          retention-days: 14
+          if-no-files-found: error
+      - name: Upload the Windows debug installer
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v7
+        with:
+          name: deco-windows
+          path: target/debug/bundle/nsis/*-setup.exe
+          retention-days: 14
+          if-no-files-found: error
+
+      # The build for the safe changes of rule 1 in CLAUDE.md. A person uses it by hand.
+
+  android:
+    name: Android
+    runs-on: ubuntu-24.04
+    env:
+      NDK_HOME: /usr/local/lib/android/sdk/ndk/30.0.16248370
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22.23.5"
+          cache: npm
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: dtolnay/rust-toolchain@1.95.0
+        with:
+          targets: aarch64-linux-android
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry/
+            ~/.gradle/caches/
+            target/
+          key: android-${{ hashFiles('Cargo.lock', 'src-tauri/gen/android/**/*.kts') }}
+      - run: npm ci
+      - run: npm run tauri android build -- --debug --apk --target aarch64 --ci
+      - name: Upload the Android debug APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: deco-android-arm64
+          path: src-tauri/gen/android/app/build/outputs/apk/universal/debug/app-universal-debug.apk
+          retention-days: 14
+          if-no-files-found: error
+
+  ios:
+    name: iOS simulator
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22.23.5"
+          cache: npm
+      - uses: dtolnay/rust-toolchain@1.95.0
+        with:
+          targets: aarch64-apple-ios-sim
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry/
+            target/
+          key: ios-${{ hashFiles('Cargo.lock') }}
+      - run: npm ci
+      # Creating the project needs a Mac. Remove this step once gen/apple is committed.
+      - run: npm run tauri ios init -- --ci
+      - run: npm run tauri ios build -- --debug --target aarch64-sim --no-sign --ci

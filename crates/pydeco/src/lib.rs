@@ -1,14 +1,32 @@
-//! Rust port of `pydeco` v0.2.0 (MIT) — local TP-Link Deco TMP-over-SSH
-//! protocol client, full business-v2 opcode registry, and LAN port-20001
-//! discovery.
+//! All contact with the router: search, discovery, sign-in and reads.
+//!
+//! [`Read`] is the complete list of reads and [`Change`] the complete list of
+//! changes (rule 1 of `CLAUDE.md`). There is no way to build another request.
+//! [`Router`] is the entry point; the traits [`Connector`] and [`Link`] describe
+//! what it does, for code that must also run without a network.
+//!
+//! It keeps no state between runs and takes no decision about the user: the login
+//! lock, the login marker, the trusted host key and the times to stay away from the
+//! router belong to the caller. It never tries a password twice.
 
-pub mod client;
-pub mod discover;
-pub mod opcodes;
-pub mod transport;
+mod api;
+mod change;
+mod discovery;
+mod error;
+mod exchange;
+mod frame;
+mod opcodes;
+mod router;
+mod search;
+#[cfg(any(test, feature = "simulator"))]
+pub mod simulator;
+mod ssh;
+#[cfg(test)]
+mod tests;
 
-pub use client::{DecoClient, WriteGuard};
-pub use discover::{discover_decos, FoundDeco};
-pub use transport::{
-    CallRecord, ConnectOptions, DecoError, DecoTransport, DEFAULT_TIMEOUT, SSH_PORT, TMP_DAEMON,
-};
+pub use api::{CallRecord, Connector, Fingerprint, FoundDeco, Link, Login, SignedIn, Timing, Unit};
+pub use change::{Change, NoChange};
+pub use error::{AddressError, ConnectFailure, DiscoverError, LinkLost, PortCheckError};
+pub use error::{ReadError, RouterText, SearchError, SignInError, Stop};
+pub use opcodes::{NotARead, Read};
+pub use router::{Router, RouterLink};

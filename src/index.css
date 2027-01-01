@@ -1,0 +1,310 @@
+@layer ui-sdk;
+
+@import "tailwindcss";
+@import "./solid-ui.css";
+
+/* Values and their measured contrast: docs/specifications/ui/02-foundations.md */
+
+:root {
+  --radius: 0.625rem;
+  --background: #ffffff;
+  --foreground: #13161b;
+  --card: #ffffff;
+  --card-foreground: #13161b;
+  --popover: #ffffff;
+  --popover-foreground: #13161b;
+  --primary: #00758a;
+  --primary-foreground: #ffffff;
+  --primary-hover: #006275;
+  --secondary: #eef0f2;
+  --secondary-foreground: #13161b;
+  --muted: #f3f4f6;
+  --muted-foreground: #5a6068;
+  --accent: #eef0f2;
+  --accent-foreground: #13161b;
+  --destructive: #b3191f;
+  --border: #dfe1e4;
+  --input: #858b94;
+  --ring: #00758a;
+  --sidebar: #ffffff;
+  --sidebar-foreground: #13161b;
+  --sidebar-primary: #00758a;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #eef0f2;
+  --sidebar-accent-foreground: #13161b;
+  --sidebar-border: #dfe1e4;
+  --sidebar-ring: #00758a;
+  --brand: #1bcfeb;
+  --brand-foreground: #062a31;
+  --brand-text: #006778;
+  --nav-marker: #00758a;
+  --ok: #0b6b31;
+  --ok-surface: #e9f6ed;
+  --warn: #8a4b00;
+  --warn-surface: #fff4e0;
+  --danger-surface: #fdecec;
+  --info-surface: #e6f8fb;
+  --idle: #767c85;
+  --map-line: #767c85;
+  --segment-thumb: #ffffff;
+  --elevation: 0 8px 24px rgb(0 0 0 / 0.14);
+  color-scheme: light;
+}
+
+.dark {
+  --background: #0e0f11;
+  --foreground: #f4f5f6;
+  --card: #0e0f11;
+  --card-foreground: #f4f5f6;
+  --popover: #1a1b1e;
+  --popover-foreground: #f4f5f6;
+  --primary: #1bcfeb;
+  --primary-foreground: #062a31;
+  --primary-hover: #5addf2;
+  --secondary: #222427;
+  --secondary-foreground: #f4f5f6;
+  --muted: #1a1b1e;
+  --muted-foreground: #a6a9b0;
+  --accent: #222427;
+  --accent-foreground: #f4f5f6;
+  --destructive: #ff7b75;
+  --border: #2d2f33;
+  --input: #6f747c;
+  --ring: #1bcfeb;
+  --sidebar: #0e0f11;
+  --sidebar-foreground: #f4f5f6;
+  --sidebar-primary: #1bcfeb;
+  --sidebar-primary-foreground: #062a31;
+  --sidebar-accent: #222427;
+  --sidebar-accent-foreground: #f4f5f6;
+  --sidebar-border: #2d2f33;
+  --sidebar-ring: #1bcfeb;
+  --brand-text: #1bcfeb;
+  --nav-marker: #1bcfeb;
+  --ok: #3bdc73;
+  --ok-surface: #0f2718;
+  --warn: #f5b642;
+  --warn-surface: #2b200b;
+  --danger-surface: #2f1516;
+  --info-surface: #0a2a31;
+  --idle: #81868f;
+  --map-line: #81868f;
+  --segment-thumb: #44474d;
+  --elevation: 0 8px 24px rgb(0 0 0 / 0.5);
+  color-scheme: dark;
+}
+
+@theme inline {
+  --font-sans: "Geist Variable", system-ui, "Segoe UI", "Noto Sans", sans-serif;
+  --color-primary-hover: var(--primary-hover);
+  --color-brand: var(--brand);
+  --color-brand-foreground: var(--brand-foreground);
+  --color-brand-text: var(--brand-text);
+  --color-nav-marker: var(--nav-marker);
+  --color-ok: var(--ok);
+  --color-ok-surface: var(--ok-surface);
+  --color-warn: var(--warn);
+  --color-warn-surface: var(--warn-surface);
+  --color-danger-surface: var(--danger-surface);
+  --color-info-surface: var(--info-surface);
+  --color-idle: var(--idle);
+  --color-map-line: var(--map-line);
+  --color-segment-thumb: var(--segment-thumb);
+  --shadow-elevation: var(--elevation);
+}
+
+@theme {
+  --breakpoint-pane: 56.25rem;
+  --breakpoint-wide: 75rem;
+
+  /* One size per role. Uses: docs/specifications/ui/02-foundations.md, "Typography". */
+  --text-caption: 0.8125rem;
+  --text-caption--line-height: 1.125rem;
+  --text-body: 0.9375rem;
+  --text-body--line-height: 1.375rem;
+  --text-heading: 1.0625rem;
+  --text-heading--line-height: 1.5rem;
+  --text-title: 1.375rem;
+  --text-title--line-height: 1.75rem;
+  --text-figure: 1.5rem;
+  --text-figure--line-height: 2rem;
+  --text-display: 2.25rem;
+  --text-display--line-height: 2.5rem;
+}
+
+/* The phone layout has room for the text size that phones use themselves. */
+@media (pointer: coarse) and ((width < 37.5rem) or (height < 30rem)) {
+  :root {
+    --text-caption: 0.875rem;
+    --text-caption--line-height: 1.25rem;
+    --text-body: 1rem;
+    --text-body--line-height: 1.5rem;
+    --text-heading: 1.125rem;
+  }
+}
+
+@media (width >= 75rem) {
+  :root {
+    --text-display: 2.75rem;
+    --text-display--line-height: 3rem;
+  }
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    @apply text-body tabular-nums;
+    overflow: hidden;
+    -webkit-tap-highlight-color: transparent;
+  }
+  h1,
+  h2 {
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  /* Focus lands here only to tell a screen reader where it is. */
+  [tabindex="-1"]:focus-visible {
+    outline: none;
+  }
+  button,
+  nav {
+    user-select: none;
+    -webkit-user-select: none;
+  }
+}
+
+/* The bar on the current item. */
+@utility marker {
+  position: relative;
+  &::before {
+    content: "";
+    position: absolute;
+    background: var(--nav-marker);
+  }
+  @media (forced-colors: active) {
+    &::before {
+      forced-color-adjust: none;
+      background: Highlight;
+    }
+  }
+}
+
+@utility status-dot {
+  flex-shrink: 0;
+  border-radius: 9999px;
+  @media (forced-colors: active) {
+    outline: 1px solid CanvasText;
+  }
+}
+
+/* One item of a list that shows its details beside it. The line below it starts at the
+   text and leaves out the filled items. */
+@utility choice {
+  position: relative;
+  border-radius: var(--radius-md);
+  &::after {
+    content: "";
+    position: absolute;
+    inset: auto --spacing(3) 0 2.625rem;
+    height: 1px;
+    background: var(--border);
+  }
+  &:active,
+  &[aria-selected="true"] {
+    background: var(--accent);
+  }
+  @media (hover: hover) {
+    &:hover {
+      background: var(--accent);
+    }
+    &:hover::after,
+    &:has(+ :hover)::after {
+      display: none;
+    }
+  }
+  &:last-child::after,
+  &[aria-selected="true"]::after,
+  &:has(+ [aria-selected="true"])::after {
+    display: none;
+  }
+}
+
+/* Looks: docs/specifications/ui/04-components.md, C-17. */
+@utility data-table {
+  width: 100%;
+  border-spacing: 0;
+  text-align: left;
+  th {
+    height: --spacing(9);
+    white-space: nowrap;
+    font-size: var(--text-caption);
+    font-weight: 500;
+    color: var(--muted-foreground);
+  }
+  td {
+    height: --spacing(10);
+    padding-block: --spacing(2);
+    vertical-align: top;
+  }
+  :is(th, td) {
+    padding-inline: --spacing(3);
+    border-bottom: 1px solid var(--border);
+    &:first-child {
+      padding-left: 0;
+    }
+    &:last-child {
+      padding-right: 0;
+    }
+  }
+  tbody tr:last-child td {
+    border-bottom: 0;
+  }
+  /* The name stays in sight while the rest scrolls. */
+  @media (width < 37.5rem) {
+    :is(th, td):first-child {
+      position: sticky;
+      left: 0;
+      background: var(--background);
+    }
+  }
+}
+
+/* The content is the only part that scrolls. The phone layout keeps no room for a
+   scrollbar: phones draw it over the content, and the room would make the right margin wider. */
+@utility scroll-area {
+  overflow: auto;
+  overscroll-behavior: contain;
+  @media (width >= 37.5rem) and (height >= 30rem) {
+    scrollbar-gutter: stable;
+  }
+}
+
+/* Side padding that also clears a notch when the phone is on its side. */
+@utility page-x {
+  padding-inline: max(--spacing(4), env(safe-area-inset-left)) max(--spacing(4), env(safe-area-inset-right));
+  @media (width >= 37.5rem) {
+    padding-inline: max(--spacing(6), env(safe-area-inset-left)) max(--spacing(6), env(safe-area-inset-right));
+  }
+  @media (width >= 75rem) {
+    padding-inline: max(--spacing(8), env(safe-area-inset-left)) max(--spacing(8), env(safe-area-inset-right));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

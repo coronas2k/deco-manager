@@ -1,0 +1,18 @@
+# Only what the server is built from.
+*
+!.cargo
+!Cargo.toml
+!Cargo.lock
+!crates
+# Cargo wants to see every member of the workspace.
+!src-tauri/Cargo.toml
+!src-tauri/build.rs
+!src-tauri/src
+!index.html
+!package.json
+!package-lock.json
+!src
+!tsconfig.json
+!vite.config.ts
+**/node_modules
+**/target
