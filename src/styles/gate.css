@@ -18,6 +18,10 @@
     line-height: 1.25;
     letter-spacing: -0.015em;
   }
+  /* A press on the border of a field reaches the field too. */
+  [data-slot="input-group"] > input {
+    min-height: calc(100% + 2px);
+  }
 }
 .actions {
   display: flex;
@@ -54,13 +58,7 @@
     margin-bottom: 3px;
     color: var(--muted-foreground);
   }
-  dd {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-  }
-  code {
+  .fingerprint {
     font-family: var(--font-mono);
     font-size: var(--text-code);
     overflow-wrap: anywhere;

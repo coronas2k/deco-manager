@@ -97,6 +97,15 @@ export function countdown(untilUnix: number | null, nowUnix: number): string {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`
 }
 
+/** How long ago something was, as "12 minutes ago". Only for what is at least a minute old. */
+export function ago(sinceUnix: number | null, nowUnix: number): string {
+  if (sinceUnix === null) return ""
+  const minutes = Math.max(1, Math.floor((nowUnix - sinceUnix) / 60))
+  const [count, unit] =
+    minutes < 60 ? [minutes, "minute"] : minutes < 1440 ? [Math.floor(minutes / 60), "hour"] : [Math.floor(minutes / 1440), "day"]
+  return `${count} ${unit}${count === 1 ? "" : "s"} ago`
+}
+
 /** A blank password stands for the saved one, which belongs to one address and one account. */
 export function isSavedLogin(saved: SavedLoginView | null, host: string, email: string): boolean {
   return saved !== null && saved.host.trim() === host.trim() && saved.email.trim() === email.trim()
