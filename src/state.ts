@@ -186,10 +186,12 @@ export function createDeco() {
     }
   }
   const back = () => step(backStep(open()))
-  /** Escape closes, but never changes the page. Menus and Find hear it themselves. */
-  const escape = () => {
-    const next = backStep(open())
-    if (next === "question" || next === "panel") step(next)
+  /**
+   * Escape closes, but never changes the page. Menus and Find hear it themselves. `first` is
+   * what was in front when the key went down: a menu has closed by now, and that was all.
+   */
+  const escape = (first: ReturnType<typeof backStep>) => {
+    if (first === "question" || first === "panel") step(backStep(open()))
   }
 
   // While a handler is registered, Android no longer leaves the app on Back.
@@ -305,6 +307,7 @@ export function createDeco() {
     setFindOpen,
     addMenu,
     back,
+    inFront: () => backStep(open()),
     escape,
     reveal,
     showLog,

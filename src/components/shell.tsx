@@ -30,9 +30,13 @@ export function App() {
 function Shell() {
   const deco = useDeco()
   onSettled(() => {
+    let inFront = deco.inFront()
+    const onKeyFirst = () => {
+      inFront = deco.inFront()
+    }
     const onKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented) return
-      if (event.key === "Escape") return deco.escape()
+      if (event.key === "Escape") return deco.escape(inFront)
       // In a browser the other keys belong to the browser.
       if (onWeb) return
       const command = event.ctrlKey || event.metaKey
@@ -51,8 +55,12 @@ function Shell() {
         deco.go(PAGES[Number(key) - 1].id)
       }
     }
+    window.addEventListener("keydown", onKeyFirst, { capture: true })
     window.addEventListener("keydown", onKey)
-    return () => window.removeEventListener("keydown", onKey)
+    return () => {
+      window.removeEventListener("keydown", onKeyFirst, { capture: true })
+      window.removeEventListener("keydown", onKey)
+    }
   })
 
   return (

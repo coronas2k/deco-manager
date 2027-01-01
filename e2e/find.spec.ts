@@ -35,6 +35,17 @@ test.describe("desktop", () => {
     await expect(item).toBeFocused()
   })
 
+  test("Escape leaves the panel behind it open", async ({ page }) => {
+    await connected(page)
+    const device = main(page).locator(".device").first()
+    await device.click()
+    await expect(device).toHaveAttribute("aria-pressed", "true")
+    await page.keyboard.press("Control+f")
+    await page.keyboard.press("Escape")
+    await expect(dialog(page)).toBeHidden()
+    await expect(device).toHaveAttribute("aria-pressed", "true")
+  })
+
   test("opens a setting at its row, by keyboard alone", async ({ page }) => {
     await connected(page)
     await page.keyboard.press("Control+f")
