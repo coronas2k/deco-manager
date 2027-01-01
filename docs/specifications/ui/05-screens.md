@@ -77,7 +77,7 @@ Highlight  [Wired 3] [6 GHz 2] [5 GHz 6] [2.4 GHz 8]
 
 The first number counts Decos that are online, the second online devices out of all in `snap.clients`. "1 Deco". If `snap.units_reported` is false: "Decos not reported"; if `snap.clients_reported` is false: "Devices not reported".
 
-**Download and Upload**: `snap.units[].down_kbps` and `up_kbps` of the unit with `main` true, `rateLabel`, so 0 is "0 kbps"; "- -" when there is no main Deco or the value is null or negative. The `title` and the accessible description say "Reading of the main Deco". For an access point the labels say it too: "Main Deco download" and "Main Deco upload". There it is not the speed of the whole home: on 2027-01-01 a satellite was faster in each of three samples. Do not add the Decos up either, because traffic that passes two of them could count twice.
+**Download and Upload**: `snap.units[].down_kbps` and `up_kbps` of the unit with `main` true, `rateLabel`, so 0 is "0 kbps"; "- -" when there is no main Deco or the value is null or negative. The `title` and the accessible description say "Reading of the main Deco". For an access point the labels say it too: "Main Deco download" and "Main Deco upload". There it may not be the speed of the whole home: on 2027-01-01 a satellite was faster in three of four samples, and in the fourth the main Deco showed the traffic of a satellite's device before that satellite did. The Decos seem to measure at different moments; whether the main Deco counts everything is not known. Do not add the Decos up either, because traffic that passes two of them could count twice.
 
 **The flow** is C-08, as Columns or as Tree ([03](03-layout-and-navigation.md#columns-or-tree)). Both show the same things in the same order:
 

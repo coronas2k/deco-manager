@@ -15,7 +15,7 @@ export function Network() {
   const look = () => ({ past: deco.past(), time: deco.view().time })
   const answer = createMemo(() => headline(deco.snapshot(), deco.network.home(), look()))
   const rates = () => mainRates(deco.snapshot())
-  // Of an access point it is not the speed of the home: satellites can be faster.
+  // Of an access point it may not be the speed of the home: satellites were seen to be faster.
   const named = (what: string) => (isAccessPoint(deco.snapshot()) ? `Main Deco ${what.toLowerCase()}` : what)
   return (
     <>
