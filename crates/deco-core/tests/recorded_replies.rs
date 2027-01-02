@@ -110,13 +110,17 @@ fn every_recorded_reply_is_used() {
 }
 
 /// Compares every field, so a difference names the field that changed.
-/// Intended differences: the recorded snapshot has no `connection`, and it counts
-/// the weekdays from Sunday instead of Monday (NRM-072).
+/// Intended differences: the recorded snapshot has no `connection`, no
+/// `monthly_report` and no `eco_mode`, and it counts the weekdays from Sunday instead
+/// of Monday (NRM-072).
 #[test]
 fn recorded_replies_give_the_recorded_snapshot() {
     let mut expected = fixture("snapshot.json");
     assert_eq!(expected["reboot_schedule"], "On · Weekly (Sun) · 05:00");
     expected["reboot_schedule"] = json!("On · Weekly (Mon) · 05:00");
+    // Nobody recorded these two reads, so they stay "not reported".
+    expected["monthly_report"] = json!("");
+    expected["eco_mode"] = json!("");
     let mut actual = serde_json::to_value(snapshot()).expect("serialises");
     let connection = actual
         .as_object_mut()

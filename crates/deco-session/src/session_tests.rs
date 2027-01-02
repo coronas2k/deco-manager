@@ -4,7 +4,7 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::SeqCst};
 
 use deco_core::session::{LockReason, Record, StorageError};
-use pydeco::{FoundDeco, PortCheckError, SearchError, SignedIn, Unit};
+use pydeco::{ChangeRead, FoundDeco, PortCheckError, RawReply, SearchError, SignedIn, Unit};
 use secrecy::ExposeSecret;
 use serde_json::{Value, json};
 use tokio::sync::Notify;
@@ -165,12 +165,16 @@ impl Link for FakeLink {
         })
     }
 
+    async fn read_for_change(&mut self, read: ChangeRead) -> Result<RawReply, ReadError> {
+        self.read(read.read()).await.map(RawReply::new)
+    }
+
     async fn change(&mut self, change: &pydeco::Change) -> Result<(), ReadError> {
         sleep(READ_TIME).await;
         // The note has to be on the disk by now.
         let record = lock(&self.0.record).clone().expect("a record");
         let note = record.change.expect("a note");
-        assert_eq!((&note.wanted, note.unclear), (change.wanted(), None));
+        assert_eq!((note.wanted, note.unclear), (change.wanted(), None));
         let result = self.0.changes.change(change);
         if let Err(ReadError::Lost(lost)) = result {
             *lock(&self.0.lost) = Some(lost);
@@ -326,6 +330,13 @@ fn world() -> Arc<World> {
     Arc::default()
 }
 
+/// How many values a connection asks for. Some are only read for a change.
+pub(crate) fn planned() -> usize {
+    ReadCache::default()
+        .due(std::time::Instant::now(), false)
+        .len()
+}
+
 #[tokio::test(start_paused = true)]
 async fn without_a_login_nothing_is_sent() {
     let app = App::start(&world());
@@ -341,7 +352,7 @@ async fn without_a_login_nothing_is_sent() {
 async fn start_connects_once_and_shows_the_fast_values_first() {
     let app = App::connected(&world()).await;
     assert_eq!((app.passwords(), app.open()), (1, 1));
-    assert_eq!(app.reads(), Read::ALL.len(), "every value once");
+    assert_eq!(app.reads(), planned(), "every value once");
 
     let shown = lock(&app.world.shown).clone();
     let first = shown.iter().find(|s| s.status == "connected");

@@ -527,5 +527,46 @@
   },
   "family_care": {
     "family_care": []
+  },
+  "monthly_report_switch": {
+    "enable": true
+  },
+  "eco_mode": {
+    "enable": false,
+    "has_set_eco_mode": true,
+    "power_mode": {
+      "type": "low_power",
+      "schedule_mode": "all_day",
+      "time_begin": 1380,
+      "time_end": 360
+    },
+    "duration": {
+      "eco_mode_duration": 0,
+      "led_control_duration": 0,
+      "wifi_schedule_duration": 0
+    }
+  },
+  "wifi_schedule": {
+    "enable": false,
+    "time_begin": 1380,
+    "time_end": 360,
+    "enable_band2_4": false,
+    "has_set_wifi_schedule": false
+  },
+  "system_routes": {
+    "route_system_list": [
+      {
+        "ip": "0.0.0.0",
+        "mask": "0.0.0.0",
+        "gateway": "198.51.100.1",
+        "interface": "internet"
+      },
+      {
+        "ip": "192.0.2.0",
+        "mask": "255.255.255.0",
+        "gateway": "0.0.0.0",
+        "interface": "lan"
+      }
+    ]
   }
 }

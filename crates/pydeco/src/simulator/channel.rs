@@ -7,7 +7,7 @@ use serde_json::json;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use tokio::time::{Instant, sleep};
 
-use super::{Arrived, Behaviour, Fault, Push, SessionAnswer, Shared, lock, pushed};
+use super::{Arrived, Behaviour, Fault, Push, SessionAnswer, Shared, changes, lock, pushed};
 use crate::Read;
 use crate::discovery::random;
 use crate::frame::{Frame, FrameDecoder, PULL, Packet, RECEIVED, REPLY, REQUEST};
@@ -40,19 +40,6 @@ struct Host<'a, S> {
     replied_at: Option<Instant>,
     /// Frames to be written together.
     out: Vec<u8>,
-}
-
-/// What shows the setting that this number changes.
-fn changed_by(opcode: u16) -> Option<Read> {
-    Some(match opcode {
-        0x401B => Read::LedSchedule,
-        0x4209 => Read::FastRoaming,
-        0x421C => Read::Beamforming,
-        0x421E => Read::SipAlg,
-        0x424B => Read::Upnp,
-        0x4303 => Read::ClientIsolation,
-        _ => return None,
-    })
 }
 
 /// Serves one channel until either side ends it.
@@ -149,8 +136,8 @@ impl<S: AsyncRead + AsyncWrite + Unpin> Host<'_, S> {
         });
         sleep(now.delay).await;
 
-        if let Some(read) = changed_by(packet.opcode) {
-            return self.change(packet, now, read);
+        if changes::word(packet.opcode).is_some() {
+            return self.change(packet, now);
         }
 
         let known = read.and_then(|read| lock(&self.shared.replies).get(&read).cloned());
@@ -226,23 +213,23 @@ impl<S: AsyncRead + AsyncWrite + Unpin> Host<'_, S> {
         Ok(())
     }
 
-    /// A change of a setting. It takes over exactly what the body says.
-    fn change(&mut self, packet: &Packet<'_>, now: &Behaviour, read: Read) -> Result<(), End> {
+    /// A change of a setting.
+    fn change(&mut self, packet: &Packet<'_>, now: &Behaviour) -> Result<(), End> {
         use super::ChangeAnswer as Does;
         let body: serde_json::Value = serde_json::from_slice(packet.slice).unwrap_or_default();
-        let mut params = body["params"].clone();
-        let good = body["operation"] == "set" && params.is_object();
+        let replies = &mut *lock(&self.shared.replies);
         let code = match now.change {
             Does::ErrorCode(code) => code,
-            _ if good => 0,
-            _ => 1,
+            Does::AcceptOnly | Does::CutWithoutApplying => 0,
+            _ => changes::run(packet.opcode, &body, replies)
+                .err()
+                .unwrap_or(0),
         };
-        let applies = !matches!(now.change, Does::AcceptOnly | Does::CutWithoutApplying);
-        if code == 0 && applies {
-            if now.change == Does::ApplyMore {
-                params["time_end"] = 1.into();
-            }
-            lock(&self.shared.replies).insert(read, params);
+        if code == 0
+            && now.change == Does::ApplyMore
+            && let Some(light) = replies.get_mut(&Read::LedSchedule)
+        {
+            light["time_end"] = 1.into();
         }
         match now.change {
             Does::Silent => return Ok(()),

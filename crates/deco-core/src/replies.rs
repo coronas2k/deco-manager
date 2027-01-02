@@ -57,6 +57,10 @@ pub fn apply_reply(net: &mut NetData, name: &str, reply: &Value) -> bool {
         "access_control_mode" => net.tmp.detail.apply_access_control_mode(reply),
         "access_control_white_list" => net.tmp.detail.apply_access_control_list(reply),
         "family_time" => net.tmp.detail.apply_family_time(reply),
+        "monthly_report_switch" => net.tmp.detail.apply_monthly_report(reply),
+        "eco_mode" => net.tmp.detail.apply_eco_mode(reply),
+        // Read before a change, and shown nowhere.
+        "system_routes" | "wifi_schedule" => {}
         "family_care" => net.tmp.detail.apply_family_care(reply),
         _ => return false,
     }

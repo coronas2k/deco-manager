@@ -210,6 +210,7 @@ export function settingSections(snap: UiSnapshot, waiting?: Setting): Section[] 
     text("mlo", "Multi-link (MLO)", snap.mlo),
     change("fast_roaming", snap.fast_roaming),
     change("beamforming", snap.beamforming),
+    ...(snap.eco_mode ? [text("eco", "ECO mode", snap.eco_mode)] : []),
   ]
   const internet: Part[] = [
     text("status", "Status", INTERNET[snap.internet] ?? ""),
@@ -260,6 +261,7 @@ export function settingSections(snap: UiSnapshot, waiting?: Setting): Section[] 
     text("auto-update", "Auto-update", snap.auto_update),
     { id: "firmware", label: "Firmware", ...firmware(snap) },
     text("backhaul", "Wireless backhaul", snap.wireless_link),
+    ...(snap.monthly_report ? [text("monthly-report", "Monthly report", snap.monthly_report)] : []),
     text("time", "System time", snap.timezone),
   ]
 

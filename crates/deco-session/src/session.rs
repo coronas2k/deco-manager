@@ -18,6 +18,8 @@ use pydeco::{AddressError, ConnectFailure, DiscoverError, Fingerprint, Login, Si
 use pydeco::{CallRecord, Connector, Link, LinkLost, Read, ReadError, Timing};
 use tokio::sync::{mpsc, oneshot};
 
+use crate::action::{ChangeAction, ChangeRequest};
+use crate::guard::Requester;
 use crate::login::SavedLogin;
 use crate::setting::Setting;
 
@@ -108,6 +110,11 @@ pub enum Command {
         setting: Setting,
         on: bool,
         seen: serde_json::Value,
+    },
+    /// One press of any other button that changes something. `from` is who pressed it.
+    Apply {
+        request: ChangeRequest,
+        from: Requester,
     },
     /// The user has looked at an unclear change: the one with this time.
     ForgiveChange(u64),
@@ -306,6 +313,14 @@ impl<C: Connector, S: RecordStore + Send + 'static, U: Shell> Task<C, S, U> {
                 Ok(())
             }
             Command::Change { setting, on, seen } => self.change(setting, on, &seen).await,
+            Command::Apply { request, from: _ } => match request.action {
+                ChangeAction::ToggleSetting { setting, on } => {
+                    match crate::arguments::setting_reply(&request.seen) {
+                        Ok(seen) => self.change(setting, on, &seen).await,
+                        Err(refusal) => Err(refusal),
+                    }
+                }
+            },
             Command::ForgiveChange(since_ms) => {
                 let forgiven = self.rules.forgive_change(since_ms);
                 // Other pages of the web version learn it from the snapshot.

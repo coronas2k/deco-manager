@@ -15,10 +15,14 @@ import { emptySnapshot } from "../src/lib/empty-snapshot.ts"
 
 export const PULLED_AT = 1797705000
 
-/** What the Rust core makes of the recorded replies. A Rust test keeps this file right. */
-const recorded = JSON.parse(
-  readFileSync(new URL("../fixtures/snapshot.json", import.meta.url), "utf8"),
-) as UiSnapshot
+/**
+ * What the Rust core makes of the recorded replies. A Rust test keeps this file right.
+ * It is older than the monthly report and ECO mode, which stay "not reported" here.
+ */
+const recorded: UiSnapshot = {
+  ...emptySnapshot(),
+  ...JSON.parse(readFileSync(new URL("../fixtures/snapshot.json", import.meta.url), "utf8")),
+}
 
 /**
  * As a router. The recorded Deco says "AP", but its other replies are those of a router:

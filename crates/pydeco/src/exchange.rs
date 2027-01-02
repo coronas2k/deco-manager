@@ -18,7 +18,7 @@ use tokio::time::{Instant, timeout, timeout_at};
 use crate::error::RouterText;
 use crate::frame::{Frame, FrameDecoder, HEARTBEAT, MAX_DOCUMENT, Packet};
 use crate::frame::{RECEIVED, REPLY, data_frame};
-use crate::{LinkLost, Read, ReadError, Timing};
+use crate::{ChangeRead, LinkLost, RawReply, Read, ReadError, Timing};
 
 /// Everything this app can ask. There is no way to build another request.
 #[derive(Clone, Copy)]
@@ -68,12 +68,25 @@ type Asked = (Order, oneshot::Sender<(Reply, Timing)>);
 
 enum Order {
     Read(Read),
+    /// The reply keeps its secrets: only for [`Requests::read_for_change`].
+    ReadForChange(ChangeRead),
     Change(crate::Change),
 }
 
 impl Requests {
     pub async fn read(&self, read: Read) -> (Reply, Timing) {
         self.order(Order::Read(read)).await
+    }
+
+    pub async fn read_for_change(
+        &self,
+        read: ChangeRead,
+    ) -> (Result<(RawReply, usize), ReadError>, Timing) {
+        let (reply, timing) = self.order(Order::ReadForChange(read)).await;
+        (
+            reply.map(|(reply, size)| (RawReply::new(reply), size)),
+            timing,
+        )
     }
 
     /// Sent once at most, whatever happens.
@@ -155,7 +168,11 @@ async fn serve<S: AsyncRead + AsyncWrite + Unpin>(
             continue; // The caller left while it was waiting.
         }
         let reply = match order {
-            Order::Read(read) => channel.read(read).await,
+            Order::Read(read) => channel.read(read).await.map(|(mut reply, size)| {
+                clean(&mut reply);
+                (reply, size)
+            }),
+            Order::ReadForChange(read) => channel.read(read.read()).await,
             Order::Change(change) => channel.change(&change).await,
         };
         let cause = match &reply {
@@ -206,7 +223,7 @@ impl<S: AsyncRead + AsyncWrite + Unpin> Channel<S> {
         }
     }
 
-    /// Reads one value. Firmware is said to refuse requests that come too quickly, so a
+    /// Reads one value, with its secrets. Firmware is said to refuse requests that come too quickly, so a
     /// refusal after the short pause is checked once with the long one. The long pause
     /// stays if that made a difference. Only for reads: a change is sent once.
     async fn read(&mut self, read: Read) -> Reply {
@@ -245,7 +262,9 @@ impl<S: AsyncRead + AsyncWrite + Unpin> Channel<S> {
     async fn change(&mut self, change: &crate::Change) -> Reply {
         let request = Request::Change(change.opcode());
         let document = self.exchange(request, change.body().as_bytes()).await?;
-        Ok((parse(&document)?, document.len()))
+        let mut reply = parse(&document)?;
+        clean(&mut reply);
+        Ok((reply, document.len()))
     }
 
     /// One exchange: the pause, the request, and the reply with all its parts.
@@ -385,6 +404,7 @@ impl<S: AsyncRead + AsyncWrite + Unpin> Channel<S> {
     }
 }
 
+/// What is inside `result`, still with its secrets: see [`clean`].
 fn parse(document: &[u8]) -> Result<Value, ReadError> {
     let mut reply: Value = serde_json::from_slice(document)
         .map_err(|_| ReadError::Malformed("the reply is not JSON"))?;
@@ -407,7 +427,6 @@ fn parse(document: &[u8]) -> Result<Value, ReadError> {
             message: RouterText::new(message),
         });
     }
-    remove_secrets(fields);
     // The fields of the catalogue are inside `result`, which may be missing.
     Ok(fields.remove("result").unwrap_or(reply))
 }
@@ -438,7 +457,8 @@ fn remove_secrets(fields: &mut Map<String, Value>) {
     fields.values_mut().for_each(clean);
 }
 
-fn clean(value: &mut Value) {
+/// Removes every secret from a reply.
+pub(crate) fn clean(value: &mut Value) {
     match value {
         Value::Object(fields) => remove_secrets(fields),
         Value::Array(items) => items.iter_mut().for_each(clean),

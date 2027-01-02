@@ -150,7 +150,7 @@ impl<C: Connector, S: RecordStore + Send + 'static, U: Shell> Task<C, S, U> {
             host_key: host_key.to_owned(),
             read: setting.read().name().into(),
             before: seen.clone(),
-            wanted: change.wanted().clone(),
+            wanted: change.wanted(),
             unclear: None,
         };
         let Some(link) = &mut self.link else {

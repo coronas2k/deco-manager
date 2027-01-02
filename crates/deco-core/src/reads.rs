@@ -21,6 +21,8 @@ pub const FAST: Duration = Duration::from_secs(30);
 pub const LIST: Duration = Duration::from_secs(2 * 60);
 /// Window of the settings.
 pub const SLOW: Duration = Duration::from_secs(5 * 60);
+/// Never due: only asked for directly before a change that needs it.
+const ON_DEMAND: Duration = Duration::MAX;
 
 /// Pause after a read that got no answer, without and with an old value.
 const RETRY: Duration = Duration::from_secs(10);
@@ -53,6 +55,14 @@ const fn slow(name: &'static str, label: &'static str) -> Planned {
     }
 }
 
+const fn on_demand(name: &'static str, label: &'static str) -> Planned {
+    Planned {
+        name,
+        label,
+        window: ON_DEMAND,
+    }
+}
+
 /// Every read, in the order in which the replies are applied. That order
 /// matters: see `apply_reply`. The unit list comes after the WAN status, because
 /// its internet state is the newer one.
@@ -82,6 +92,7 @@ const PLAN: &[Planned] = &[
     slow("port_forwarding", "port forwarding"),
     slow("upnp", "UPnP"),
     slow("static_routes", "static routes"),
+    on_demand("system_routes", "system routes"),
     slow("ipv6", "IPv6"),
     slow("doh", "encrypted DNS"),
     slow("ddns", "dynamic DNS"),
@@ -103,6 +114,9 @@ const PLAN: &[Planned] = &[
     slow("family_care", "family care"),
     slow("ieee_802_11r", "fast roaming"),
     slow("beamforming", "beamforming"),
+    slow("eco_mode", "ECO mode"),
+    on_demand("wifi_schedule", "Wi-Fi schedule"),
+    slow("monthly_report_switch", "monthly report"),
     slow("led_schedule", "LED schedule"),
     slow("reboot_schedule", "restart schedule"),
     slow("auto_update", "automatic updates"),
@@ -183,7 +197,8 @@ impl ReadCache {
                 .kept
                 .as_ref()
                 .is_some_and(|kept| now.saturating_duration_since(kept.at) < window);
-            (!paused && !fresh).then_some((read.window, read.name))
+            let due = read.window != ON_DEMAND && !paused && !fresh;
+            due.then_some((read.window, read.name))
         };
         let mut reads: Vec<_> = PLAN.iter().zip(&self.entries).filter_map(due).collect();
         reads.sort_by_key(|(window, _)| *window);
@@ -224,9 +239,9 @@ impl ReadCache {
         };
         let core = CORE.contains(&name);
         let for_good = matches!(failure, Failure::Absent | Failure::NotForUs) && !core;
-        entry.missing = !for_good;
+        entry.missing = !for_good && read.window != ON_DEMAND;
         entry.pause = match failure {
-            _ if for_good => Pause::ForGood,
+            _ if for_good || read.window == ON_DEMAND => Pause::ForGood,
             Failure::NoAnswer if entry.kept.is_some() => Pause::Until(now + RETRY_WITH_VALUE),
             Failure::NoAnswer => Pause::Until(now + RETRY),
             _ => Pause::Until(now + read.window),

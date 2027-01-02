@@ -6,7 +6,7 @@ use std::sync::Mutex;
 
 use super::*;
 use crate::simulator::{Fault, PasswordAnswer, SessionAnswer, lock};
-use crate::{Link, Read};
+use crate::{ChangeRead, Link, Read};
 
 /// Collects every log line of this process, the SSH library's included. All tests
 /// run in it at the same time, which only gives it more to look at.
@@ -78,6 +78,11 @@ async fn nothing_about_the_account_is_ever_shown() {
     let signed_in = sign_in(&router, &app).await.expect("signs in");
     let _ = writeln!(shown, "{signed_in:?}");
     let mut link = signed_in.link;
+    for read in [ChangeRead::Mlo, ChangeRead::WifiBandsInfo] {
+        let raw = link.read_for_change(read).await.expect("a reply");
+        let _ = writeln!(shown, "{raw:?} {}", raw.without_secrets());
+        let _ = writeln!(shown, "{:?}", link.take_record());
+    }
     for read in [
         Read::WifiBandsInfo,
         Read::LanIp,

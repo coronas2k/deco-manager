@@ -5,7 +5,7 @@ use serde_json::{Value, json};
 
 use super::*;
 use crate::simulator::{ChangeAnswer, Fault};
-use crate::{Change, Link, LinkLost, NoChange, Read, ReadError};
+use crate::{Change, ChangeRead, Link, LinkLost, NoChange, Read, ReadError};
 
 const LIGHT: u16 = 0x401B;
 
@@ -31,9 +31,9 @@ fn sent(router: &Simulator) -> Vec<Value> {
 #[test]
 fn only_night_mode_differs_from_the_reply() {
     let off = Change::night_mode(&light(true), false).expect("known form");
-    assert_eq!(*off.wanted(), light(false));
+    assert_eq!(off.wanted(), light(false));
     let on = Change::night_mode(&light(false), true).expect("known form");
-    assert_eq!(*on.wanted(), light(true));
+    assert_eq!(on.wanted(), light(true));
 }
 
 /// T-171: an extra key, a missing key or another type is refused.
@@ -178,4 +178,44 @@ async fn the_list_of_reads_stays_closed() {
     router.change(|now| drop(now.faults.insert(Read::Upnp, Fault::Status(12))));
     assert_eq!(link.read(Read::Upnp).await, Err(ReadError::NotPresent));
     assert_eq!(sent(&router), [] as [Value; 0]);
+}
+
+/// Everything that must never leave, whoever asks: WCT-150, WCT-160, WCT-162, and what
+/// opens the home network to the internet.
+#[test]
+fn forbidden_numbers_are_no_read() {
+    let single = [
+        0x401D, 0x4205, 0x400B, 0x401F, 0x4020, 0x4021, 0x4206, 0x420B, 0x4332, 0x4333, 0x4335,
+        0x4388, 0x4022, 0x4023, 0x4217, 0x4038, 0x4218, 0x4253, 0x422A, 0x4247, 0x4248, 0x40A1,
+        0x40A2, 0x43D2, 0x4091, 0x420F, 0x42ED, 0x438A, 0x438B, 0x4204, 0x4238, 0x40A9, 0x4511,
+        0x428F, 0x43EB, 0x43ED, 0x422E, 0x4237, 0x4291, 0x434E, 0x4047, 0x42F5, 0x4282, 0x4283,
+        0x404F, 0x4058, 0x4059, 0x405A, 0x407C, 0x420C, 0x4093, 0x420E, 0x4225, 0x4227, 0x4243,
+        0x42EB, 0x427F, 0x42D1, 0x43A7, 0x427D, 0x4216, 0x43BA, 0x4090, 0x4250, 0x424F, 0x4028,
+        0x4207, 0x4369, 0x436A, 0x401C, 0x401E, 0x4228, 0x4229, 0x424E, 0x4280, 0x436D, 0x436E,
+        0x43BB, 0x43C6, 0x40B1, 0x40B2, 0x40B3, 0x4231, 0x4232, 0x4233, 0x4371, 0x4373, 0x4374,
+        0x4375, 0x0000, 0x0001, 0x3FFF, 0x8000, 0xFFFF,
+    ];
+    for code in single.into_iter().chain(0x4362..=0x4368) {
+        assert!(Read::try_from(code).is_err(), "0x{code:04X}");
+    }
+}
+
+/// The secrets stay inside: the caller gets the same reply as from a read.
+#[tokio::test]
+async fn a_read_for_a_change_shows_no_secret() {
+    let router = simulator().await;
+    let mut link = link(&router).await;
+    for read in [ChangeRead::Mlo, ChangeRead::WifiBandsInfo] {
+        let raw = link.read_for_change(read).await.expect("a reply");
+        let record = link.take_record().expect("a record");
+        assert_eq!(record.read, read.read());
+        assert!(record.outcome.is_ok());
+        let shown = raw.without_secrets();
+        assert_eq!(link.read(read.read()).await, Ok(shown.clone()));
+        assert!(!shown.to_string().contains("password"));
+        assert_eq!(format!("{raw:?}"), "RawReply(..)");
+    }
+    router.change(|now| drop(now.faults.insert(Read::Mlo, Fault::Status(12))));
+    let absent = link.read_for_change(ChangeRead::Mlo).await;
+    assert_eq!(absent.err(), Some(ReadError::NotPresent));
 }

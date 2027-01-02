@@ -89,13 +89,13 @@ impl Light {
     }
 
     pub fn change(&self, change: &Change) -> Answers {
-        lock(&self.sent).push(change.wanted().clone());
+        lock(&self.sent).push(change.wanted());
         let answer = lock(&self.answer).clone();
         if !matches!(answer, Err(ReadError::ErrorCode { .. })) {
             let becomes = lock(&self.becomes).clone();
             let mut light = lock(&self.light);
             *lock(&self.old) = light.clone();
-            *light = becomes.unwrap_or_else(|| change.wanted().clone());
+            *light = becomes.unwrap_or_else(|| change.wanted());
         }
         answer
     }
@@ -573,4 +573,31 @@ async fn isolation_goes_on_only_when_no_device_is_marked() {
     *lock(&world.changes.clients) = json!([{ "enable_isolation": true }]);
     let app = App::connected(&world).await;
     assert_eq!(app.flip(Setting::ClientIsolation, false).await, Ok(()));
+}
+
+/// The newer command does the same as the older one, and nothing else with a bad answer.
+#[tokio::test(start_paused = true)]
+async fn a_switch_can_be_pressed_through_either_command() {
+    let world = world_with(Setting::Upnp, true);
+    let app = App::connected(&world).await;
+    let press = |seen: &str| {
+        let request = ChangeRequest {
+            action: ChangeAction::ToggleSetting {
+                setting: Setting::Upnp,
+                on: false,
+            },
+            seen: seen.into(),
+        };
+        let from = Requester::ThisComputer;
+        app.send(Command::Apply { request, from })
+    };
+    assert!(press("{").await.is_err());
+    assert_eq!(
+        press(r#"{ "enable": false }"#).await,
+        Err(text::CHANGED_SINCE)
+    );
+    assert_eq!(app.sent(), [] as [Value; 0]);
+    assert_eq!(press(r#"{ "enable": true }"#).await, Ok(()));
+    assert_eq!(app.sent(), [json!({ "enable": false })]);
+    assert_eq!(app.stage().await, Some(ChangeStage::Done));
 }

@@ -22,7 +22,7 @@ thiserror = "=2.0.28"
 tauri = { version = "=2.13.1", features = [] }
 tauri-build = { version = "=2.8.1", features = [] }
 tauri-plugin-opener = "=2.7.3"
-ts-rs = { version = "=12.0.1", default-features = false, features = ["serde-compat"] }
+ts-rs = { version = "=12.0.1", default-features = false, features = ["serde-compat", "no-serde-warnings"] }
 
 # Desktop only: these do not support phones.
 tauri-plugin-single-instance = "=2.5.5"
@@ -40,6 +40,8 @@ zbus-secret-service-keyring-store = { version = "=2.0.0", features = ["crypto-ru
 # Connection to the router.
 crc32fast = "=1.5.6"
 flate2 = "=1.2.0"
+# The MAC addresses of this computer, which `if-addrs` does not tell.
+getifaddrs = "=0.6.2"
 hex = "=0.4.3"
 if-addrs = "=0.16.0"
 log = "=0.4.35"

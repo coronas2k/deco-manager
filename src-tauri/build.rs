@@ -14,6 +14,7 @@ fn main() {
         "forget_login",
         "setting_state",
         "change_setting",
+        "apply_change",
         "clear_change",
     ];
     let manifest = tauri_build::AppManifest::new().commands(commands);

@@ -1,6 +1,8 @@
 //! Checks what the interface sends. The page is not trusted more than any other
 //! input: a command uses a value only after it went through here.
 
+use crate::{ChangeAction, ChangeRequest};
+
 pub const BAD_ADDRESS: &str = "Enter the IP address or name of the Deco.";
 pub const BAD_EMAIL: &str = "Enter the email address of the TP-Link account.";
 pub const BAD_PASSWORD: &str = "Enter the password of the TP-Link account.";
@@ -73,6 +75,15 @@ pub fn setting_reply(text: &str) -> Result<serde_json::Value, &'static str> {
     serde_json::from_str(text).map_err(|_| BAD_REPLY)
 }
 
+/// A change as a page asks for it. The gate compares it with fresh answers; here is
+/// only what can be wrong with it at first sight.
+pub fn change_request(request: ChangeRequest) -> Result<ChangeRequest, &'static str> {
+    match &request.action {
+        ChangeAction::ToggleSetting { .. } => drop(setting_reply(&request.seen)?),
+    }
+    Ok(request)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -130,6 +141,19 @@ mod tests {
         assert_eq!(reply, Ok(serde_json::json!({ "enable": true })));
         assert_eq!(setting_reply("{"), Err(BAD_REPLY));
         assert_eq!(setting_reply(&"1".repeat(5000)), Err(BAD_REPLY));
+    }
+
+    #[test]
+    fn a_switch_needs_the_answer_that_was_seen() {
+        let action = ChangeAction::ToggleSetting {
+            setting: crate::Setting::Upnp,
+            on: true,
+        };
+        for (seen, good) in [(r#"{ "enable": false }"#, true), ("", false), ("{", false)] {
+            let (action, seen) = (action.clone(), seen.to_owned());
+            let checked = change_request(ChangeRequest { action, seen });
+            assert_eq!(checked.is_ok(), good);
+        }
     }
 
     #[test]

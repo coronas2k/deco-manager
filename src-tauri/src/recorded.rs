@@ -9,7 +9,9 @@ use deco_core::session::{Record, RecordStore, StorageError};
 use pydeco::{
     CallRecord, Connector, DiscoverError, Fingerprint, FoundDeco, Link, LinkLost, Timing,
 };
-use pydeco::{Login, PortCheckError, Read, ReadError, SearchError, SignInError, SignedIn};
+use pydeco::{
+    Login, PortCheckError, RawReply, Read, ReadError, SearchError, SignInError, SignedIn,
+};
 use pydeco::{Stop, Unit};
 use serde_json::{Map, Value};
 
@@ -92,6 +94,10 @@ impl Link for RecordedLink {
                 .map_err(ReadError::clone),
         });
         result
+    }
+
+    async fn read_for_change(&mut self, _: pydeco::ChangeRead) -> Result<RawReply, ReadError> {
+        Err(ReadError::NotPresent)
     }
 
     async fn change(&mut self, _: &pydeco::Change) -> Result<(), ReadError> {

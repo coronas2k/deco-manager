@@ -977,6 +977,7 @@ name = "deco-session"
 version = "0.2.0"
 dependencies = [
  "deco-core",
+ "getifaddrs",
  "pydeco",
  "secrecy",
  "serde",
@@ -1634,6 +1635,17 @@ dependencies = [
  "libc",
  "system-deps 9.0.1",
  "x11",
+]
+
+[[package]]
+name = "getifaddrs"
+version = "0.6.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a542e1b7ac1f3d62c5777d430d66eca9cb59e813c46b86e29fa9ce94ff9a4810"
+dependencies = [
+ "bitflags",
+ "libc",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

@@ -115,8 +115,10 @@ async fn sign_in_refresh_and_disconnect() {
     assert_eq!(first.units.len(), 3);
     assert!(first.units.iter().any(|unit| unit.nickname == "Lighthouse"));
     assert!(first.clients_reported && !first.clients.is_empty());
-    // Every value was asked for once, and a missing function stops nothing.
-    app.until(|s| s.log.len() == Read::ALL.len() + 1).await;
+    // Every value of the plan was asked for once, and a missing function stops nothing.
+    let now = std::time::Instant::now();
+    let planned = deco_core::reads::ReadCache::default().due(now, false).len();
+    app.until(|s| s.log.len() == planned + 1).await;
     let log = app.shown.borrow().log.clone();
     let failed: Vec<_> = log.iter().filter(|line| !line.ok).collect();
     assert_eq!(failed.len(), 1, "{failed:?}");

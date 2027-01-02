@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core"
 import { listen } from "@tauri-apps/api/event"
+import type { ChangeRequest } from "~/bindings/ChangeRequest"
 import type { SavedLoginView } from "~/bindings/SavedLoginView"
 import type { Setting } from "~/bindings/Setting"
 import type { SettingsState } from "~/bindings/SettingsState"
@@ -32,6 +33,8 @@ export const settingState = () => call<SettingsState>("setting_state")
 /** `seen` is the answer on the screen. Fails when nothing was sent; the result is in `settingState`. */
 export const changeSetting = (setting: Setting, on: boolean, seen: string) =>
   call<void>("change_setting", { setting, on, seen })
+/** Every change that is no switch. Like `changeSetting`. */
+export const applyChange = (request: ChangeRequest) => call<void>(onWeb ? "change" : "apply_change", { request })
 /** The user has looked at the unclear change with this time. */
 export const clearChange = (sinceMs: number) => call<void>("clear_change", { sinceMs })
 

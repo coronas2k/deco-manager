@@ -16,9 +16,9 @@ use tokio::time::{Instant, sleep_until, timeout};
 use crate::discovery::{self, DISCOVERY_PORT, DiscoveryTimes};
 use crate::exchange::{self, ExchangeTimes, Requests};
 use crate::ssh::{self, Connection};
-use crate::{CallRecord, Connector, DiscoverError, Fingerprint, FoundDeco, Link, LinkLost};
-use crate::{Login, PortCheckError, Read, ReadError, SearchError, SignInError, SignedIn};
-use crate::{Stop, Unit, search};
+use crate::{CallRecord, ChangeRead, Connector, DiscoverError, Fingerprint, FoundDeco, Link};
+use crate::{LinkLost, Login, PortCheckError, RawReply, Read, ReadError, SearchError};
+use crate::{SignInError, SignedIn, Stop, Timing, Unit, search};
 
 /// Every waiting time of the protocol. Only tests use other values.
 #[derive(Clone, Copy, Debug)]
@@ -242,23 +242,46 @@ impl std::fmt::Debug for RouterLink {
     }
 }
 
+/// Makes the call record of one read.
+struct Clock {
+    read: Read,
+    started: SystemTime,
+    clock: Instant,
+}
+
+impl Clock {
+    fn start(read: Read) -> Self {
+        Self {
+            read,
+            started: SystemTime::now(),
+            clock: Instant::now(),
+        }
+    }
+
+    fn record<T>(self, reply: &Result<(T, usize), ReadError>, timing: Timing) -> CallRecord {
+        CallRecord {
+            read: self.read,
+            started: self.started,
+            took: self.clock.elapsed(),
+            timing,
+            outcome: reply.as_ref().map(|(_, size)| *size).map_err(Clone::clone),
+        }
+    }
+}
+
 impl Link for RouterLink {
     async fn read(&mut self, read: Read) -> Result<Value, ReadError> {
-        let started = SystemTime::now();
-        let clock = Instant::now();
+        let clock = Clock::start(read);
         let (reply, timing) = self.requests.read(read).await;
-        let (reply, outcome) = match reply {
-            Ok((reply, size)) => (Ok(reply), Ok(size)),
-            Err(error) => (Err(error.clone()), Err(error)),
-        };
-        self.record = Some(CallRecord {
-            read,
-            started,
-            took: clock.elapsed(),
-            timing,
-            outcome,
-        });
-        reply
+        self.record = Some(clock.record(&reply, timing));
+        reply.map(|(reply, _)| reply)
+    }
+
+    async fn read_for_change(&mut self, read: ChangeRead) -> Result<RawReply, ReadError> {
+        let clock = Clock::start(read.read());
+        let (reply, timing) = self.requests.read_for_change(read).await;
+        self.record = Some(clock.record(&reply, timing));
+        reply.map(|(reply, _)| reply)
     }
 
     async fn change(&mut self, change: &crate::Change) -> Result<(), ReadError> {

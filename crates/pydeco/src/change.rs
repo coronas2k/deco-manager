@@ -2,13 +2,96 @@
 //! one: a [`Change`] is made from a fresh reply, and only from a form that a real
 //! Deco of ours has sent.
 
+use std::fmt;
+
 use serde_json::{Value, json};
 
+use crate::Read;
+use crate::exchange::clean;
+
+/// The word that says what a body does (WCT-003). The ones of changes that are not
+/// allowed are left out.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Operation {
+    Set,
+    Add,
+    Edit,
+    Remove,
+    Block,
+    Unblock,
+}
+
+impl Operation {
+    const fn word(self) -> &'static str {
+        match self {
+            Self::Set => "set",
+            Self::Add => "add",
+            Self::Edit => "edit",
+            Self::Remove => "remove",
+            Self::Block => "block",
+            Self::Unblock => "unblock",
+        }
+    }
+}
+
+/// The reads whose reply may keep its secrets, because a change has to repeat them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ChangeRead {
+    Mlo,
+    WifiBandsInfo,
+}
+
+impl ChangeRead {
+    pub const fn read(self) -> Read {
+        match self {
+            Self::Mlo => Read::Mlo,
+            Self::WifiBandsInfo => Read::WifiBandsInfo,
+        }
+    }
+}
+
+/// A reply with its passwords. It lives in memory only, and nothing outside this
+/// crate can look inside.
+#[derive(Clone)]
+pub struct RawReply(Value);
+
+impl RawReply {
+    pub fn new(reply: Value) -> Self {
+        Self(reply)
+    }
+
+    /// The same reply as [`Link::read`](crate::Link::read) gives it.
+    pub fn without_secrets(&self) -> Value {
+        let mut reply = self.0.clone();
+        clean(&mut reply);
+        reply
+    }
+}
+
+impl fmt::Debug for RawReply {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("RawReply(..)")
+    }
+}
+
 /// One permitted change with its complete body.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, PartialEq)]
 pub struct Change {
     opcode: u16,
+    operation: Operation,
+    /// May hold a password that the router has to get back. Only [`Change::body`]
+    /// uses it.
     params: Value,
+}
+
+/// Without the body.
+impl fmt::Debug for Change {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Change")
+            .field("opcode", &format_args!("0x{:04X}", self.opcode))
+            .field("operation", &self.operation)
+            .finish_non_exhaustive()
+    }
 }
 
 /// Why no change can be made from this reply. Nothing was sent.
@@ -58,10 +141,7 @@ impl Change {
         }
         let mut params = known;
         params["enable_night_mode"] = on.into();
-        Ok(Self {
-            opcode: 0x401B,
-            params,
-        })
+        Ok(Self::set(0x401B, params))
     }
 
     /// Fast roaming (802.11r), `0x4209`. Wi-Fi drops for a short time.
@@ -99,20 +179,30 @@ impl Change {
         if now == on {
             return Err(NoChange::Nothing);
         }
-        let params = json!({ "enable": on });
-        Ok(Self { opcode, params })
+        Ok(Self::set(opcode, json!({ "enable": on })))
+    }
+
+    const fn set(opcode: u16, params: Value) -> Self {
+        Self {
+            opcode,
+            operation: Operation::Set,
+            params,
+        }
     }
 
     pub const fn opcode(&self) -> u16 {
         self.opcode
     }
 
-    /// What a read shows once the change has worked.
-    pub const fn wanted(&self) -> &Value {
-        &self.params
+    /// What a read shows once the change has worked. Holds no secret.
+    pub fn wanted(&self) -> Value {
+        let mut wanted = self.params.clone();
+        clean(&mut wanted);
+        wanted
     }
 
+    /// For the router only: it may hold a password.
     pub(crate) fn body(&self) -> String {
-        json!({ "operation": "set", "params": self.params }).to_string()
+        json!({ "operation": self.operation.word(), "params": self.params }).to_string()
     }
 }

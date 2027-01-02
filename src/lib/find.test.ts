@@ -4,7 +4,7 @@ import type { UiSnapshot } from "~/bindings/UiSnapshot"
 import { emptySnapshot } from "./empty-snapshot"
 import { find } from "./find"
 
-const recorded = JSON.parse(readFileSync("fixtures/snapshot.json", "utf8")) as UiSnapshot
+const recorded: UiSnapshot = { ...emptySnapshot(), ...JSON.parse(readFileSync("fixtures/snapshot.json", "utf8")) }
 const home = (changes: Partial<UiSnapshot> = {}): UiSnapshot => ({ ...structuredClone(recorded), mode: "Router", ...changes })
 const hits = (query: string, snap = home()) => find(snap, query).hits
 const ids = (query: string, snap = home()) => hits(query, snap).map((it) => it.id)

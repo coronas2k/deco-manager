@@ -231,6 +231,7 @@ Rows with a switch are C-23. Rows marked *list* show the count and, if it is not
 | 5 | Multi-link (MLO) | `snap.mlo` | as received |
 | 6 | Fast roaming | `snap.fast_roaming` | switch, asks first |
 | 7 | Beamforming | `snap.beamforming` | switch, asks first |
+| 8 | ECO mode | `snap.eco_mode` | "Off", "On · All day", "On · 23:00–06:00". No row when it is empty: many Decos do not have it |
 
 There is no password row and no text about one.
 
@@ -295,7 +296,8 @@ There is no button that starts a speed test.
 | 3 | Auto-update | `snap.auto_update` | text |
 | 4 | Firmware | `snap.units[].need_upgrade`, `new_version` | "Loft can update to 1.3.6", one line per Deco; "Up to date"; caption "Install it from the TP-Link Deco app." when there is one; "Not reported" if `units_reported` is false |
 | 5 | Wireless backhaul | `snap.wireless_link` | text |
-| 6 | System time | `snap.timezone` | text |
+| 6 | Monthly report | `snap.monthly_report` | "On", "Off". No row when it is empty |
+| 7 | System time | `snap.timezone` | text |
 
 `snap.firmware_list` is not shown: the app never sends that read (WCT-170), so a real Deco leaves it empty. Row 4 uses what each Deco reports.
 

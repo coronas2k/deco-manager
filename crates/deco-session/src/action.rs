@@ -1,0 +1,91 @@
+//! The changes that a page can ask for, as it sends them, and how sure the user has
+//! to be. `pydeco` makes the body; the gate is `session/changes.rs`.
+
+use serde::Deserialize;
+
+use crate::Setting;
+
+pub const WRONG_WORD: &str = "Type the word that is shown. Nothing was sent.";
+
+/// One press of a button.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, ts_rs::TS)]
+#[serde(deny_unknown_fields)]
+#[ts(export)]
+pub struct ChangeRequest {
+    pub action: ChangeAction,
+    /// What was on the screen, as `setting_state` gave it. For a switch this is the
+    /// answer of the Deco.
+    pub seen: String,
+}
+
+/// Every change of rule 1 in `CLAUDE.md`. There is none for a number or a body.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, ts_rs::TS)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+#[ts(export)]
+pub enum ChangeAction {
+    ToggleSetting { setting: Setting, on: bool },
+}
+
+/// What the user has to do before a change goes out.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Confirm {
+    OnePress,
+    /// The page asks first.
+    Dialog,
+    /// The user types this word, and it is checked here (WSF-032).
+    Word(&'static str),
+}
+
+impl Confirm {
+    pub fn check(self, typed: Option<&str>) -> Result<(), &'static str> {
+        match self {
+            Self::OnePress | Self::Dialog => Ok(()),
+            Self::Word(word) => match typed {
+                Some(typed) if typed.trim().eq_ignore_ascii_case(word) => Ok(()),
+                _ => Err(WRONG_WORD),
+            },
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::{Value, json};
+
+    use super::*;
+
+    #[test]
+    fn a_word_is_checked_here() {
+        let word = Confirm::Word("ECO");
+        assert_eq!(word.check(Some(" eco ")), Ok(()));
+        for typed in [None, Some(""), Some("PIN"), Some("ECO ECO")] {
+            assert_eq!(word.check(typed), Err(WRONG_WORD), "{typed:?}");
+        }
+        assert_eq!(Confirm::OnePress.check(None), Ok(()));
+        assert_eq!(Confirm::Dialog.check(None), Ok(()));
+    }
+
+    fn parse(value: Value) -> Option<ChangeRequest> {
+        serde_json::from_value(value).ok()
+    }
+
+    /// There is no way to name a number or a body.
+    #[test]
+    fn only_listed_actions_are_understood() {
+        let action = json!({ "kind": "toggle_setting", "setting": "upnp", "on": false });
+        assert!(parse(json!({ "action": action, "seen": "{}" })).is_some());
+        for action in [
+            json!({ "kind": "raw", "opcode": 0x401D }),
+            json!({ "kind": "toggle_setting", "setting": "firmware", "on": true }),
+            json!({ "kind": "toggle_setting", "setting": "upnp", "on": true, "opcode": 1 }),
+            json!({ "kind": "toggle_setting", "setting": "upnp", "on": "true" }),
+            json!({ "opcode": 0x424B, "params": {} }),
+        ] {
+            let request = json!({ "action": action, "seen": "{}" });
+            assert_eq!(parse(request), None, "{action}");
+        }
+        assert_eq!(parse(json!({ "action": action })), None);
+        let more = json!({ "action": action, "seen": "{}", "params": {} });
+        assert_eq!(parse(more), None);
+    }
+}

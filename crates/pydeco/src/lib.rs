@@ -25,7 +25,7 @@ mod ssh;
 mod tests;
 
 pub use api::{CallRecord, Connector, Fingerprint, FoundDeco, Link, Login, SignedIn, Timing, Unit};
-pub use change::{Change, NoChange};
+pub use change::{Change, ChangeRead, NoChange, Operation, RawReply};
 pub use error::{AddressError, ConnectFailure, DiscoverError, LinkLost, PortCheckError};
 pub use error::{ReadError, RouterText, SearchError, SignInError, Stop};
 pub use opcodes::{NotARead, Read};

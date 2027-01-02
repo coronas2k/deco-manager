@@ -4,7 +4,7 @@ import type { UiSnapshot } from "~/bindings/UiSnapshot"
 import { emptySnapshot } from "./empty-snapshot"
 import { type ListId, listPage, type SectionId, settingSections } from "./settings-rows"
 
-const recorded = JSON.parse(readFileSync("fixtures/snapshot.json", "utf8")) as UiSnapshot
+const recorded: UiSnapshot = { ...emptySnapshot(), ...JSON.parse(readFileSync("fixtures/snapshot.json", "utf8")) }
 const home = (changes: Partial<UiSnapshot> = {}): UiSnapshot => ({ ...structuredClone(recorded), mode: "Router", ...changes })
 const nothing = (changes: Partial<UiSnapshot> = {}): UiSnapshot => ({ ...emptySnapshot(), ...changes })
 
