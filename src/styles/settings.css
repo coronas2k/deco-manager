@@ -50,6 +50,18 @@
   }
 }
 
+/* Values that go out together. It stands under what it is about, like a question. C-29. */
+.change-form {
+  display: grid;
+  gap: 12px;
+  width: 100%;
+  max-width: 420px;
+  margin-block: 12px;
+  border-radius: 10px;
+  background: var(--muted);
+  padding: 12px;
+}
+
 /* The entries of a long list. C-17. */
 .entries {
   th,

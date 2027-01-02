@@ -8,7 +8,7 @@ Rules for every page:
 - The connection state comes from `connectionView` in [03](03-layout-and-navigation.md#state-function). [03](03-layout-and-navigation.md#which-page-a-state-shows) says which page each state shows.
 - The router's own words stay in the code and the protocol. On screen: **device** for a client, **Deco** for a unit.
 
-**Not live.** While old data is on screen, its numbers, lines and bars stay, because the strip gives their time. Numbers turn `--muted-foreground`, teal lines and bars turn `--flow-past`, sentences are in the past tense, and router settings show their value without a switch.
+**Not live.** While old data is on screen, its numbers, lines and bars stay, because the strip gives their time. Numbers turn `--muted-foreground`, teal lines and bars turn `--flow-past`, sentences are in the past tense, and what can be changed shows its value without a control.
 
 ## Router or access point
 
@@ -23,7 +23,7 @@ A Deco works as the router of the home, or as an access point behind another rou
 | Settings, Internet | Address, IPv6, DNS over HTTPS, MAC clone, IPTV / VLAN, DDNS, QoS bandwidth, DPI / AI-QoS, Internet backup, VPN client | The section is called "WAN port": Status, Fixed WAN port, Last speed test; Gateway and DNS only if the Deco reports them |
 | Settings, Local network | Router address, Address range, UPnP, SIP helper, all four lists | The section is called "Access point": Network, Mode, and "Deco address", the IP of the main Deco |
 | Settings, Security | Client isolation, HomeShield, Parental controls, Family Time, Family Care, Parental profiles | Network quality, Access control, both lists |
-| About Deco | the switches it does not have | |
+| About Deco | the changes it does not have | |
 
 Settings then has one more section, "Done by your router", with the text "This Deco works as an access point, so these are set in the router it is connected to." and a row for each of Internet, Local network and Security that names what was left out. So nothing disappears without a word. A row with a switch stays while a change of it waits for the user, because only that row can clear it.
 
@@ -177,6 +177,10 @@ Requirements: UI-201 to UI-212, UI-303 to UI-308. C-24 is the frame.
 | 7 | MAC address | `mac` | copy; caption "Private MAC" when `isPrivateMac` |
 | 8 | Internet access | `internet_paused` | "Paused" or "Allowed" |
 | 9 | Priority | `enable_priority` | "On" or "Off" |
+| 10 | Name | `state.clients[]` | form (C-29) with one field. 1 to 64 bytes. Not while it has priority |
+| 11 | Mesh steering | `state.clients[].mesh` | switch, caption "Lets the Decos move this device to a better one". No row while the device is offline |
+
+Rows from 10 on come from the command `setting_state` and are there only while the data is live. A row that cannot be changed says why.
 
 If the device leaves the snapshot, keep its last values and show "No longer reported by the Deco" under the name until the panel closes.
 
@@ -194,6 +198,7 @@ If the device leaves the snapshot, keep its last values and show "No longer repo
 | 8 | Update | `need_upgrade`, `new_version` | "1.3.6 is ready" or "An update is ready" in `--warn`, caption "Install it from the TP-Link Deco app."; left out when there is none |
 | 9 | IP address, MAC address | `ip`, `mac` | copy |
 | 10 | Devices online | `snap.clients[].unit_mac` | count; "Not reported" |
+| 11 | Location | `state.units[]` | pill (C-28) with the ten places of WCT-120, sent at once. A Deco with a name of the user's own shows that name and "Only the TP-Link Deco app can put that back". Only live |
 
 **Connection**: see [below](#connection).
 
@@ -251,7 +256,7 @@ There is no password row and no text about one.
 | 10 | IPTV / VLAN | `snap.iptv_vlan` | text |
 | 11 | DDNS | `snap.ddns` | text |
 | 12 | QoS bandwidth | `snap.qos_down`, `snap.qos_up` | "2.6 Gbps down, 1.3 Gbps up" |
-| 13 | DPI / AI-QoS | `snap.dpi_qos` | text |
+| 13 | DPI / AI-QoS | `snap.dpi_qos` | text; if reported, it opens its [page](#changes) |
 | 14 | Internet backup | `snap.internet_backup` | text |
 | 15 | VPN client | `snap.vpn_client` | text |
 
@@ -291,15 +296,16 @@ There is no button that starts a speed test.
 
 | # | Label | Data | Format |
 |---|---|---|---|
-| 1 | Night mode for the lights | `snap.led_schedule` | switch; the value as received, "On · Night mode 22:00–07:00", as caption |
-| 2 | Scheduled restart | `snap.reboot_schedule` | text |
-| 3 | Auto-update | `snap.auto_update` | text |
-| 4 | Firmware | `snap.units[].need_upgrade`, `new_version` | "Loft can update to 1.3.6", one line per Deco; "Up to date"; caption "Install it from the TP-Link Deco app." when there is one; "Not reported" if `units_reported` is false |
-| 5 | Wireless backhaul | `snap.wireless_link` | text |
-| 6 | Monthly report | `snap.monthly_report` | "On", "Off". No row when it is empty |
-| 7 | System time | `snap.timezone` | text |
+| 1 | Status light | `snap.led_schedule` | switch. Off also ends night mode |
+| 2 | Night mode for the lights | `snap.led_schedule` | switch; the value as received, "On · Night mode 22:00–07:00", as caption |
+| 3 | Scheduled restart | `snap.reboot_schedule` | text |
+| 4 | Auto-update | `snap.auto_update` | text |
+| 5 | Firmware | `snap.units[].need_upgrade`, `new_version` | "Loft can update to 1.3.6", one line per Deco; "Up to date"; caption "Install it from the TP-Link Deco app." when there is one; "Not reported" if `units_reported` is false |
+| 6 | Wireless backhaul | `snap.wireless_link` | text |
+| 7 | Monthly report | `snap.monthly_report` | switch, asks before it goes off. No row when it is empty |
+| 8 | System time | `snap.timezone` | text |
 
-`snap.firmware_list` is not shown: the app never sends that read (WCT-170), so a real Deco leaves it empty. Row 4 uses what each Deco reports.
+`snap.firmware_list` is not shown: the app never sends that read (WCT-170), so a real Deco leaves it empty. Row 5 uses what each Deco reports.
 
 **This app**
 
@@ -313,12 +319,25 @@ There is no button that starts a speed test.
 | Case | Shows | Opens a page |
 |---|---|---|
 | Reported, with entries | the count and the name of the only entry: "1, Workstation"; for more, the count | yes |
-| Reported, empty | "None" | no |
+| Reported, empty | "None" | only Address reservations and Static routes, where the first entry can be added |
 | Not reported | "Not reported" | no |
 
 **A list page**: Back, the label as title, the count below it ("1 entry", "4 entries", "None", "Not reported"), then the entries as a table (C-17). Parental profiles and the two device lists are short enough for a phone; the others scroll sideways in their own region.
 
-**Changes.** The names of the switches are in `src/lib/setting-names.ts`: "Night mode for the lights", "Fast roaming", "Beamforming", "Client isolation", "UPnP", "SIP helper". Fast roaming and Beamforming ask first (C-21): "Wi-Fi drops for a short time for every wireless device, also for this one if it uses Wi-Fi. They connect again by themselves."
+### Changes
+
+The router settings with a switch have their names in `src/lib/setting-names.ts`. Fast roaming and Beamforming ask first (C-21): "Wi-Fi drops for a short time for every wireless device, also for this one if it uses Wi-Fi. They connect again by themselves." So does turning the monthly report off: "Turning off the monthly report may delete saved reports from earlier months."
+
+| Page | Above the table | In each row |
+|---|---|---|
+| Address reservations | "Reserve an address": a form with MAC address and IP address | "Change" (a form with the address), "Remove" |
+| Static routes | "Add a route": a form with Name, Network, Mask and Gateway, and the text "Only networks behind another device at home, such as 10.20.0.0 with the mask 255.255.255.0." | "Change", "Turn off" or "Turn on", "Remove" |
+| Blocked devices | | "Unblock" |
+| DPI / AI-QoS, a page of its own | Each kind of app with its priority (pill) and a switch. A priority that another one has is swapped with it | Below: "Turn off DPI / AI-QoS", with the text that this also ends the limits of QoS bandwidth and that only the TP-Link app can turn it on again |
+
+- The column with the buttons is called "Change". It is there only while the data is live and the Deco uses a form that the app knows; otherwise the reason stands above the table.
+- All changes of one list share one place for "Sending…", "Confirmed by the Deco" and a refusal, above the table.
+- **An unclear change** keeps its note where it was made. If that is not a row of Settings, the note also stands at the top of Settings, so that it can be cleared when the device is gone.
 
 ## Messages
 

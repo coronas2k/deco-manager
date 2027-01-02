@@ -14,7 +14,7 @@ pub const WRONG_WORD: &str = "Type the word that is shown. Nothing was sent.";
 pub struct ChangeRequest {
     pub action: ChangeAction,
     /// What was on the screen, as `setting_state` gave it. For a switch this is the
-    /// answer of the Deco.
+    /// answer of the Deco, and for everything else its fingerprint.
     pub seen: String,
 }
 
@@ -23,7 +23,82 @@ pub struct ChangeRequest {
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 #[ts(export)]
 pub enum ChangeAction {
-    ToggleSetting { setting: Setting, on: bool },
+    ToggleSetting {
+        setting: Setting,
+        on: bool,
+    },
+    ClientRename {
+        mac: String,
+        name: String,
+    },
+    ClientMesh {
+        mac: String,
+        enabled: bool,
+    },
+    ClientUnblock {
+        mac: String,
+    },
+    UnitLocation {
+        device_id: String,
+        preset: String,
+    },
+    ReservationAdd {
+        mac: String,
+        ip: String,
+    },
+    ReservationEdit {
+        mac: String,
+        old_ip: String,
+        new_ip: String,
+    },
+    ReservationRemove {
+        mac: String,
+    },
+    StaticRouteAdd {
+        name: String,
+        network: String,
+        mask: String,
+        gateway: String,
+    },
+    StaticRouteEdit {
+        id: String,
+        name: String,
+        network: String,
+        mask: String,
+        gateway: String,
+        enable: bool,
+    },
+    StaticRouteRemove {
+        id: String,
+    },
+    AppQosDisable,
+    /// One for each mode, in the order of `setting_state`.
+    AppQosModes {
+        modes: Vec<AppQosModeEdit>,
+    },
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, ts_rs::TS)]
+#[serde(deny_unknown_fields)]
+#[ts(export)]
+pub struct AppQosModeEdit {
+    pub selected: bool,
+    pub priority: String,
+}
+
+impl ChangeAction {
+    /// What the user has to do first, and the word that the page sent along.
+    pub fn confirmation(&self) -> (Confirm, Option<&str>) {
+        let level = match self {
+            Self::ToggleSetting { setting, on } => match setting {
+                Setting::FastRoaming | Setting::Beamforming => Confirm::Dialog,
+                Setting::MonthlyReport if !on => Confirm::Dialog,
+                _ => Confirm::OnePress,
+            },
+            _ => Confirm::OnePress,
+        };
+        (level, None)
+    }
 }
 
 /// What the user has to do before a change goes out.

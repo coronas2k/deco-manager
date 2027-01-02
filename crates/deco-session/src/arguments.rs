@@ -1,6 +1,9 @@
 //! Checks what the interface sends. The page is not trusted more than any other
 //! input: a command uses a value only after it went through here.
 
+use std::net::Ipv4Addr;
+
+use crate::guard::Mac;
 use crate::{ChangeAction, ChangeRequest};
 
 pub const BAD_ADDRESS: &str = "Enter the IP address or name of the Deco.";
@@ -8,6 +11,18 @@ pub const BAD_EMAIL: &str = "Enter the email address of the TP-Link account.";
 pub const BAD_PASSWORD: &str = "Enter the password of the TP-Link account.";
 const BAD_REPLY: &str = "This is not an answer of the Deco.";
 const LONGEST_REPLY: usize = 4096;
+const BAD_SEEN: &str = "Deco cannot tell what was on the screen. Reload the page.";
+pub const BAD_DEVICE: &str = "Enter a MAC address like 02-00-5E-20-00-01.";
+pub const BAD_IP: &str = "Enter an IP address like 192.168.68.50.";
+pub const BAD_MASK: &str = "Enter a subnet mask like 255.255.255.0.";
+pub const BAD_NETWORK: &str =
+    "This is not the first address of a network with this mask, like 10.20.0.0.";
+pub const BAD_NAME: &str = "Enter a name without line breaks. It can have up to 64 letters, and fewer with accents or other scripts.";
+pub const BAD_ROUTE_NAME: &str = "Enter a name without line breaks. It can have up to 32 letters, and fewer with accents or other scripts.";
+const BAD_ENTRY: &str = "This is not an entry of the Deco.";
+/// Identifiers of a Deco, a route and a priority: far longer than any that was seen.
+const LONGEST_ID: usize = 128;
+const MOST_MODES: usize = 32;
 pub const BAD_FINGERPRINT: &str = "This is not a fingerprint.";
 
 /// Longest name in the DNS.
@@ -77,11 +92,117 @@ pub fn setting_reply(text: &str) -> Result<serde_json::Value, &'static str> {
 
 /// A change as a page asks for it. The gate compares it with fresh answers; here is
 /// only what can be wrong with it at first sight.
-pub fn change_request(request: ChangeRequest) -> Result<ChangeRequest, &'static str> {
-    match &request.action {
-        ChangeAction::ToggleSetting { .. } => drop(setting_reply(&request.seen)?),
+pub fn change_request(mut request: ChangeRequest) -> Result<ChangeRequest, &'static str> {
+    if let ChangeAction::ToggleSetting { .. } = request.action {
+        setting_reply(&request.seen)?;
+        return Ok(request);
+    }
+    let hexadecimal = request.seen.bytes().all(|byte| byte.is_ascii_hexdigit());
+    if request.seen.len() != 64 || !hexadecimal {
+        return Err(BAD_SEEN);
+    }
+    match &mut request.action {
+        ChangeAction::ToggleSetting { .. } | ChangeAction::AppQosDisable => {}
+        ChangeAction::ClientRename { mac, name } => {
+            device(mac)?;
+            typed(name, pydeco::LONGEST_NAME, BAD_NAME)?;
+        }
+        ChangeAction::ClientMesh { mac, .. }
+        | ChangeAction::ClientUnblock { mac }
+        | ChangeAction::ReservationRemove { mac } => device(mac)?,
+        ChangeAction::UnitLocation { device_id, preset } => {
+            identifier(device_id)?;
+            if !pydeco::LOCATIONS.contains(&preset.as_str()) {
+                return Err(BAD_ENTRY);
+            }
+        }
+        ChangeAction::ReservationAdd { mac, ip } => {
+            device(mac)?;
+            ipv4(ip, BAD_IP)?;
+        }
+        ChangeAction::ReservationEdit {
+            mac,
+            old_ip,
+            new_ip,
+        } => {
+            device(mac)?;
+            ipv4(old_ip, BAD_ENTRY)?;
+            ipv4(new_ip, BAD_IP)?;
+        }
+        ChangeAction::StaticRouteAdd {
+            name,
+            network,
+            mask,
+            gateway,
+        } => route(name, network, mask, gateway)?,
+        ChangeAction::StaticRouteEdit {
+            id,
+            name,
+            network,
+            mask,
+            gateway,
+            ..
+        } => {
+            identifier(id)?;
+            route(name, network, mask, gateway)?;
+        }
+        ChangeAction::StaticRouteRemove { id } => identifier(id)?,
+        ChangeAction::AppQosModes { modes } => {
+            let long = modes.iter().any(|mode| mode.priority.len() > LONGEST_ID);
+            if modes.is_empty() || modes.len() > MOST_MODES || long {
+                return Err(BAD_ENTRY);
+            }
+        }
     }
     Ok(request)
+}
+
+fn device(mac: &mut String) -> Result<(), &'static str> {
+    trim(mac);
+    Mac::parse(mac).map(drop).ok_or(BAD_DEVICE)
+}
+
+fn ipv4(text: &mut String, wrong: &'static str) -> Result<Ipv4Addr, &'static str> {
+    trim(text);
+    text.parse().map_err(|_| wrong)
+}
+
+fn route(
+    name: &mut String,
+    network: &mut String,
+    mask: &mut String,
+    gateway: &mut String,
+) -> Result<(), &'static str> {
+    typed(name, pydeco::LONGEST_ROUTE_NAME, BAD_ROUTE_NAME)?;
+    ipv4(gateway, BAD_IP)?;
+    let network = ipv4(network, BAD_IP)?.to_bits();
+    let mask = ipv4(mask, BAD_MASK)?.to_bits();
+    if mask.leading_ones() + mask.trailing_zeros() != 32 {
+        return Err(BAD_MASK);
+    }
+    if network & !mask != 0 {
+        return Err(BAD_NETWORK);
+    }
+    Ok(())
+}
+
+/// A name that somebody typed. Spaces around it do not count.
+fn typed(name: &mut String, longest: usize, wrong: &'static str) -> Result<(), &'static str> {
+    trim(name);
+    let fine = !name.is_empty() && name.len() <= longest && !name.contains(char::is_control);
+    fine.then_some(()).ok_or(wrong)
+}
+
+fn identifier(text: &str) -> Result<(), &'static str> {
+    let fine = !text.is_empty() && text.len() <= LONGEST_ID && !text.contains(char::is_control);
+    fine.then_some(()).ok_or(BAD_ENTRY)
+}
+
+fn trim(text: &mut String) {
+    let trimmed = text.trim();
+    if trimmed.len() != text.len() {
+        *text = trimmed.to_owned();
+    }
 }
 
 #[cfg(test)]

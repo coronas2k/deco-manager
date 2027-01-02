@@ -82,6 +82,7 @@ describe("a router", () => {
       "Blocked devices: 1, Unknown Phone",
     ])
     expect(rows(home(), "decos").map((it) => it.split(":")[0])).toEqual([
+      "Status light",
       "Night mode for the lights",
       "Scheduled restart",
       "Auto-update",
@@ -180,7 +181,9 @@ describe("lists", () => {
       const one = (recorded[entries] as unknown[])[0]
       expect(shown({ [entries]: [one, one, one] })).toEqual(["3", id])
       expect(listPage(id, home({ [entries]: [one, one, one] })).rows).toHaveLength(3)
-      expect(shown({ [entries]: [] })).toEqual(["None", undefined])
+      // The first entry of these two can be added in the app.
+      const grows = id === "reservations" || id === "routes"
+      expect(shown({ [entries]: [] })).toEqual(["None", grows ? id : undefined])
       expect(shown({ [entries]: [], [reported]: false })).toEqual(["Not reported", undefined])
       expect(listPage(id, home({ [entries]: [] })).count).toBe("None")
       expect(listPage(id, home({ [entries]: [one, one] })).count).toBe("2 entries")

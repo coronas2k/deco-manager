@@ -29,7 +29,7 @@ The new connection code is written from the protocol specification, not from the
 |---|---|
 | `crates/pydeco/` | All contact with the router: the list of reads, search, discovery, in-process SSH and framing. `Router` is the entry point; `Connector` and `Link` are the traits to test against. The feature `simulator` adds a simulated router on loopback, for tests only: never switch it on in a release build. `change.rs` is the complete list of changes. `RawReply` is a reply that still holds its passwords: only a change is built from it |
 | `crates/deco-core/` | Parsing, formatting, the snapshot type, the session rules (`session.rs`: lock, trusted keys, back-off, pause), and the read plan with its cache (`reads.rs`). No Tauri, no network |
-| `crates/deco-session/` | What every version does with the router: the one task that owns the link (`session.rs`; the gate for changes is `session/changes.rs`, `action.rs` lists the changes that a screen can ask for, `setting.rs` the settings with a switch, and `guard.rs` the devices that a change must never cut off; `Shell` is what it needs around it, and `Shell::shared` is true where several pages share the link), the check of every argument (`arguments.rs`), the file with the lock and the trusted keys (`record.rs`), and the login type. No Tauri, no login store |
+| `crates/deco-session/` | What every version does with the router: the one task that owns the link (`session.rs`; the gate for changes is `session/changes.rs`, with the checks before a change in `changes/apply.rs` and what a page may offer in `changes/offers.rs`; `action.rs` lists the changes that a screen can ask for, `addresses.rs` which addresses and routes fit the home, `setting.rs` the settings with a switch, and `guard.rs` the devices that a change must never cut off; `Shell` is what it needs around it, and `Shell::shared` is true where several pages share the link), the check of every argument (`arguments.rs`), the file with the lock and the trusted keys (`record.rs`), and the login type. No Tauri, no login store |
 | `crates/deco-server/` | The web version: HTTP and HTTPS, who may use it (`access.rs`, `gate.rs`), the commands (`api.rs`), which pages are visible (`pages.rs`), settings (`config.rs`). It embeds `dist/`. Its packages never get into the apps. `examples/simulated.rs` is the server with a simulated router |
 | `src-tauri/` | Thin shell: window, commands, events, saved login (`credentials.rs`). `gen/android` is committed; `gen/apple` is *planned*, because `tauri ios init` needs a Mac |
 | `src/` | SolidJS app: `pages/` (the four of the menu, and those with a Back button), `panels/` (a device, a Deco, the connection), `components/` (`components/ui/`: Solid UI files, owned by us), `styles/` (one file per area), `lib/` (rules without a screen), `session.ts` (the router session as the interface sees it), `state.ts` (the way through the pages, and everything they share), `bindings/` (generated, never edited by hand) |
@@ -71,25 +71,25 @@ Linux needs the packages from Tauri's [prerequisites](https://v2.tauri.app/start
 
    | Change | Opcode | Only | Confirm | Proven on our Decos |
    |---|---|---|---|---|
-   | Status light | `0x401B` | night mode on or off while the light is on; *planned*: LED on/off (sending `enable_night_mode: false` when turning LED off, WCT-123) | one press | yes (night mode off and on again): main Deco BE63 1.3.5, satellites BE63 1.3.5 and X55Pro 1.7.5 (2027-01-01) |
+   | Status light | `0x401B` | night mode on or off while the light is on; the light itself on or off (off also sends `enable_night_mode: false`, WCT-123) | one press | the light itself: no. Night mode: yes (off and on again): main Deco BE63 1.3.5, satellites BE63 1.3.5 and X55Pro 1.7.5 (2027-01-01) |
    | Fast roaming | `0x4209` | on or off | dialog | no |
    | Beamforming | `0x421C` | on or off | dialog | no |
    | Client isolation (network) | `0x4303` | on or off, router mode only; on only while every client reports its own flag as off (WCT-039) | one press | no |
    | UPnP | `0x424B` | on or off, router mode only | one press | no |
    | SIP helper | `0x421E` | on or off, router mode only | one press | no |
-   | Client rename, *planned* | `0x4013` | shape "Rename" (WCT-032, WCT-033, WCT-037) | one press | no |
-   | Client mesh steering, *planned* | `0x4013` | shape "Mesh steering", client online (WCT-032, WCT-037) | one press | no |
+   | Client rename | `0x4013` | shape "Rename" (WCT-032, WCT-033, WCT-037) | one press | no |
+   | Client mesh steering | `0x4013` | shape "Mesh steering", client online (WCT-032, WCT-037) | one press | no |
    | Client isolation (single device), *planned* | `0x4013` | shape "Isolation", router mode only, client online, network isolation on, block guard (WCT-022, WCT-034, WCT-037) | dialog | no |
    | Client high priority, *planned* | `0x4013` | shape "High priority" (1 hour or off), router mode only, QoS on with rates set (WCT-036) | one press | no |
    | Client preferred unit & band, *planned* | `0x4013` | shape "Preferred unit and band" (verified forms only: auto, or pin to current unit & band; WCT-035, WCT-037) | word (pin) / dialog (auto) | no |
-   | Client unblock, *planned* | `0x4019` | plain MAC list from fresh `0x4018` (WCT-015) | one press | no |
+   | Client unblock | `0x4019` | plain MAC list from fresh `0x4018` (WCT-015) | one press | no |
    | Client block, *planned* | `0x4017` | copy exact `{mac, name, client_type}` from fresh `0x4012`; block guard (WCT-022, WCT-030, WCT-031) | dialog | no |
-   | Location of a Deco, *planned* | `0x4003` | from one preset to another (WCT-120) | one press | no |
-   | Address reservations, *planned* | `0x40C1`, `0x40C2`, `0x40C3` | router mode only; with the guards of WCT-024, WCT-045 and WCT-046 | one press | no |
-   | Private-subnet static routes, *planned* | `0x4299`, `0x4297`, `0x4296` | router mode only; private RFC1918/CGNAT/link-local destinations only (`WCT-110` to `WCT-113`); public destinations refused | one press | no |
-   | App / DPI QoS, *planned* | `0x4379` | router mode only; priority mode selection (full `dpi_qos_mode_info` echo) or disable (`{"enable": false}`); WCT-132a | one press | no |
+   | Location of a Deco | `0x4003` | from one preset to another (WCT-120) | one press | no |
+   | Address reservations | `0x40C1`, `0x40C2`, `0x40C3` | router mode only; with the guards of WCT-024, WCT-045 and WCT-046 | one press | no |
+   | Private-subnet static routes | `0x4299`, `0x4297`, `0x4296` | router mode only; private RFC1918/CGNAT/link-local destinations only (`WCT-110` to `WCT-113`); public destinations refused | one press | no |
+   | App / DPI QoS | `0x4379` | router mode only; priority mode selection (full `dpi_qos_mode_info` echo) or disable (`{"enable": false}`); WCT-132a | one press | no |
    | QoS total bandwidth, *planned* | `0x421A` | router mode only; rate change while QoS stays on, >= 1024 kbps floor (WCT-130 to WCT-132) | word | no |
-   | Monthly report switch, *planned* | `0x4223` | `{enable}` on or off; warn user that turning off may delete prior months (WCT-133) | one press (on) / dialog (off) | no |
+   | Monthly report switch | `0x4223` | `{enable}` on or off; warn user that turning off may delete prior months (WCT-133) | one press (on) / dialog (off) | no |
    | Guest network, *planned* | `0x4008` | `guest.enable` (same value on non-separate bands only, WCT-056a); plus `guest.access_duration`, `guest.host_isolation` (guest off), and `guest.bandwidth_limit` (guest off, numeric values); never `host`, `iot`, `radio`, or `backhaul` | dialog | no |
    | Multi-link (MLO) network, *planned* | `0x43B1` | complete `mlo` object minus `band_list` from fresh `0x43B0` (never partial; password stays inside `pydeco`, WCT-056b) | dialog | no |
    | ECO mode, *planned* | `0x43C1` | verified forms only: off, or on all day (`low_power` + `all_day`); schedule form stays refused (WCT-057) | word | no |

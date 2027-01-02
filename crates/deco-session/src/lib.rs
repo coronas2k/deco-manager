@@ -9,6 +9,7 @@ use deco_core::{NetData, UiFoundDeco, UiSnapshot};
 use pydeco::{Connector, SearchError};
 
 mod action;
+mod addresses;
 pub mod arguments;
 pub mod guard;
 mod login;
@@ -18,10 +19,13 @@ mod setting;
 #[cfg(test)]
 mod simulator_tests;
 
-pub use action::{ChangeAction, ChangeRequest, Confirm};
+pub use action::{AppQosModeEdit, ChangeAction, ChangeRequest, Confirm};
 pub use guard::{OwnAddresses, Requester};
 pub use login::{SavedLogin, SavedLoginView, connect_command};
-pub use session::changes::{ChangeStage, SettingChange, SettingState, SettingsState};
+pub use session::changes::{
+    AppQosModeState, AppQosState, ChangeStage, ClientState, ListState, Offer, RouteState,
+    RoutesState, SettingChange, SettingState, SettingsState, UnitState,
+};
 pub use session::{Command, Handle, Shell, Task, session, text};
 pub use setting::Setting;
 

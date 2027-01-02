@@ -1,7 +1,9 @@
 import { createMemo, Show } from "solid-js"
+import { FormRow, SwitchRow } from "~/components/change"
 import { Copyable } from "~/components/copy-button"
 import { RateText } from "~/components/flow"
 import { NOT_REPORTED, Panel, ValueRow } from "~/components/parts"
+import { sameMac } from "~/lib/changes"
 import { clientName } from "~/lib/clients"
 import { NO_RATE, pathTo } from "~/lib/flow"
 import { connLabel, isPrivateMac, kindLabel, rateLabel } from "~/lib/format"
@@ -47,8 +49,52 @@ export function DevicePanel(props: { key: string }) {
               <AddressRow label="MAC address" text={it().mac} caption={isPrivateMac(it().mac) ? "Private MAC" : undefined} />
               <ValueRow label="Internet access">{it().internet_paused ? "Paused" : "Allowed"}</ValueRow>
               <ValueRow label="Priority">{it().enable_priority ? "On" : "Off"}</ValueRow>
+              <Show when={client() !== undefined && !deco.past()}>
+                <DeviceChanges mac={it().mac} name={clientName(it())} />
+              </Show>
             </dl>
           </Panel>
+        )
+      }}
+    </Show>
+  )
+}
+
+/** What the user can change about one device. Rows inside the `<dl>`. */
+function DeviceChanges(props: { mac: string; name: string }) {
+  const { settings } = useDeco()
+  const now = () => settings.state()?.clients.find((it) => sameMac(it.mac, props.mac))
+  return (
+    <Show when={now()}>
+      {(it) => {
+        const spot = (kind: string) => `${kind}:${it().mac}`
+        return (
+          <>
+            <FormRow
+              spot={spot("client_name")}
+              label="Name"
+              value={props.name}
+              editable={it().rename_refusal === null}
+              reason={it().rename_refusal ?? ""}
+              title="Change the name"
+              fields={[{ name: "name", label: "Name", value: props.name }]}
+              onSend={({ name }) =>
+                settings.apply(spot("client_name"), { kind: "client_rename", mac: it().mac, name }, it().seen)
+              }
+            />
+            <Show when={it().mesh.on !== null || it().mesh.refusal}>
+              <SwitchRow
+                spot={spot("client_mesh")}
+                label="Mesh steering"
+                value="Lets the Decos move this device to a better one"
+                on={it().mesh.on}
+                reason={it().mesh.refusal ?? ""}
+                onSend={(enabled) =>
+                  void settings.apply(spot("client_mesh"), { kind: "client_mesh", mac: it().mac, enabled }, it().seen)
+                }
+              />
+            </Show>
+          </>
         )
       }}
     </Show>

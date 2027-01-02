@@ -31,9 +31,9 @@ fn sent(router: &Simulator) -> Vec<Value> {
 #[test]
 fn only_night_mode_differs_from_the_reply() {
     let off = Change::night_mode(&light(true), false).expect("known form");
-    assert_eq!(off.wanted(), light(false));
+    assert_eq!(off.wanted(), &light(false));
     let on = Change::night_mode(&light(false), true).expect("known form");
-    assert_eq!(on.wanted(), light(true));
+    assert_eq!(on.wanted(), &light(true));
 }
 
 /// T-171: an extra key, a missing key or another type is refused.
@@ -54,7 +54,7 @@ fn every_other_form_is_refused() {
         with("led_individual_control", json!(true)),
         with("schedule", json!([{ "time_begin": 1 }])),
         with("schedule", json!({})),
-        with("time_begin", json!("1320")),
+        with("time_begin", json!("22:00")),
         with("time_begin", json!(1440)),
         with("time_end", json!(-1)),
         with("time_end", json!(420.5)),
@@ -94,12 +94,13 @@ type Make = fn(&Value, bool) -> Result<Change, NoChange>;
 
 /// The settings that are one switch: the read, the number of the change (section 4 of
 /// the catalogue) and what makes it.
-const SWITCHES: [(Read, u16, Make); 5] = [
+const SWITCHES: [(Read, u16, Make); 6] = [
     (Read::FastRoaming, 0x4209, Change::fast_roaming),
     (Read::Beamforming, 0x421C, Change::beamforming),
     (Read::ClientIsolation, 0x4303, Change::client_isolation),
     (Read::Upnp, 0x424B, Change::upnp),
     (Read::SipAlg, 0x421E, Change::sip_alg),
+    (Read::MonthlyReportSwitch, 0x4223, Change::monthly_report),
 ];
 
 #[tokio::test]

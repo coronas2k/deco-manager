@@ -1,15 +1,25 @@
 //! The gate for the changes that rule 1 of `CLAUDE.md` allows
-//! (`docs/specifications/protocol/08-write-safety.md`). It is the same for every setting.
+//! (`docs/specifications/protocol/08-write-safety.md`). It is the same for every change;
+//! `apply.rs` has the checks before one, and `offers.rs` what the pages may offer.
 //!
 //! One press of a button sends at most one change. A note is on the disk before it
 //! goes out and stays until a read has shown the result, also after a restart.
 //! Nothing here sends a change a second time or puts an old value back.
 
-use pydeco::{Change, NoChange};
+use pydeco::{Change, Kind, NoChange};
 use serde_json::Value;
 
 use super::*;
+use crate::setting::{kind_of_note, needs_router_mode, patience};
 use deco_core::session::{ChangeNote, Unclear};
+
+mod apply;
+mod offers;
+
+pub use offers::{
+    AppQosModeState, AppQosState, ClientState, ListState, Offer, RouteState, RoutesState,
+    SettingState, SettingsState, UnitState,
+};
 
 /// While the old value is still there, it is read this often.
 const LOOK_AGAIN: Duration = Duration::from_secs(5);
@@ -32,6 +42,15 @@ pub(super) mod text {
     pub const ISOLATED: &str = "At least one device is marked as isolated. Turning this on would cut it off from the others. Nothing was sent.";
     pub const ISOLATION_UNKNOWN: &str =
         "The Deco did not tell which devices are marked as isolated. Nothing was sent.";
+    pub const GONE: &str = "It is not in the list of the Deco any more. Nothing was sent.";
+    pub const OFFLINE: &str = "The device is offline. Nothing was sent.";
+    pub const HAS_PRIORITY: &str = "The device has high priority at the moment, and this change could start its time again. Nothing was sent.";
+    pub const NOT_ALLOWED: &str = "Deco does not send this value. Nothing was sent.";
+    pub const OWN_NAME: &str = "This Deco has a name of your own. Only the TP-Link Deco app can put that back, so change it there. Nothing was sent.";
+    pub const FULL: &str = "The list of the Deco is full. Nothing was sent.";
+    pub const TAKEN: &str =
+        "There is a route to this network or with this name already. Nothing was sent.";
+    pub const PUBLIC: &str = "Deco only changes routes to private networks behind another device at home. Nothing was sent.";
     pub const NOT_NOTED: &str = "Deco could not save its note. Nothing was sent.";
 
     pub const DONE: &str = "Done. The Deco shows the new setting.";
@@ -45,31 +64,16 @@ pub(super) mod text {
         "Deco could not read its own notes. A change may have been sent before.";
 }
 
-/// What the page shows about the settings that it can change.
-#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, ts_rs::TS)]
-#[ts(export)]
-pub struct SettingsState {
-    pub settings: Vec<SettingState>,
-    /// The last change, if its result is not clear or it was made in this run.
-    pub change: Option<SettingChange>,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, ts_rs::TS)]
-#[ts(export)]
-pub struct SettingState {
-    pub setting: Setting,
-    /// The Deco's last answer, word for word.
-    pub reply: Option<String>,
-    /// `None` when it cannot be changed. Then `refusal` says why, if there is a reply.
-    pub on: Option<bool>,
-    pub refusal: Option<String>,
-}
-
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, ts_rs::TS)]
 #[ts(export)]
 pub struct SettingChange {
-    pub setting: Setting,
-    /// Where the user put the switch.
+    /// The name of the change. Empty for one that this version does not know.
+    pub kind: String,
+    /// The device or Deco that it is for.
+    pub target: String,
+    /// For a change that is a switch.
+    pub setting: Option<Setting>,
+    /// Where the user put that switch.
     pub on: bool,
     pub since_ms: u64,
     pub stage: ChangeStage,
@@ -129,6 +133,12 @@ impl<C: Connector, S: RecordStore + Send + 'static, U: Shell> Task<C, S, U> {
     /// `seen` is the answer that the user had on the screen. An error means that
     /// nothing was sent. `Ok` says nothing about the result: see [`SettingsState`].
     pub(super) async fn change(&mut self, setting: Setting, on: bool, seen: &Value) -> Answer {
+        self.may_change()?;
+        let change = self.checked_change(setting, on, seen).await;
+        self.send_change(change).await
+    }
+
+    fn may_change(&self) -> Answer {
         if self.rules.change().is_some() {
             return Err(text::WAITS);
         }
@@ -137,7 +147,11 @@ impl<C: Connector, S: RecordStore + Send + 'static, U: Shell> Task<C, S, U> {
         if !open || self.settling || self.wanted.is_some() || self.away {
             return Err(text::NO_SESSION);
         }
-        let change = self.checked_change(setting, on, seen).await;
+        Ok(())
+    }
+
+    /// The only place where a change goes out.
+    async fn send_change(&mut self, change: Result<Change, &'static str>) -> Answer {
         if change.is_err() {
             self.show();
         }
@@ -148,9 +162,11 @@ impl<C: Connector, S: RecordStore + Send + 'static, U: Shell> Task<C, S, U> {
         let note = ChangeNote {
             since_ms: unix_ms(),
             host_key: host_key.to_owned(),
-            read: setting.read().name().into(),
-            before: seen.clone(),
-            wanted: change.wanted(),
+            read: change.kind().read().name().into(),
+            kind: change.kind().name().into(),
+            target: change.target().into(),
+            before: change.before().clone(),
+            wanted: change.wanted().clone(),
             unclear: None,
         };
         let Some(link) = &mut self.link else {
@@ -197,7 +213,7 @@ impl<C: Connector, S: RecordStore + Send + 'static, U: Shell> Task<C, S, U> {
         on: bool,
         seen: &Value,
     ) -> Result<Change, &'static str> {
-        if setting.needs_router_mode() && self.is_access_point() {
+        if needs_router_mode(setting.kind()) && self.is_access_point() {
             return Err(text::ACCESS_POINT);
         }
         if setting == Setting::ClientIsolation && on {
@@ -260,8 +276,8 @@ impl<C: Connector, S: RecordStore + Send + 'static, U: Shell> Task<C, S, U> {
         self.next_read_of_result().is_some_and(|at| at <= now())
     }
 
-    /// Reads the setting once and compares all of it (WSF-080 to WSF-087). While the
-    /// old value is there, the task comes back later and does other work meanwhile.
+    /// Reads once and compares all that the change is about (WSF-080 to WSF-087). Until
+    /// the wanted value is there, the task comes back and does other work meanwhile.
     /// Without a link the note stays, and the next session comes back here.
     pub(super) async fn read_result(&mut self) {
         let Some(note) = self.rules.change().cloned() else {
@@ -271,18 +287,20 @@ impl<C: Connector, S: RecordStore + Send + 'static, U: Shell> Task<C, S, U> {
             return self.unclear(Unclear::OtherRouter);
         }
         // A note of a newer version about something this one does not know.
-        let Some(setting) = Setting::of_note(&note.read) else {
+        let Some(kind) = kind_of_note(&note.kind, &note.read) else {
             return self.unclear(Unclear::NotRead);
         };
-        let first = || now() + setting.patience();
+        let first = || now() + patience(kind);
         let until = self.changes.look.take().map_or_else(first, |it| it.until);
-        let why = if self.fetch(setting.read()).await {
-            match self.cache.reply(setting.read().name()) {
-                Some(reply) if *reply == note.wanted => {
+        let why = if self.fetch(kind.read()).await {
+            let reply = self.cache.reply(kind.read().name());
+            match reply.and_then(|reply| kind.view(reply, &note.target)) {
+                Some(now) if kind.shows(&now, &note.wanted) => {
                     return self.end_change(ChangeStage::Done, text::DONE.into());
                 }
-                Some(reply) if *reply == note.before => Unclear::NotApplied,
-                _ => return self.unclear(Unclear::Different),
+                Some(now) if kind.shows(&now, &note.before) => Unclear::NotApplied,
+                // Another value may be one on the way to the wanted one.
+                _ => Unclear::Different,
             }
         } else if self.link.is_none() {
             return;
@@ -361,7 +379,7 @@ impl<C: Connector, S: RecordStore + Send + 'static, U: Shell> Task<C, S, U> {
         }
     }
 
-    pub(super) fn settings(&self) -> SettingsState {
+    fn last_change(&self) -> Option<SettingChange> {
         let waiting = self.rules.change().map(|note| {
             let (stage, text) = match note.unclear {
                 None => (ChangeStage::Checking, text::CHECKING),
@@ -369,30 +387,7 @@ impl<C: Connector, S: RecordStore + Send + 'static, U: Shell> Task<C, S, U> {
             };
             setting_change(note, stage, text.into())
         });
-        SettingsState {
-            settings: Setting::ALL.map(|it| self.setting(it)).into(),
-            change: waiting.or_else(|| self.changes.last.clone()),
-        }
-    }
-
-    fn setting(&self, setting: Setting) -> SettingState {
-        let reply = self.cache.reply(setting.read().name());
-        let possible = reply.map(|reply| -> Result<bool, &'static str> {
-            if setting.needs_router_mode() && self.is_access_point() {
-                return Err(text::ACCESS_POINT);
-            }
-            let on = setting.value(reply).ok_or(text::UNKNOWN_FORM)?;
-            setting.change(reply, !on).map_err(no_change)?;
-            Ok(on)
-        });
-        let refusal = possible.and_then(Result::err);
-        SettingState {
-            setting,
-            reply: reply.map(word_for_word),
-            on: possible.and_then(Result::ok),
-            // Nobody has tried to send anything yet.
-            refusal: refusal.map(|text| text.replace(" Nothing was sent.", "")),
-        }
+        waiting.or_else(|| self.changes.last.clone())
     }
 }
 
@@ -406,10 +401,14 @@ fn setting_change(note: &ChangeNote, stage: ChangeStage, text: String) -> Settin
         Value::Null => String::new(),
         value => word_for_word(value),
     };
-    let setting = Setting::of_note(&note.read).unwrap_or(Setting::NightMode);
+    let kind = kind_of_note(&note.kind, &note.read);
+    let setting = kind.and_then(Setting::of_kind);
+    let on = setting.and_then(|it| it.value(&note.wanted));
     SettingChange {
+        kind: kind.map(Kind::name).unwrap_or_default().into(),
+        target: note.target.clone(),
         setting,
-        on: setting.value(&note.wanted).unwrap_or_default(),
+        on: on.unwrap_or_default(),
         since_ms: note.since_ms,
         stage,
         text,
@@ -423,6 +422,14 @@ fn no_change(why: NoChange) -> &'static str {
         NoChange::UnknownForm => text::UNKNOWN_FORM,
         NoChange::LightOff => text::LIGHT_OFF,
         NoChange::Nothing => text::ALREADY,
+        NoChange::Gone => text::GONE,
+        NoChange::Offline => text::OFFLINE,
+        NoChange::HasPriority => text::HAS_PRIORITY,
+        NoChange::NotAllowed => text::NOT_ALLOWED,
+        NoChange::OwnName => text::OWN_NAME,
+        NoChange::Full => text::FULL,
+        NoChange::Taken => text::TAKEN,
+        NoChange::PublicDestination => text::PUBLIC,
     }
 }
 

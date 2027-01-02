@@ -8,7 +8,7 @@ import { away, calls, connected, emit, expect, expectAccessible, LOGIN, open, PU
 import { main, nav, show, sideways, smallTargets, title } from "./pages.ts"
 
 /** The settings with this state of the night mode. */
-const light = (changes: Partial<SettingState> = {}, change: SettingChange | null = null) =>
+const light = (changes: Partial<SettingState> = {}, change: Partial<SettingChange> | null = null) =>
   settings({ night_mode: changes }, change)
 
 /** Opens Settings with this state of the settings. */
@@ -27,20 +27,20 @@ const control = (page: Page, name: string) => page.getByRole("switch", { name, e
 const nightMode = (page: Page) => control(page, "Night mode for the lights")
 const clear = (page: Page) => main(page).getByRole("button", { name: "I have checked it" })
 
-const DONE: SettingChange = {
-  setting: "night_mode",
+const DONE = {
+  setting: "night_mode" as const,
   on: false,
   since_ms: 5,
-  stage: "done",
+  stage: "done" as const,
   text: "Done. The Deco shows the new setting.",
   before: "",
   wanted: "",
 }
-const CHECKING: SettingChange = { ...DONE, stage: "checking", text: "The change was sent." }
-const UNCLEAR: SettingChange = {
+const CHECKING = { ...DONE, stage: "checking" as const, text: "The change was sent." }
+const UNCLEAR = {
   ...DONE,
   since_ms: 1_800_000_000_123,
-  stage: "unclear",
+  stage: "unclear" as const,
   text: "The Deco still has the old setting.",
   before: "{}",
   wanted: "{}",
@@ -157,7 +157,7 @@ test.describe("changes", () => {
   })
 
   test("shows a change that the Deco refused, and takes the next press", async ({ page }) => {
-    const refused: SettingChange = { ...DONE, stage: "refused", text: "The Deco refused the change (error 1). It has the old setting." }
+    const refused = { ...DONE, stage: "refused" as const, text: "The Deco refused the change (error 1). It has the old setting." }
     await openSettings(page, light())
     await become(page, light({}, refused))
     await nightMode(page).click()
@@ -274,7 +274,7 @@ test.describe("changes", () => {
     const all: Setting[] = ["night_mode", "fast_roaming", "client_isolation", "upnp", "sip_alg"]
     for (const id of all) await expect(row(page, id)).toContainText("Waits for the result of the last change: Beamforming.")
     const switches = page.getByRole("switch")
-    await expect(switches).toHaveCount(6)
+    await expect(switches).toHaveCount(7)
     for (const it of await switches.all()) {
       await expect(it).toBeDisabled()
       await it.click({ force: true })
@@ -303,7 +303,7 @@ test.describe("changes", () => {
 
   test("has no switch while the data is not live, but a change can be cleared", async ({ page }) => {
     await openSettings(page)
-    await expect(page.getByRole("switch")).toHaveCount(6)
+    await expect(page.getByRole("switch")).toHaveCount(7)
     await control(page, "Beamforming").click()
     await expect(main(page).getByRole("group")).toBeVisible()
     await emit(page, away({ state: "paused" }))
@@ -330,7 +330,7 @@ test.describe("changes", () => {
     await expect(main(page)).toContainText("Refresh to change a setting.")
     await expect(page.getByRole("switch")).toHaveCount(0)
     await emit(page, recordedSnapshot({ pulled_at_unix: PULLED_AT + 96 }))
-    await expect(page.getByRole("switch")).toHaveCount(6)
+    await expect(page.getByRole("switch")).toHaveCount(7)
     await expect(main(page).getByRole("group")).toHaveCount(0)
     expect(await calls(page, "change_setting")).toBe(0)
   })
@@ -344,7 +344,7 @@ test.describe("the page", () => {
     const sections = ["Wi-Fi", "Internet", "Local network", "Security", "Decos", "This app", "Log"]
     await expect(main(page).getByRole("heading", { level: 2 })).toHaveText(sections)
     await expect(page.getByRole("navigation", { name: "Sections" }).getByRole("button")).toHaveText(sections)
-    await expect(page.getByRole("switch")).toHaveCount(6)
+    await expect(page.getByRole("switch")).toHaveCount(7)
     await expect(main(page).getByRole("radio")).toHaveCount(3)
     await expect(main(page).locator("select, input:not([aria-hidden=true]), textarea")).toHaveCount(0)
     await expect(main(page).getByRole("checkbox")).toHaveCount(0)
@@ -360,7 +360,7 @@ test.describe("the page", () => {
     })
     await show(page, "Settings")
     const values = await main(page).locator("dl .value").allInnerTexts()
-    expect(values.length).toBe(48)
+    expect(values.length).toBe(49)
     expect(new Set(values)).toEqual(new Set(["Not reported"]))
     await expect(main(page)).not.toContainText(/undefined|null/)
     await expect(main(page).locator("button.row")).toHaveCount(1)

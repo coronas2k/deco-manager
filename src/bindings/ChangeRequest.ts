@@ -7,6 +7,6 @@ import type { ChangeAction } from "./ChangeAction.ts";
 export type ChangeRequest = { action: ChangeAction, 
 /**
  * What was on the screen, as `setting_state` gave it. For a switch this is the
- * answer of the Deco.
+ * answer of the Deco, and for everything else its fingerprint.
  */
 seen: string, };

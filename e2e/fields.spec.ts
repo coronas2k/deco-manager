@@ -117,5 +117,5 @@ test("without any value, no place is blank", async ({ page }) => {
     expect(blank, name).toEqual([])
   }
   await show(page, "Settings")
-  await expect(main(page).getByRole("switch")).toHaveCount(6)
+  await expect(main(page).getByRole("switch")).toHaveCount(7)
 })

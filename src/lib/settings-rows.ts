@@ -21,8 +21,10 @@ export type Row = {
   copy?: string
   /** Has a switch. */
   setting?: Setting
-  /** Opens the page of this list. Left out when there are no entries. */
+  /** Opens the page of this list. Left out when there are no entries and none can be added. */
   list?: ListId
+  /** Opens the page for the apps with priority. */
+  apps?: boolean
 }
 export type Section = { id: SectionId; title: string; text?: string; rows: Row[] }
 export type Column = {
@@ -130,7 +132,8 @@ export function listPage(id: ListId, snap: UiSnapshot): ListPage {
 
 function listRow(id: ListId, snap: UiSnapshot): Row {
   const { title, count, rows } = listPage(id, snap)
-  if (rows.length === 0) return { id, label: title, value: count }
+  const grows = id === "reservations" || id === "routes"
+  if (rows.length === 0) return { id, label: title, value: count, list: grows && count !== MISSING ? id : undefined }
   const only = rows.length === 1 && rows[0][0] !== MISSING
   return { id, label: title, value: only ? `1, ${rows[0][0]}` : String(rows.length), list: id }
 }
@@ -225,7 +228,7 @@ export function settingSections(snap: UiSnapshot, waiting?: Setting): Section[] 
     text("iptv", "IPTV / VLAN", snap.iptv_vlan, "router"),
     text("ddns", "DDNS", snap.ddns, "router"),
     text("qos", "QoS bandwidth", pair(snap.qos_down, snap.qos_up, rateLabel), "router"),
-    text("dpi", "DPI / AI-QoS", snap.dpi_qos, "router"),
+    { ...text("dpi", "DPI / AI-QoS", snap.dpi_qos, "router"), apps: Boolean(snap.dpi_qos.trim()) },
     text("backup", "Internet backup", snap.internet_backup, "router"),
     text("vpn", "VPN client", snap.vpn_client, "router"),
   ]
@@ -256,12 +259,13 @@ export function settingSections(snap: UiSnapshot, waiting?: Setting): Section[] 
     list("blocked"),
   ]
   const decos: Part[] = [
+    change("led_power", snap.led_schedule && (snap.led_schedule.startsWith("Off") ? "Off" : "On")),
     change("night_mode", snap.led_schedule),
     text("restart", "Scheduled restart", snap.reboot_schedule),
     text("auto-update", "Auto-update", snap.auto_update),
     { id: "firmware", label: "Firmware", ...firmware(snap) },
     text("backhaul", "Wireless backhaul", snap.wireless_link),
-    ...(snap.monthly_report ? [text("monthly-report", "Monthly report", snap.monthly_report)] : []),
+    ...(snap.monthly_report || waiting === "monthly_report" ? [change("monthly_report", snap.monthly_report)] : []),
     text("time", "System time", snap.timezone),
   ]
 

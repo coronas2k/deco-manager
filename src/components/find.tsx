@@ -1,6 +1,6 @@
 import { createMemo, createSignal, For, Show } from "solid-js"
 import { IconClose } from "~/components/icons"
-import { openChange } from "~/components/setting-row"
+import { openChange } from "~/components/change"
 import { Button } from "~/components/ui/button"
 import { Command, CommandDialog, CommandEmpty, CommandInput, CommandItem, CommandList } from "~/components/ui/command"
 import { DialogClose } from "~/components/ui/dialog"
@@ -20,7 +20,7 @@ export function Find() {
 function Search() {
   const deco = useDeco()
   const [query, setQuery] = createSignal("")
-  const found = createMemo(() => find(deco.snapshot(), query(), openChange(deco.settings)?.setting))
+  const found = createMemo(() => find(deco.snapshot(), query(), openChange(deco.settings)?.setting ?? undefined))
   const open = (target: Target) => {
     if (target.kind === "setting") return deco.settingsPage.goTo(target.section, target.row)
     if (target.kind !== "list") return deco.reveal(target)

@@ -982,6 +982,7 @@ dependencies = [
  "secrecy",
  "serde",
  "serde_json",
+ "sha2",
  "tokio",
  "ts-rs",
 ]
@@ -3351,6 +3352,7 @@ dependencies = [
 name = "pydeco"
 version = "0.2.0"
 dependencies = [
+ "base64 0.23.1",
  "crc32fast",
  "flate2",
  "hex",

@@ -290,6 +290,10 @@ impl Guard {
     }
 }
 
+pub fn unit_ips(reply: &Value) -> Option<Vec<Ipv4Addr>> {
+    units(reply).map(|units| units.ips)
+}
+
 /// Every address of every Deco. `None` when one of them cannot be recognised.
 fn units(reply: &Value) -> Option<Devices> {
     let all = reply["device_list"]

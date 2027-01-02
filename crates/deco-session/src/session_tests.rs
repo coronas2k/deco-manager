@@ -15,6 +15,8 @@ use crate::lock;
 
 #[path = "session/changes_tests.rs"]
 mod changes_tests;
+#[path = "session/home_tests.rs"]
+mod home_tests;
 
 const SECRET: &str = "synthetic-secret";
 const KEY: &str = "SHA256:first";
@@ -171,10 +173,12 @@ impl Link for FakeLink {
 
     async fn change(&mut self, change: &pydeco::Change) -> Result<(), ReadError> {
         sleep(READ_TIME).await;
+        lock(&self.0.reads).push("change");
         // The note has to be on the disk by now.
         let record = lock(&self.0.record).clone().expect("a record");
         let note = record.change.expect("a note");
-        assert_eq!((note.wanted, note.unclear), (change.wanted(), None));
+        assert_eq!((&note.wanted, note.unclear), (change.wanted(), None));
+        assert_eq!(note.kind, change.kind().name());
         let result = self.0.changes.change(change);
         if let Err(ReadError::Lost(lost)) = result {
             *lock(&self.0.lost) = Some(lost);
@@ -229,6 +233,14 @@ impl Shell for FakeShell {
 
     fn shared(&self) -> bool {
         self.0.shared.load(SeqCst)
+    }
+
+    /// The desk of the simulated home.
+    fn own_addresses(&self) -> OwnAddresses {
+        OwnAddresses {
+            ips: vec![[192, 0, 2, 102].into()],
+            macs: Vec::new(),
+        }
     }
 }
 

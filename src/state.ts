@@ -14,7 +14,7 @@ import { createSettingsPage } from "~/settings-page"
 /** What the panel shows. `key` is `clientKey` of a device or `unitKey` of a Deco. */
 export type Choice = { kind: "device" | "deco"; key: string } | { kind: "connection" }
 /** A page with a Back button. The log is one only where there is no menu, and so no Settings. */
-export type Sub = { kind: "about" } | { kind: "log" } | { kind: "list"; list: ListId }
+export type Sub = { kind: "about" } | { kind: "log" } | { kind: "list"; list: ListId } | { kind: "apps" }
 
 /** The value of `data-opener` on the control that opens this choice. It gets the focus back. */
 export const openerOf = (choice: Choice) => (choice.kind === "connection" ? "connection" : `${choice.kind}:${choice.key}`)

@@ -7,6 +7,7 @@ import { Strip } from "~/components/strip"
 import { PAGES } from "~/lib/pages"
 import { onWeb } from "~/lib/platform"
 import { About } from "~/pages/about"
+import { Apps } from "~/pages/apps"
 import { Devices } from "~/pages/devices"
 import { Gate } from "~/pages/gate"
 import { ListPage } from "~/pages/list"
@@ -152,6 +153,9 @@ function Page() {
       </Match>
       <Match when={deco.stage() === "placeholders"}>
         <Placeholders page={deco.page()} />
+      </Match>
+      <Match when={deco.sub()?.kind === "apps"}>
+        <Apps />
       </Match>
       <Match when={list()}>{(id) => <ListPage id={id()} />}</Match>
       <Match when={deco.page() === "devices"}>

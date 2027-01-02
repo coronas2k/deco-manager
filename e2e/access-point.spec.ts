@@ -16,7 +16,7 @@ test("an access point shows what it does and names what the router does", async 
   await expect(headings(page)).toHaveText(sections)
   await expect(page.getByRole("navigation", { name: "Sections" }).getByRole("button")).toHaveText(sections)
   // Fast roaming, Beamforming and the lights.
-  await expect(page.getByRole("switch")).toHaveCount(3)
+  await expect(page.getByRole("switch")).toHaveCount(4)
   await expect(rows(page, "internet")).toHaveText([/^Status/, /^Last speed test/, /^Fixed WAN port/])
   await expect(rows(page, "local")).toHaveText(["Network", "Mode", "Deco address"])
   await expect(rows(page, "security")).toHaveText(["Network quality", "Access control", "Access control list", "Blocked devices"])
@@ -37,7 +37,7 @@ test("a router and an unknown mode show everything", async ({ page }) => {
     await emit(page, recordedSnapshot({ mode }))
     await expect(rows(page, "internet")).toHaveCount(15)
     await expect(rows(page, "local")).toHaveCount(10)
-    await expect(page.getByRole("switch")).toHaveCount(6)
+    await expect(page.getByRole("switch")).toHaveCount(7)
     await expect(main(page)).not.toContainText(DONE_BY_ROUTER)
   }
 })

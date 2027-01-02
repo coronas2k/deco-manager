@@ -19,7 +19,7 @@ use pydeco::{CallRecord, Connector, Link, LinkLost, Read, ReadError, Timing};
 use tokio::sync::{mpsc, oneshot};
 
 use crate::action::{ChangeAction, ChangeRequest};
-use crate::guard::Requester;
+use crate::guard::{OwnAddresses, Requester};
 use crate::login::SavedLogin;
 use crate::setting::Setting;
 
@@ -67,6 +67,10 @@ pub trait Shell: Send + 'static {
     /// session that is open or an attempt that waits: it belongs to all of them.
     fn shared(&self) -> bool {
         false
+    }
+    /// The addresses of this computer, for the guards of a change.
+    fn own_addresses(&self) -> OwnAddresses {
+        OwnAddresses::look_up()
     }
     /// Saves the login in the store of the system, unless the user has forgotten
     /// it since `ticket`. May take long. True when it is saved.
@@ -313,14 +317,7 @@ impl<C: Connector, S: RecordStore + Send + 'static, U: Shell> Task<C, S, U> {
                 Ok(())
             }
             Command::Change { setting, on, seen } => self.change(setting, on, &seen).await,
-            Command::Apply { request, from: _ } => match request.action {
-                ChangeAction::ToggleSetting { setting, on } => {
-                    match crate::arguments::setting_reply(&request.seen) {
-                        Ok(seen) => self.change(setting, on, &seen).await,
-                        Err(refusal) => Err(refusal),
-                    }
-                }
-            },
+            Command::Apply { request, from } => self.apply(request, from).await,
             Command::ForgiveChange(since_ms) => {
                 let forgiven = self.rules.forgive_change(since_ms);
                 // Other pages of the web version learn it from the snapshot.

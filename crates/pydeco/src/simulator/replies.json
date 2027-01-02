@@ -29,8 +29,7 @@
         "device_id": "SIMULATED-UNIT-2",
         "mac": "02-00-5E-10-00-02",
         "device_model": "X00",
-        "nickname": "custom",
-        "custom_nickname": "SGFyYm91cg==",
+        "nickname": "office",
         "role": "slave",
         "device_ip": "192.0.2.2",
         "online": true,
@@ -119,7 +118,12 @@
           "connection_type": [
             "band5"
           ]
-        }
+        },
+        "remain_time": 1800,
+        "enable_isolation": false,
+        "client_mesh": true,
+        "space_id": "1",
+        "owner_id": ""
       },
       {
         "name": "QW5jaG9yIERlc2s=",
@@ -136,7 +140,12 @@
           "connection_type": [
             "wired"
           ]
-        }
+        },
+        "remain_time": 0,
+        "enable_isolation": false,
+        "client_mesh": true,
+        "space_id": "1",
+        "owner_id": ""
       },
       {
         "name": "Q29tcGFzcyBQaG9uZQ==",
@@ -153,7 +162,12 @@
           "connection_type": [
             "band2_4"
           ]
-        }
+        },
+        "remain_time": 0,
+        "enable_isolation": false,
+        "client_mesh": true,
+        "space_id": "1",
+        "owner_id": ""
       },
       {
         "name": "S2V0dGxlIFBsdWc=",
@@ -164,9 +178,14 @@
         "wire_type": "unknown",
         "online": false,
         "enable_priority": false,
-        "enable_internet": true
+        "enable_internet": true,
+        "remain_time": 0,
+        "enable_isolation": false,
+        "space_id": "1",
+        "owner_id": ""
       }
-    ]
+    ],
+    "priority_count_max": 16
   },
   "client_list_speed": {
     "client_list_speed": [
@@ -322,7 +341,8 @@
         "mac": "02-00-5E-20-00-05",
         "client_type": "phone"
       }
-    ]
+    ],
+    "max_count": 128
   },
   "dhcp_leases": {
     "client_lease": [
@@ -341,7 +361,8 @@
         "ip": "192.0.2.102",
         "mac": "02-00-5E-20-00-02"
       }
-    ]
+    ],
+    "reservation_list_max_count": 64
   },
   "port_forwarding": {
     "port_forwarding_list": [
@@ -458,14 +479,20 @@
     ]
   },
   "static_routes": {
+    "max_count": 32,
+    "interface": [
+      "lan",
+      "internet"
+    ],
     "route_static_list": [
       {
+        "id": "1",
+        "enable": true,
         "name": "Simulated route",
-        "network": "203.0.113.0",
+        "ip": "10.20.0.0",
         "mask": "255.255.255.0",
         "gateway": "192.0.2.254",
-        "interface": "LAN",
-        "enable": true
+        "interface": "lan"
       }
     ]
   },
@@ -565,6 +592,12 @@
         "ip": "192.0.2.0",
         "mask": "255.255.255.0",
         "gateway": "0.0.0.0",
+        "interface": "lan"
+      },
+      {
+        "ip": "10.20.0.0",
+        "mask": "255.255.255.0",
+        "gateway": "192.0.2.254",
         "interface": "lan"
       }
     ]
