@@ -91,6 +91,12 @@ impl Light {
         }
     }
 
+    /// Like `reply`, for a change that has to repeat a password.
+    pub fn raw(&self, read: Read) -> Option<RawReply> {
+        let home = lock(&self.home);
+        home.as_ref()?.get(&read).cloned().map(RawReply::new)
+    }
+
     fn setting(&self) -> Result<Value, ReadError> {
         if self.light_fails.load(SeqCst) {
             return Err(ReadError::TimedOut);
@@ -439,6 +445,7 @@ async fn a_restart_reads_and_never_sends() {
             target: String::new(),
             before: light(true),
             wanted: light(false),
+            main_wifi: None,
             unclear: None,
         });
         *lock(&world.record) = Some(record);
@@ -468,6 +475,7 @@ async fn another_deco_does_not_answer_for_the_first() {
         target: String::new(),
         before: light(true),
         wanted: light(false),
+        main_wifi: None,
         unclear: None,
     });
     *lock(&world.record) = Some(record);

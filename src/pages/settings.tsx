@@ -24,13 +24,25 @@ const LOCKED: Partial<Record<ConnectionState, string>> = {
   stale: "Refresh to change a setting.",
 }
 
+/** Where the changes of a row with more than a switch tell how they went. */
+const ROW_SPOTS = { guest: "guest_power", mlo: "mlo", eco: "eco_mode", qos: "qos_rates" } as const
+
 export function Settings() {
   const deco = useDeco()
   const sections = createMemo(() => settingSections(deco.snapshot(), openChange(deco.settings)?.setting ?? undefined))
   /** A change that has no row here, such as the one of a device that is gone. It can be cleared here too. */
   const elsewhere = () => {
     const it = openChange(deco.settings)
-    return it && it.setting === null && it.stage !== "refused" ? spotOf(it) : null
+    if (!it || it.setting !== null || it.stage === "refused") return null
+    return hasRow(spotOf(it)) ? null : spotOf(it)
+  }
+  const hasRow = (spot: string) => {
+    const guest = deco.past() ? null : deco.settings.state()?.guest
+    if (spot === "guest_time") return guest?.time != null
+    if (spot === "guest_isolation") return guest?.isolated != null
+    if (spot === "guest_limit") return guest?.limit != null
+    const rows = sections().flatMap((it) => it.rows)
+    return rows.some((it) => it.control !== undefined && ROW_SPOTS[it.control] === spot)
   }
   const all = (): { id: SectionId; title: string }[] => [
     ...sections(),

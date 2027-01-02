@@ -8,4 +8,17 @@ export type ClientState = { mac: string, seen: string,
 /**
  * Why it cannot get another name.
  */
-rename_refusal: string | null, mesh: Offer, };
+rename_refusal: string | null, mesh: Offer, 
+/**
+ * `on: None` without a refusal: not told, or not in this mode. Whether it would hit
+ * the one who asks is found out at the press.
+ */
+isolated: Offer, 
+/**
+ * On is one hour.
+ */
+priority: Offer, 
+/**
+ * Whether it is tied to one Deco and one band.
+ */
+pinned: Offer, block_refusal: string | null, };

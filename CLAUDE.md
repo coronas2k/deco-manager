@@ -67,7 +67,7 @@ Linux needs the packages from Tauri's [prerequisites](https://v2.tauri.app/start
 
 1. **Only listed changes.** `crates/pydeco` sends only opcodes listed as reads, and the changes in this table. It refuses every other number. No screen offers any other change, not even as a disabled control. Do not call the router's web interface.
 
-   A change is strictly safe when all of this is true in `09-write-catalogue.md`: it cuts no connection, it has an undo, this exact body was seen working on a real Deco, it needs no confirmation word, it opens nothing to the internet, and its number is neither guarded nor on the never-send list. The owner has also explicitly enabled the conditionally safe, hardware-verified changes in this table (those that briefly drop Wi-Fi or affect one client, or require a confirmation dialog or typed confirmation word), governed by `docs/specifications/safe-writes-implementation.md`. The never-send list (`WCT-160`), guarded-refused list (`WCT-150`), internet-exposing writes (port forwarding, IPv6 firewall, VPN, WPS), and forms that are only inferred stay out. *Planned* means not built yet:
+   A change is strictly safe when all of this is true in `09-write-catalogue.md`: it cuts no connection, it has an undo, this exact body was seen working on a real Deco, it needs no confirmation word, it opens nothing to the internet, and its number is neither guarded nor on the never-send list. The owner has also explicitly enabled the conditionally safe, hardware-verified changes in this table (those that briefly drop Wi-Fi or affect one client, or require a confirmation dialog or typed confirmation word), governed by `docs/specifications/safe-writes-implementation.md`. The never-send list (`WCT-160`), guarded-refused list (`WCT-150`), internet-exposing writes (port forwarding, IPv6 firewall, VPN, WPS), and forms that are only inferred stay out:
 
    | Change | Opcode | Only | Confirm | Proven on our Decos |
    |---|---|---|---|---|
@@ -79,20 +79,20 @@ Linux needs the packages from Tauri's [prerequisites](https://v2.tauri.app/start
    | SIP helper | `0x421E` | on or off, router mode only | one press | no |
    | Client rename | `0x4013` | shape "Rename" (WCT-032, WCT-033, WCT-037) | one press | no |
    | Client mesh steering | `0x4013` | shape "Mesh steering", client online (WCT-032, WCT-037) | one press | no |
-   | Client isolation (single device), *planned* | `0x4013` | shape "Isolation", router mode only, client online, network isolation on, block guard (WCT-022, WCT-034, WCT-037) | dialog | no |
-   | Client high priority, *planned* | `0x4013` | shape "High priority" (1 hour or off), router mode only, QoS on with rates set (WCT-036) | one press | no |
-   | Client preferred unit & band, *planned* | `0x4013` | shape "Preferred unit and band" (verified forms only: auto, or pin to current unit & band; WCT-035, WCT-037) | word (pin) / dialog (auto) | no |
+   | Client isolation (single device) | `0x4013` | shape "Isolation", router mode only, client online, network isolation on, block guard (WCT-022, WCT-034, WCT-037) | dialog | no |
+   | Client high priority | `0x4013` | shape "High priority" (1 hour or off), router mode only, QoS on with rates set (WCT-036) | one press | no |
+   | Client preferred unit & band | `0x4013` | shape "Preferred unit and band" (verified forms only: auto, or pin to current unit & band; WCT-035, WCT-037) | word (pin) / dialog (auto) | no |
    | Client unblock | `0x4019` | plain MAC list from fresh `0x4018` (WCT-015) | one press | no |
-   | Client block, *planned* | `0x4017` | copy exact `{mac, name, client_type}` from fresh `0x4012`; block guard (WCT-022, WCT-030, WCT-031) | dialog | no |
+   | Client block | `0x4017` | copy exact `{mac, name, client_type}` from fresh `0x4012`; block guard (WCT-022, WCT-030, WCT-031) | dialog | no |
    | Location of a Deco | `0x4003` | from one preset to another (WCT-120) | one press | no |
    | Address reservations | `0x40C1`, `0x40C2`, `0x40C3` | router mode only; with the guards of WCT-024, WCT-045 and WCT-046 | one press | no |
    | Private-subnet static routes | `0x4299`, `0x4297`, `0x4296` | router mode only; private RFC1918/CGNAT/link-local destinations only (`WCT-110` to `WCT-113`); public destinations refused | one press | no |
    | App / DPI QoS | `0x4379` | router mode only; priority mode selection (full `dpi_qos_mode_info` echo) or disable (`{"enable": false}`); WCT-132a | one press | no |
-   | QoS total bandwidth, *planned* | `0x421A` | router mode only; rate change while QoS stays on, >= 1024 kbps floor (WCT-130 to WCT-132) | word | no |
+   | QoS total bandwidth | `0x421A` | router mode only; rate change while QoS stays on, >= 1024 kbps floor (WCT-130 to WCT-132) | word | no |
    | Monthly report switch | `0x4223` | `{enable}` on or off; warn user that turning off may delete prior months (WCT-133) | one press (on) / dialog (off) | no |
-   | Guest network, *planned* | `0x4008` | `guest.enable` (same value on non-separate bands only, WCT-056a); plus `guest.access_duration`, `guest.host_isolation` (guest off), and `guest.bandwidth_limit` (guest off, numeric values); never `host`, `iot`, `radio`, or `backhaul` | dialog | no |
-   | Multi-link (MLO) network, *planned* | `0x43B1` | complete `mlo` object minus `band_list` from fresh `0x43B0` (never partial; password stays inside `pydeco`, WCT-056b) | dialog | no |
-   | ECO mode, *planned* | `0x43C1` | verified forms only: off, or on all day (`low_power` + `all_day`); schedule form stays refused (WCT-057) | word | no |
+   | Guest network | `0x4008` | `guest.enable` (same value on non-separate bands only, WCT-056a); plus `guest.access_duration`, `guest.host_isolation` (guest off), and `guest.bandwidth_limit` (guest off, numeric values); never `host`, `iot`, `radio`, or `backhaul` | dialog | no |
+   | Multi-link (MLO) network | `0x43B1` | complete `mlo` object minus `band_list` from fresh `0x43B0` (never partial; password stays inside `pydeco`, WCT-056b) | dialog | no |
+   | ECO mode | `0x43C1` | verified forms only: off, or on all day (`low_power` + `all_day`); schedule form stays refused (WCT-057) | word | no |
 
    - Another change enters this table only if it passes the same test, or if the owner names it.
    - **Every version can write** (the owner's decision, 2027-01-01): desktop, phones and the web version, with the same commands and the same screens. There is no switch for changes, no special build and no list of allowed firmware. The web version has no sign-in, so everyone who can open the page can send these changes.
@@ -125,7 +125,7 @@ Linux needs the packages from Tauri's [prerequisites](https://v2.tauri.app/start
    - Capabilities: `core:default`, `opener:default` and the app's own commands, nothing else. No shell permission. Use plugins from Rust, so that they need no entry. The same list applies on phones.
    - Commands: `connect`, `disconnect`, `discover`, `pause_session`, `resume_session`, `trust_host_key`, `pull`, `current_snapshot`, `saved_login`, `forget_login`. `trust_host_key` must send the fingerprint the user saw. Every argument is checked in `arguments.rs`. There is no command for the client filter: it is local to the page Devices. For the changes of rule 1: `setting_state` (sends nothing), `change_setting` (existing boolean switches), `apply_change` (`change` on the web) with one of the typed changes of `action.rs`, defined in `docs/specifications/safe-writes-implementation.md` (each carrying the seen snapshot/reply and, where required, a typed confirmation word verified on the Rust side), and `clear_change` (the user has checked an unclear result). Never add a generic or raw opcode/JSON write command.
    - Content security policy: `default-src 'self'`, `connect-src ipc: http://ipc.localhost`, `object-src 'none'`, `frame-ancestors 'none'`. `style-src` is `'self'`, without `'unsafe-inline'`: set styles from script or CSS, never with a `style` attribute in HTML. The development server is the only exception.
-6. **Formatting is our own code.** Rates divide by 1000 and use kbps, Mbps and Gbps as in `docs/MECHANICS.md`. Exception: speed-test values use the same rate format (`942 Mbps`), not two decimals. Zero stays `--`. The accent colour is `#1BCFEB`.
+6. **Formatting is our own code.** Rates divide by 1000 and use kbps, Mbps and Gbps as in `docs/MECHANICS.md`. Exception: speed-test values use the same rate format (`942 Mbps`), not two decimals. The QoS bandwidth, and only that, counts 1024 kbps as 1 Mbps, as the Deco does (WCT-130). Zero stays `--`. The accent colour is `#1BCFEB`.
 7. **Say what is unknown.** "Not reported", "off" and an empty list are different states in the data and on screen. An optional read that fails must not fail the whole refresh.
 8. **Know the network.** Send a password only to a device whose host key is trusted. Phones change networks all day: no answer from the router is "not reachable", never a failed login.
 9. **Tests never touch the real keychain or a real router.** Use injected functions, recorded replies or a simulator.

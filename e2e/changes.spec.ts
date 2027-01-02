@@ -11,7 +11,19 @@ const [UNIT] = recordedSnapshot().units
 const NO_OFFER = { on: null, refusal: null }
 
 const desk = (changes: Partial<ClientState> = {}): Partial<SettingsState> => ({
-  clients: [{ mac: DESK.mac, seen: "desk-seen", rename_refusal: null, mesh: { on: true, refusal: null }, ...changes }],
+  clients: [
+    {
+      mac: DESK.mac,
+      seen: "desk-seen",
+      rename_refusal: null,
+      mesh: { on: true, refusal: null },
+      isolated: NO_OFFER,
+      priority: NO_OFFER,
+      pinned: NO_OFFER,
+      block_refusal: null,
+      ...changes,
+    },
+  ],
 })
 const deco = (place: string | null, refusal: string | null = null): Partial<SettingsState> => ({
   units: [{ device_id: "UNIT-1", mac: UNIT.mac, seen: "unit-seen", place, refusal }],
@@ -22,6 +34,16 @@ const LISTS: Partial<SettingsState> = {
   reservations: { seen: "reserved-seen", refusal: null },
   routes: { seen: "routes-seen", refusal: null, routes: [ROUTE] },
 }
+
+const OFF = { on: false, refusal: null }
+const ON = { on: true, refusal: null }
+/** The networks and the line, all off but the line. */
+const HOME = {
+  guest: { seen: "guest-seen", power: OFF, time: -1, isolated: true, limit: { on: false, down: -1, up: -1 }, only_while_off: null },
+  mlo: { seen: "mlo-seen", power: OFF, bands: ["band5", "band6"], choices: ["band2_4", "band5", "band6"] },
+  eco: { seen: "eco-seen", power: OFF },
+  qos: { seen: "qos-seen", refusal: null, down: 102400, up: 51200, down_most: 2048000, up_most: 1024000 },
+} satisfies Partial<SettingsState>
 
 const start = (page: Page, more: Partial<SettingsState>, change: Partial<SettingChange> | null = null, refuse?: Record<string, string>, changes: Partial<UiSnapshot> = {}) =>
   connected(page, changes, { answers: { setting_state: settings({}, change, more) }, refuse })
@@ -100,13 +122,95 @@ test.describe("a device", () => {
     await expect(panel(page)).not.toContainText("Mesh steering")
   })
 
+  test("is blocked only after a question, and says where it comes back", async ({ page }) => {
+    await start(page, desk())
+    await openDesk(page)
+    const block = panel(page).getByRole("button", { name: `Block ${DESK.name}` })
+    await block.click()
+    const question = panel(page).getByRole("group", { name: /will immediately lose access to your network/ })
+    await expect(question.getByRole("button", { name: "Keep it" })).toBeFocused()
+    await expectAccessible(page)
+    await question.getByRole("button", { name: "Keep it" }).click()
+    await expect(block).toBeFocused()
+    expect(await calls(page, "apply_change")).toBe(0)
+    await block.click()
+    await question.getByRole("button", { name: "Block it" }).click()
+    await expect.poll(() => requests(page)).toEqual([{ action: { kind: "client_block", mac: DESK.mac }, seen: "desk-seen" }])
+
+    const entry = { ...recordedSnapshot().blocked_clients[0], mac: DESK.mac, name: DESK.name }
+    await emit(page, recordedSnapshot({ blocked_clients: [entry] }))
+    await expect(panel(page).getByText("You can let it in again in Settings, Blocked devices.")).toBeVisible()
+    await expect(block).toHaveCount(0)
+    // A device that has to stay, such as the one that shows this page.
+    const refusal = "This is the device that you use now."
+    await become(page, desk({ block_refusal: refusal }), null)
+    await emit(page, recordedSnapshot())
+    await expect(panel(page).getByText(refusal)).toBeVisible()
+    await expect(block).toHaveCount(0)
+  })
+
+  test("is isolated after a question, and comes first with one press", async ({ page }) => {
+    await start(page, desk({ isolated: OFF, priority: OFF }))
+    await openDesk(page)
+    await panel(page).getByRole("switch", { name: "High priority" }).click()
+    await expect.poll(() => calls(page, "apply_change")).toBe(1)
+    await panel(page).getByRole("switch", { name: "Client isolation" }).click()
+    await expect(panel(page).getByRole("group", { name: /lose access to everything on your local network/ })).toBeVisible()
+    expect(await calls(page, "apply_change")).toBe(1)
+    await panel(page).getByRole("button", { name: "Turn on client isolation" }).click()
+    await expect.poll(() => calls(page, "apply_change")).toBe(2)
+    await become(page, desk({ isolated: ON, priority: ON }), null)
+    await emit(page, recordedSnapshot())
+    // It only gives something back.
+    await panel(page).getByRole("switch", { name: "Client isolation" }).click()
+    await expect.poll(() => calls(page, "apply_change")).toBe(3)
+    const mac = DESK.mac
+    expect((await requests(page)).map((it) => (it as { action: unknown }).action)).toEqual([
+      { kind: "client_priority", mac, enabled: true },
+      { kind: "client_isolate", mac, enabled: true },
+      { kind: "client_isolate", mac, enabled: false },
+    ])
+  })
+
+  test("is tied to its Deco only with a word", async ({ page }) => {
+    const refuse = { apply_change: "Type the word as it is shown." }
+    await start(page, desk({ pinned: OFF }), null, refuse)
+    await openDesk(page)
+    const pinned = panel(page).getByRole("switch", { name: "Fixed Deco and band" })
+    await pinned.click()
+    const word = panel(page).getByRole("textbox", { name: "Type PIN to confirm" })
+    await expect(word).toBeFocused()
+    await expectAccessible(page)
+    await word.fill("pun")
+    await word.press("Enter")
+    // The form stays open with the reason, and the switch has not moved.
+    await expect(panel(page).getByText(refuse.apply_change)).toBeVisible()
+    await expect(word).toHaveValue("pun")
+    await expect(pinned).not.toBeChecked()
+    await page.keyboard.press("Escape")
+    await expect(word).toHaveCount(0)
+    await expect(pinned).toBeFocused()
+
+    await become(page, desk({ pinned: ON }), null)
+    await emit(page, recordedSnapshot())
+    await pinned.click()
+    await expect(panel(page).getByRole("textbox")).toHaveCount(0)
+    await panel(page).getByRole("button", { name: "Turn off fixed Deco and band" }).click()
+    await expect.poll(() => calls(page, "apply_change")).toBe(2)
+    const mac = DESK.mac
+    expect(await requests(page)).toEqual([
+      { action: { kind: "client_link_priority", mac, pin_current: true, confirm_word: "pun" }, seen: "desk-seen" },
+      { action: { kind: "client_link_priority", mac, pin_current: false, confirm_word: null }, seen: "desk-seen" },
+    ])
+  })
+
   test("with an unclear change holds back everything, and can be cleared here and in Settings", async ({ page }) => {
     const unclear = { kind: "client_mesh", target: DESK.mac, stage: "unclear", text: "The Deco still has the old setting.", before: "{}", wanted: "{}", since_ms: 9 } as const
     await start(page, { ...desk(), ...LISTS }, unclear)
     await openDesk(page)
     await expect(panel(page).getByText(unclear.text)).toBeVisible()
     await expect(panel(page).getByRole("button", { name: "Change the name" })).toBeDisabled()
-    await expect(panel(page).getByText("Waits for the result of the last change: Mesh steering of a device.")).toBeVisible()
+    await expect(panel(page).getByText("Waits for the result of the last change: Mesh steering of a device.")).toHaveCount(2)
     await expectAccessible(page)
 
     await show(page, "Settings")
@@ -249,6 +353,134 @@ test("apps change places, and go off together", async ({ page }) => {
   ])
 })
 
+test.describe("networks and the line", () => {
+  test.use({ viewport: { width: 1180, height: 760 } })
+
+  const actions = async (page: Page) => (await requests(page)).map((it) => (it as { action: unknown }).action)
+  const warning = (page: Page) => main(page).getByRole("group", { name: /Wi-Fi drops/ })
+
+  test("guests come, for a while, after a warning", async ({ page }) => {
+    await start(page, HOME)
+    await show(page, "Settings")
+    // The switch says "Off" already.
+    await expect(main(page).getByText("Home Mesh_Guest", { exact: true })).toBeVisible()
+    await page.getByRole("switch", { name: "Guest network" }).click()
+    await expect(warning(page)).toContainText("10 to 30 seconds for every wireless device, also this computer")
+    await expectAccessible(page)
+    expect(await calls(page, "apply_change")).toBe(0)
+    await main(page).getByRole("button", { name: "Turn on guest network" }).click()
+    await expect.poll(() => calls(page, "apply_change")).toBe(1)
+
+    await main(page).getByRole("button", { name: "Guest time limit: No limit" }).click()
+    await page.getByRole("menuitemradio", { name: "4 hours" }).click()
+    await expect(warning(page)).toBeVisible()
+    await expect(page.getByRole("button", { name: "Keep No limit" })).toBeFocused()
+    expect(await calls(page, "apply_change")).toBe(1)
+    await main(page).getByRole("button", { name: "Change to 4 hours" }).click()
+    await expect.poll(() => calls(page, "apply_change")).toBe(2)
+
+    await main(page).getByRole("switch", { name: "Guest isolation" }).click()
+    await main(page).getByRole("button", { name: "Turn off guest isolation" }).click()
+    await expect.poll(() => calls(page, "apply_change")).toBe(3)
+
+    await main(page).getByRole("button", { name: "Change the guest speed limit" }).click()
+    await main(page).getByRole("textbox", { name: "Download in Mbps" }).fill("20")
+    await main(page).getByRole("textbox", { name: "Upload in Mbps" }).fill("5,5")
+    await main(page).getByRole("button", { name: "Save" }).click()
+    await expect.poll(() => calls(page, "apply_change")).toBe(4)
+    expect(await actions(page)).toEqual([
+      { kind: "guest_enable", enabled: true },
+      { kind: "guest_duration", seconds: 14400 },
+      { kind: "guest_isolation", enabled: false },
+      { kind: "guest_bandwidth", enable: true, downstream_kbps: 20000, upstream_kbps: 5500 },
+    ])
+  })
+
+  test("some of it waits until the guests are gone", async ({ page }) => {
+    const wait = "This can only be changed while the guest network is off."
+    const guest = { ...HOME.guest, power: ON, only_while_off: wait }
+    await start(page, { ...HOME, guest })
+    await show(page, "Settings")
+    await expect(page.getByRole("switch", { name: "Guest network" })).toBeChecked()
+    await expect(main(page).getByText(wait)).toHaveCount(2)
+    await expect(page.getByRole("switch", { name: "Guest isolation" })).toHaveCount(0)
+    await expect(main(page).getByRole("button", { name: "Change the guest speed limit" })).toHaveCount(0)
+    await expect(main(page).getByRole("button", { name: /^Guest time limit/ })).toBeVisible()
+    // What the Deco does not tell has no row, and a 6 GHz network that is not clear has no control.
+    const refusal = "This Deco does not tell whether its guest network on 6 GHz belongs to the others."
+    await become(page, { guest: { ...HOME.guest, power: { on: null, refusal }, time: null, isolated: null, limit: null } }, null)
+    await emit(page, recordedSnapshot())
+    await expect(main(page).getByText(refusal)).toBeVisible()
+    await expect(main(page)).not.toContainText("Guest time limit")
+    await expect(page.getByRole("switch", { name: "Guest network" })).toHaveCount(0)
+  })
+
+  test("multi-link keeps its bands, and gets others", async ({ page }) => {
+    await start(page, HOME)
+    await show(page, "Settings")
+    const mlo = page.getByRole("switch", { name: "Multi-link (MLO)" })
+    await expect(main(page).getByRole("button", { name: /^Multi-link bands/ })).toHaveCount(0)
+    await mlo.click()
+    await become(page, { ...HOME, mlo: { ...HOME.mlo, power: ON } }, null)
+    await main(page).getByRole("button", { name: "Turn on multi-link (MLO)" }).click()
+    await expect(mlo).toBeChecked()
+    await main(page).getByRole("button", { name: "Multi-link bands: 5 GHz + 6 GHz" }).click()
+    await expect(page.getByRole("menuitemradio")).toHaveCount(4)
+    await page.getByRole("menuitemradio", { name: "2.4 GHz + 6 GHz" }).click()
+    await main(page).getByRole("button", { name: "Change to 2.4 GHz + 6 GHz" }).click()
+    await expect.poll(() => requests(page)).toEqual([
+      { action: { kind: "mlo_update", enabled: true, bands: ["band5", "band6"] }, seen: "mlo-seen" },
+      { action: { kind: "mlo_update", enabled: true, bands: ["band2_4", "band6"] }, seen: "mlo-seen" },
+    ])
+  })
+
+  test("ECO mode and the rates of the line need a word", async ({ page }) => {
+    await start(page, HOME, null, undefined, { eco_mode: "Off" })
+    await show(page, "Settings")
+    await page.getByRole("switch", { name: "ECO mode" }).click()
+    const eco = main(page).getByRole("form", { name: "Turn on ECO mode" })
+    await expect(eco).toContainText("15 to 30 seconds")
+    await eco.getByRole("textbox", { name: "Type ECO to confirm" }).fill("eco")
+    await eco.getByRole("button", { name: "Turn on" }).click()
+    await expect(eco).toHaveCount(0)
+
+    await main(page).getByRole("button", { name: "Change the QoS bandwidth" }).click()
+    const qos = main(page).getByRole("form", { name: "Change the QoS bandwidth" })
+    await expect(qos).toContainText("At most 2000 Mbps down and 1000 Mbps up.")
+    await expect(qos.getByRole("textbox", { name: "Download in Mbps" })).toHaveValue("100")
+    await expectAccessible(page)
+    await qos.getByRole("textbox", { name: "Download in Mbps" }).fill("250")
+    await qos.getByRole("textbox", { name: "Type QOS to confirm" }).fill("QOS")
+    await qos.getByRole("button", { name: "Save" }).click()
+    await expect(qos).toHaveCount(0)
+    expect(await requests(page)).toEqual([
+      { action: { kind: "eco_mode", enabled: true, confirm_word: "eco" }, seen: "eco-seen" },
+      { action: { kind: "qos_bandwidth", downstream_kbps: 256000, upstream_kbps: 51200, confirm_word: "QOS" }, seen: "qos-seen" },
+    ])
+  })
+
+  test("a main network that is not as before is told where the change was, and holds back the rest", async ({ page }) => {
+    const text = "Your main Wi-Fi network is not on or off as it was before the change."
+    await start(page, HOME, { kind: "guest_power", stage: "unclear", text, before: "{}", wanted: "{}", since_ms: 7 })
+    await show(page, "Settings")
+    await expect(main(page).getByText(text)).toHaveCount(1)
+    await expect(page.getByRole("switch", { name: "Multi-link (MLO)" })).toBeDisabled()
+    await main(page).getByRole("button", { name: "I have checked it" }).click()
+    expect(await sent(page, "clear_change")).toEqual([{ sinceMs: 7 }])
+    expect(await calls(page, "apply_change")).toBe(0)
+  })
+
+  test("an old page changes nothing", async ({ page }) => {
+    await start(page, HOME, null, undefined, { eco_mode: "Off" })
+    await show(page, "Settings")
+    const paused = recordedSnapshot({ eco_mode: "Off" })
+    await emit(page, { ...paused, connection: { ...paused.connection, state: "paused" }, status: "disconnected" })
+    await expect(main(page).getByText("ECO mode", { exact: true })).toBeVisible()
+    await expect(page.getByRole("switch")).toHaveCount(0)
+    await expect(main(page).getByRole("button", { name: /^(Change the|Guest time)/ })).toHaveCount(0)
+  })
+})
+
 test("turning the monthly report off asks first, turning it on does not", async ({ page }) => {
   const report = (on: boolean) => settings({ monthly_report: { reply: "{}", on, refusal: null } })
   await connected(page, { monthly_report: "On" }, { answers: { setting_state: report(true) } })
@@ -271,7 +503,14 @@ for (const [width, height] of [
   test(`forms and buttons fit a finger at ${width}x${height}`, async ({ browser }) => {
     const context = await browser.newContext({ viewport: { width, height }, hasTouch: true })
     const page = await context.newPage()
-    await start(page, { ...desk(), ...LISTS })
+    await start(page, { ...desk({ pinned: OFF, isolated: OFF }), ...LISTS, ...HOME })
+    await show(page, "Settings")
+    await page.getByRole("switch", { name: "Guest network" }).tap()
+    expect(await smallTargets(page)).toEqual([])
+    await main(page).getByRole("button", { name: "Change the QoS bandwidth" }).tap()
+    await expect(main(page).getByRole("textbox", { name: "Type QOS to confirm" })).toBeVisible()
+    expect(await smallTargets(page)).toEqual([])
+    await expect.poll(() => sideways(page)).toBeLessThanOrEqual(0)
     await openList(page, "Static routes")
     await main(page).getByRole("button", { name: "Add a route" }).tap()
     expect(await smallTargets(page)).toEqual([])

@@ -283,7 +283,9 @@ A ValueRow with a switch at its right edge, for a router setting that `CLAUDE.md
 - **Not live:** no switch, only the value. A change that waits for the user keeps its note and its button.
 - **Cannot be changed:** no switch. The reason stands below in caption style.
 
-The same row without a switch holds a pill (C-28), whose choice is sent at once, or the button "Change", which opens a form (C-29).
+- **A word:** some changes (`CLAUDE.md`, rule 1) need more than a yes. Then a form (C-29) opens under the row instead of the question, with what will happen, one field "Type ECO to confirm", and "Turn on" or "Turn off". Rust compares the word.
+
+The same row without a switch holds a pill (C-28), whose choice is sent at once or after a question, or the button "Change", which opens a form (C-29). Two rows can belong to one change, such as multi-link and its bands. Then only the first one tells how it went.
 
 Auto-refresh in the Connection panel looks the same, but is not a router setting.
 
@@ -339,7 +341,7 @@ A small button that opens a menu: the four filters of [Devices](05-screens.md#de
 
 ## C-29 ChangeForm
 
-Values that go out together, asked in place like a question (C-21): under its row in a panel, above the table on a list page. `--muted` fill, radius 10, padding 12, up to 420px wide. Its title, an optional muted line, the fields, then "Save" (primary) and "Cancel" (outline).
+Values that go out together, asked in place like a question (C-21): under its row in a panel, above the table on a list page. `--muted` fill, radius 10, padding 12, up to 420px wide. Its title, an optional muted line, the fields, then "Save" (primary) and "Cancel" (outline). A field for a word of confirmation is the last one and starts empty.
 
 - It opens with the focus in the first field. Enter sends, Escape and Back close it. Closing returns the focus to the button that opened it. Only one form or question is open at a time.
 - A refresh never touches what the user typed.

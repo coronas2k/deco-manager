@@ -25,10 +25,11 @@ mod ssh;
 mod tests;
 
 pub use api::{CallRecord, Connector, Fingerprint, FoundDeco, Link, Login, SignedIn, Timing, Unit};
-pub use change::clients::LONGEST_NAME;
+pub use change::clients::{LONGEST_NAME, pinned};
 pub use change::lists::{LONGEST_ROUTE_NAME, Route};
-pub use change::qos::{AppMode, priority_text};
+pub use change::qos::{AppMode, LEAST_RATE, QosRates, priority_text};
 pub use change::settings::LOCATIONS;
+pub use change::wifi::{GUEST_RATES, GUEST_TIMES, GuestLimit, GuestValues, main_wifi, mlo_choices};
 pub use change::{Change, ChangeRead, Kind, NoChange, Operation, RawReply, same_mac};
 pub use error::{AddressError, ConnectFailure, DiscoverError, LinkLost, PortCheckError};
 pub use error::{ReadError, RouterText, SearchError, SignInError, Stop};

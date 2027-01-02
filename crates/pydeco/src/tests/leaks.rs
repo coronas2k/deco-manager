@@ -6,7 +6,7 @@ use std::sync::Mutex;
 
 use super::*;
 use crate::simulator::{Fault, PasswordAnswer, SessionAnswer, lock};
-use crate::{ChangeRead, Link, Read};
+use crate::{Change, ChangeRead, GuestLimit, Link, Read};
 
 /// Collects every log line of this process, the SSH library's included. All tests
 /// run in it at the same time, which only gives it more to look at.
@@ -82,6 +82,21 @@ async fn nothing_about_the_account_is_ever_shown() {
         let raw = link.read_for_change(read).await.expect("a reply");
         let _ = writeln!(shown, "{raw:?} {}", raw.without_secrets());
         let _ = writeln!(shown, "{:?}", link.take_record());
+        // Both bodies hold a password.
+        let limit = GuestLimit {
+            on: true,
+            down: 5000,
+            up: 5000,
+        };
+        let change = match read {
+            ChangeRead::Mlo => Change::mlo(&raw, true, &["band5".into(), "band6".into()]),
+            _ => Change::guest_limit(&raw, limit),
+        };
+        let change = change.expect("a change");
+        assert!(change.body().contains("c2ltdWxhdGVkLXNlY3JldA=="));
+        let result = link.change(&change).await;
+        let _ = writeln!(shown, "{change:?} {result:?} {:?}", link.take_record());
+        let _ = writeln!(shown, "{} {}", change.before(), change.wanted());
     }
     for read in [
         Read::WifiBandsInfo,

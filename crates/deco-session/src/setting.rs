@@ -84,10 +84,42 @@ pub const fn patience(kind: Kind) -> Duration {
         // WCT-104.
         Kind::Upnp | Kind::SipAlg | Kind::RouteAdd | Kind::RouteEdit | Kind::RouteRemove => 180,
         // Wi-Fi restarts, and this computer may use it.
-        Kind::FastRoaming | Kind::Beamforming => 60,
-        Kind::ReservationAdd | Kind::ReservationEdit | Kind::ReservationRemove => 30,
+        Kind::FastRoaming
+        | Kind::Beamforming
+        | Kind::GuestPower
+        | Kind::GuestTime
+        | Kind::GuestIsolation
+        | Kind::GuestLimit
+        | Kind::Mlo
+        | Kind::EcoMode => 60,
+        Kind::ReservationAdd | Kind::ReservationEdit | Kind::ReservationRemove | Kind::QosRates => {
+            30
+        }
         _ => 15,
     })
+}
+
+/// How long nobody asks after a change: the radios start again, or the device leaves
+/// the others (WCT-034, WCT-055).
+pub const fn quiet_time(kind: Kind) -> Duration {
+    Duration::from_secs(match kind {
+        Kind::ClientIsolated => 10,
+        kind if touches_wifi(kind) => 10,
+        _ => 0,
+    })
+}
+
+/// Whether the main network has to be compared afterwards (WSF-084).
+pub const fn touches_wifi(kind: Kind) -> bool {
+    matches!(
+        kind,
+        Kind::GuestPower
+            | Kind::GuestTime
+            | Kind::GuestIsolation
+            | Kind::GuestLimit
+            | Kind::Mlo
+            | Kind::EcoMode
+    )
 }
 
 /// What a Deco in access point mode does not do. Source: TP-Link's table, see
@@ -106,6 +138,9 @@ pub const fn needs_router_mode(kind: Kind) -> bool {
             | Kind::RouteRemove
             | Kind::AppQosOff
             | Kind::AppQosModes
+            | Kind::QosRates
+            | Kind::ClientIsolated
+            | Kind::ClientPriority
     )
 }
 

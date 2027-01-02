@@ -61,6 +61,10 @@ pub struct ChangeNote {
     pub target: String,
     pub before: Value,
     pub wanted: Value,
+    /// For a change that makes Wi-Fi drop: on which bands the main network was on.
+    /// It has to be the same afterwards (WSF-084).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub main_wifi: Option<Value>,
     /// Why the user has to look at it. `None`: a read has to show the result.
     pub unclear: Option<Unclear>,
 }
@@ -78,6 +82,8 @@ pub enum Unclear {
     Different,
     /// The router did not tell its values.
     NotRead,
+    /// The change itself may have worked, but the main network is not as before.
+    MainWifi,
     /// Another router answered.
     OtherRouter,
     /// The record could not be read, so it might have held a note.
@@ -229,6 +235,7 @@ impl<S: RecordStore> Session<S> {
                     target: String::new(),
                     before: Value::Null,
                     wanted: Value::Null,
+                    main_wifi: None,
                     unclear: Some(Unclear::RecordUnreadable),
                 }),
                 ..Record::default()

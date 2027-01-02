@@ -176,9 +176,12 @@ Requirements: UI-201 to UI-212, UI-303 to UI-308. C-24 is the frame.
 | 6 | IP address | `ip` | copy |
 | 7 | MAC address | `mac` | copy; caption "Private MAC" when `isPrivateMac` |
 | 8 | Internet access | `internet_paused` | "Paused" or "Allowed" |
-| 9 | Priority | `enable_priority` | "On" or "Off" |
-| 10 | Name | `state.clients[]` | form (C-29) with one field. 1 to 64 bytes. Not while it has priority |
-| 11 | Mesh steering | `state.clients[].mesh` | switch, caption "Lets the Decos move this device to a better one". No row while the device is offline |
+| 9 | Name | `state.clients[]` | form (C-29) with one field. 1 to 64 bytes. Not while it has priority |
+| 10 | Mesh steering | `state.clients[].mesh` | switch, caption "Lets the Decos move this device to a better one". No row while the device is offline |
+| 11 | Fixed Deco and band | `state.clients[].pinned` | switch. On ties the device to the Deco and the band that it uses now, and asks for the word PIN. Off asks first, without a word |
+| 12 | High priority | `state.clients[].priority`, `enable_priority` | switch, caption "For one hour". Needs QoS with its rates. Where it cannot be changed: "Priority", "On" or "Off" |
+| 13 | Client isolation | `state.clients[].isolated` | switch. On asks first. Only while the isolation of the whole network is on, and only as a router |
+| 14 | Access to the network | `state.clients[].block_refusal`, `snap.blocked_clients` | the button "Block", which asks first. "Blocked", with the way back to Settings, Blocked devices. "Allowed", with the reason, for a device that has to stay: this one, the computer of the app, a Deco, the router |
 
 Rows from 10 on come from the command `setting_state` and are there only while the data is live. A row that cannot be changed says why.
 
@@ -231,12 +234,12 @@ Rows with a switch are C-23. Rows marked *list* show the count and, if it is not
 |---|---|---|---|
 | 1 | one row per band, `snap.wifi_bands[].label` | `channel`, `width`, `enabled`, `ssid`, `guest_on`, `guest_ssid` | "Channel 48, 160 MHz"; then the name of the network if it is not the one in row 2; "Off"; "Guest {name}" or "Guest on". No bands: one row "Bands", "Not reported" |
 | 2 | Name | `snap.ssid` | text |
-| 3 | Guest network | `snap.guest` | as received |
+| 3 | Guest network | `snap.guest`, `state.guest` | as received, with a switch. Then, as far as the Deco tells them: "Guest time limit" (pill: 1 hour, 4 hours, 1 day, No limit), "Guest isolation" (switch), "Guest speed limit" (form, 1 to 1000 Mbps). The last two only while the guest network is off. All of them ask first, because Wi-Fi drops for 10 to 30 seconds |
 | 4 | IoT network | `snap.iot` | as received |
-| 5 | Multi-link (MLO) | `snap.mlo` | as received |
+| 5 | Multi-link (MLO) | `snap.mlo`, `state.mlo` | as received, with a switch. While it is on and the Deco offers more than two bands, "Multi-link bands" (pill) with every choice of two or more. Both ask first |
 | 6 | Fast roaming | `snap.fast_roaming` | switch, asks first |
 | 7 | Beamforming | `snap.beamforming` | switch, asks first |
-| 8 | ECO mode | `snap.eco_mode` | "Off", "On · All day", "On · 23:00–06:00". No row when it is empty: many Decos do not have it |
+| 8 | ECO mode | `snap.eco_mode` | "Off", "On · All day", "On · 23:00–06:00". No row when it is empty: many Decos do not have it. The switch asks for the word ECO. On means all day; hours can only be set in the TP-Link Deco app |
 
 There is no password row and no text about one.
 
@@ -255,7 +258,7 @@ There is no password row and no text about one.
 | 9 | MAC clone | `snap.mac_clone` | text |
 | 10 | IPTV / VLAN | `snap.iptv_vlan` | text |
 | 11 | DDNS | `snap.ddns` | text |
-| 12 | QoS bandwidth | `snap.qos_down`, `snap.qos_up` | "2.6 Gbps down, 1.3 Gbps up" |
+| 12 | QoS bandwidth | `snap.qos_down`, `snap.qos_up` | "2.5 Gbps down, 1.3 Gbps up", with 1024 kbps as 1 Mbps (NRM-060). "Change" opens a form with both rates and the word QOS, only while QoS is on |
 | 13 | DPI / AI-QoS | `snap.dpi_qos` | text; if reported, it opens its [page](#changes) |
 | 14 | Internet backup | `snap.internet_backup` | text |
 | 15 | VPN client | `snap.vpn_client` | text |
@@ -454,7 +457,7 @@ Requirement: UI-951. Works in every state. Back, "About Deco", then "Deco shows 
 | # | Label | Value (static unless noted) |
 |---|---|---|
 | 1 | Version | `version` of `package.json`, put in when the app is built |
-| 2 | Settings it can change | the names of all switches: "Night mode for the lights, Fast roaming, Beamforming, Client isolation, UPnP, SIP helper"; an access point leaves out the last three |
+| 2 | Settings it can change | the names of all switches: "Night mode for the lights, Fast roaming, Beamforming, Client isolation, UPnP, SIP helper"; an access point leaves out the last three. Then the changes that are more than a switch of the network, such as "Guest network" and "Blocked devices" |
 | 3 | Data source | "TMP channel over SSH" |
 | 4 | Refresh | "When it connects, every 30 s, and when you press Refresh. The client list every 2 min." or, with auto-refresh off, "When it connects and when you press Refresh." |
 

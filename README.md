@@ -19,12 +19,12 @@ A press on a device or a Deco opens its details: speeds, path, addresses, load a
 
 | Where | What |
 |---|---|
-| Settings | The status light and its night mode, fast roaming, beamforming, the monthly report. Only as a router: client isolation, UPnP, the SIP helper |
-| A device | Its name, and whether the Decos may move it to a better one |
+| Settings | The status light and its night mode, fast roaming, beamforming, the monthly report, the guest network with its time, isolation and speed limits, multi-link (MLO), ECO mode. Only as a router: client isolation, UPnP, the SIP helper, the QoS bandwidth |
+| A device | Its name, whether the Decos may move it to a better one, whether it stays with its Deco and band, and blocking it. Only as a router: high priority for one hour, and client isolation |
 | A Deco | Its location, if it has one of the ten names that the Deco offers |
 | Lists | Unblock a device. Only as a router: reserve addresses, routes to private networks, the priority of kinds of apps |
 
-One press sends one change, once, and the app shows the result only after it has read it back from the Deco. Nothing is changed by itself.
+A change that interrupts Wi-Fi or cuts a device off asks first, and three of them ask for a word. Each change is sent once, and the app shows the result only after it has read it back from the Deco. Nothing is changed by itself.
 
 "Not reported" means that the Deco did not answer or that the app does not ask. It never means "off" or "none".
 

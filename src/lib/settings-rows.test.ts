@@ -47,7 +47,7 @@ describe("a router", () => {
       "MAC clone: Off",
       "IPTV / VLAN: Off",
       "DDNS: Off",
-      "QoS bandwidth: 2.6 Gbps down, 1.3 Gbps up",
+      "QoS bandwidth: 2.5 Gbps down, 1.3 Gbps up",
       "DPI / AI-QoS: Off",
       "Internet backup: Off",
       "VPN client: Off",
@@ -156,7 +156,7 @@ describe("values", () => {
   })
 
   it("shows half of a pair", () => {
-    expect(row(home({ qos_up: null }), "qos")?.value).toBe("2.6 Gbps down, — up")
+    expect(row(home({ qos_up: null }), "qos")?.value).toBe("2.5 Gbps down, — up")
     expect(row(home({ qos_up: null, qos_down: null }), "qos")?.value).toBe("Not reported")
   })
 })

@@ -123,7 +123,11 @@
         "enable_isolation": false,
         "client_mesh": true,
         "space_id": "1",
-        "owner_id": ""
+        "owner_id": "",
+        "link_priority": {
+          "band_auto": true,
+          "device_auto": true
+        }
       },
       {
         "name": "QW5jaG9yIERlc2s=",
@@ -145,7 +149,11 @@
         "enable_isolation": false,
         "client_mesh": true,
         "space_id": "1",
-        "owner_id": ""
+        "owner_id": "",
+        "link_priority": {
+          "band_auto": true,
+          "device_auto": true
+        }
       },
       {
         "name": "Q29tcGFzcyBQaG9uZQ==",
@@ -167,7 +175,11 @@
         "enable_isolation": false,
         "client_mesh": true,
         "space_id": "1",
-        "owner_id": ""
+        "owner_id": "",
+        "link_priority": {
+          "band_auto": true,
+          "device_auto": true
+        }
       },
       {
         "name": "S2V0dGxlIFBsdWc=",
@@ -182,7 +194,11 @@
         "remain_time": 0,
         "enable_isolation": false,
         "space_id": "1",
-        "owner_id": ""
+        "owner_id": "",
+        "link_priority": {
+          "band_auto": true,
+          "device_auto": true
+        }
       }
     ],
     "priority_count_max": 16
@@ -246,7 +262,15 @@
         "enable": false,
         "ssid": "U2ltdWxhdGVkIEd1ZXN0",
         "password": "c2ltdWxhdGVkLXNlY3JldA==",
-        "encryption_mode": "wpa2"
+        "encryption_mode": "wpa2",
+        "access_duration": "-1",
+        "remain_time": "-1",
+        "host_isolation": true,
+        "bandwidth_limit": {
+          "enable": false,
+          "downstream_bandwidth": "-1",
+          "upstream_bandwidth": "-1"
+        }
       },
       "iot": {
         "enable": false,
@@ -269,7 +293,15 @@
         "enable": false,
         "ssid": "U2ltdWxhdGVkIEd1ZXN0",
         "password": "c2ltdWxhdGVkLXNlY3JldA==",
-        "encryption_mode": "wpa2"
+        "encryption_mode": "wpa2",
+        "access_duration": "-1",
+        "remain_time": "-1",
+        "host_isolation": true,
+        "bandwidth_limit": {
+          "enable": false,
+          "downstream_bandwidth": "-1",
+          "upstream_bandwidth": "-1"
+        }
       },
       "iot": {
         "enable": false,
@@ -297,6 +329,11 @@
       "band": [
         "band5",
         "band6"
+      ],
+      "band_list": [
+        "band2_4",
+        "band5",
+        "band6"
       ]
     }
   },
@@ -309,8 +346,11 @@
   },
   "qos_bandwidth": {
     "enable": false,
-    "downstream_bandwidth": 2560000,
-    "upstream_bandwidth": 1280000
+    "has_set_bandwidth": true,
+    "downstream_bandwidth": 256000,
+    "upstream_bandwidth": 128000,
+    "downstream_bandwidth_max": 1024000,
+    "upstream_bandwidth_max": 1024000
   },
   "parental_controls": {
     "owner_list": [

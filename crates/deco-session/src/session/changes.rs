@@ -10,19 +10,23 @@ use pydeco::{Change, Kind, NoChange};
 use serde_json::Value;
 
 use super::*;
-use crate::setting::{kind_of_note, needs_router_mode, patience};
+use crate::setting::{kind_of_note, needs_router_mode, patience, quiet_time, touches_wifi};
 use deco_core::session::{ChangeNote, Unclear};
 
 mod apply;
 mod offers;
 
 pub use offers::{
-    AppQosModeState, AppQosState, ClientState, ListState, Offer, RouteState, RoutesState,
-    SettingState, SettingsState, UnitState,
+    AppQosModeState, AppQosState, ClientState, EcoState, GuestLimitState, GuestState, ListState,
+    MloState, Offer, QosState, RouteState, RoutesState, SettingState, SettingsState, UnitState,
 };
 
 /// While the old value is still there, it is read this often.
 const LOOK_AGAIN: Duration = Duration::from_secs(5);
+/// WSF-084: between the two looks at a main network that is not as before.
+const MAIN_WIFI_AGAIN: Duration = Duration::from_secs(10);
+/// What the router says to a priority without rates for QoS (WSF-074).
+const NO_RATES: i64 = -3501;
 
 /// WSF-080, WSF-081: how the port is watched when the session ended.
 const PORT_EVERY: Duration = Duration::from_secs(5);
@@ -51,12 +55,23 @@ pub(super) mod text {
     pub const TAKEN: &str =
         "There is a route to this network or with this name already. Nothing was sent.";
     pub const PUBLIC: &str = "Deco only changes routes to private networks behind another device at home. Nothing was sent.";
+    pub const NO_RATES: &str = "High priority needs QoS with a bandwidth. Set it in the TP-Link Deco app first. Nothing was sent.";
+    pub const NOT_ISOLATING: &str = "Client isolation of the whole network is off, and without it this has no effect. Nothing was sent.";
+    pub const NO_PLACE: &str = "The Deco did not tell one Deco and one band that this device uses over Wi-Fi now. Nothing was sent.";
+    pub const SIX_GHZ: &str = "This Deco does not tell whether its guest network on 6 GHz belongs to the others, so the guest network can only be changed in the TP-Link Deco app. Nothing was sent.";
+    pub const NO_NAME: &str =
+        "The network has no name yet. Give it one in the TP-Link Deco app. Nothing was sent.";
+    pub const GUEST_ON: &str =
+        "This can only be changed while the guest network is off. Nothing was sent.";
+    pub const QOS_OFF: &str =
+        "QoS is off, and only the TP-Link Deco app can turn it on. Nothing was sent.";
     pub const NOT_NOTED: &str = "Deco could not save its note. Nothing was sent.";
 
     pub const DONE: &str = "Done. The Deco shows the new setting.";
     pub const CHECKING: &str = "The change was sent. Its result is read as soon as the Deco answers. It is not sent again.";
     pub const NOT_APPLIED: &str = "The Deco still has the old setting.";
     pub const DIFFERENT: &str = "The Deco now has other settings than the ones that were sent.";
+    pub const MAIN_WIFI: &str = "Your main Wi-Fi network is not on or off as it was before the change, or the Deco did not tell. Check it in the TP-Link Deco app. Deco does not repair it by itself.";
     pub const RESULT_NOT_READ: &str = "The Deco did not tell whether it took the change.";
     pub const OTHER_ROUTER: &str =
         "Another Deco answered than the one that got the change, so its result is not known.";
@@ -109,6 +124,8 @@ pub(super) struct Changes {
 struct Look {
     next: Instant,
     until: Instant,
+    /// The change is there, but the main network was not as before at the last look.
+    main_wifi: bool,
 }
 
 struct PortWatch {
@@ -156,17 +173,24 @@ impl<C: Connector, S: RecordStore + Send + 'static, U: Shell> Task<C, S, U> {
             self.show();
         }
         let change = change?;
+        let kind = change.kind();
+        let main_wifi = touches_wifi(kind).then(|| self.main_wifi());
+        // Without it nobody could tell afterwards whether it is as before.
+        let main_wifi = main_wifi
+            .map(|known| known.ok_or(text::NOT_READ))
+            .transpose()?;
         let Some(host_key) = self.rules.trusted_key() else {
             return Err(text::NO_SESSION);
         };
         let note = ChangeNote {
             since_ms: unix_ms(),
             host_key: host_key.to_owned(),
-            read: change.kind().read().name().into(),
-            kind: change.kind().name().into(),
+            read: kind.read().name().into(),
+            kind: kind.name().into(),
             target: change.target().into(),
             before: change.before().clone(),
             wanted: change.wanted().clone(),
+            main_wifi,
             unclear: None,
         };
         let Some(link) = &mut self.link else {
@@ -191,15 +215,30 @@ impl<C: Connector, S: RecordStore + Send + 'static, U: Shell> Task<C, S, U> {
         });
         match result {
             Err(ReadError::ErrorCode { code, .. }) => {
-                let text =
-                    format!("The Deco refused the change (error {code}). It has the old setting.");
+                let text = if code == NO_RATES {
+                    quiet(text::NO_RATES)
+                } else {
+                    format!("The Deco refused the change (error {code}). It has the old setting.")
+                };
                 self.end_change(ChangeStage::Refused, text);
             }
             Err(ReadError::Lost(lost)) => {
                 self.drop_link(lost);
             }
             // Accepted is not applied, and silence is not refused (WSF-003, WSF-004).
-            Ok(()) | Err(_) => self.read_result().await,
+            Ok(()) | Err(_) => {
+                let wait = quiet_time(kind);
+                if wait.is_zero() {
+                    self.read_result().await;
+                } else {
+                    let next = now() + wait;
+                    self.changes.look = Some(Look {
+                        next,
+                        until: next + patience(kind),
+                        main_wifi: false,
+                    });
+                }
+            }
         }
         self.show();
         Ok(())
@@ -290,13 +329,16 @@ impl<C: Connector, S: RecordStore + Send + 'static, U: Shell> Task<C, S, U> {
         let Some(kind) = kind_of_note(&note.kind, &note.read) else {
             return self.unclear(Unclear::NotRead);
         };
-        let first = || now() + patience(kind);
-        let until = self.changes.look.take().map_or_else(first, |it| it.until);
+        let look = self.changes.look.take().unwrap_or_else(|| Look {
+            next: now(),
+            until: now() + patience(kind),
+            main_wifi: false,
+        });
         let why = if self.fetch(kind.read()).await {
             let reply = self.cache.reply(kind.read().name());
             match reply.and_then(|reply| kind.view(reply, &note.target)) {
                 Some(now) if kind.shows(&now, &note.wanted) => {
-                    return self.end_change(ChangeStage::Done, text::DONE.into());
+                    return self.change_is_there(&note, look.main_wifi).await;
                 }
                 Some(now) if kind.shows(&now, &note.before) => Unclear::NotApplied,
                 // Another value may be one on the way to the wanted one.
@@ -308,11 +350,45 @@ impl<C: Connector, S: RecordStore + Send + 'static, U: Shell> Task<C, S, U> {
             Unclear::NotRead
         };
         let next = now() + LOOK_AGAIN;
-        if next > until {
+        if next <= look.until {
+            self.changes.look = Some(Look { next, ..look });
+        } else if self.main_wifi_kept(&note).await {
             self.unclear(why);
-        } else {
-            self.changes.look = Some(Look { next, until });
+        } else if self.link.is_some() {
+            self.unclear(Unclear::MainWifi);
         }
+    }
+
+    /// The change worked. Before it counts as done, the main network has to be as it was
+    /// (WSF-084). Nothing is ever sent to repair it.
+    async fn change_is_there(&mut self, note: &ChangeNote, second_look: bool) {
+        if self.main_wifi_kept(note).await {
+            self.end_change(ChangeStage::Done, text::DONE.into());
+        } else if self.link.is_none() {
+            // The note stays, and the next session looks again.
+        } else if second_look {
+            self.unclear(Unclear::MainWifi);
+        } else {
+            let next = now() + MAIN_WIFI_AGAIN;
+            self.changes.look = Some(Look {
+                next,
+                until: next,
+                main_wifi: true,
+            });
+        }
+    }
+
+    /// Reads the networks again, if the change could have touched them.
+    async fn main_wifi_kept(&mut self, note: &ChangeNote) -> bool {
+        let Some(before) = &note.main_wifi else {
+            return true;
+        };
+        self.fetch(Read::WifiBandsInfo).await && self.main_wifi().as_ref() == Some(before)
+    }
+
+    /// From the last answer, which was asked for just before.
+    fn main_wifi(&self) -> Option<Value> {
+        pydeco::main_wifi(self.cache.reply(Read::WifiBandsInfo.name())?)
     }
 
     fn end_change(&mut self, stage: ChangeStage, text: String) {
@@ -417,6 +493,11 @@ fn setting_change(note: &ChangeNote, stage: ChangeStage, text: String) -> Settin
     }
 }
 
+/// The same where nobody has sent anything, or something was sent.
+fn quiet(why: &str) -> String {
+    why.replace(" Nothing was sent.", "")
+}
+
 fn no_change(why: NoChange) -> &'static str {
     match why {
         NoChange::UnknownForm => text::UNKNOWN_FORM,
@@ -425,6 +506,13 @@ fn no_change(why: NoChange) -> &'static str {
         NoChange::Gone => text::GONE,
         NoChange::Offline => text::OFFLINE,
         NoChange::HasPriority => text::HAS_PRIORITY,
+        NoChange::NoRates => text::NO_RATES,
+        NoChange::NotIsolating => text::NOT_ISOLATING,
+        NoChange::NoPlace => text::NO_PLACE,
+        NoChange::SixGhz => text::SIX_GHZ,
+        NoChange::NoName => text::NO_NAME,
+        NoChange::GuestOn => text::GUEST_ON,
+        NoChange::QosOff => text::QOS_OFF,
         NoChange::NotAllowed => text::NOT_ALLOWED,
         NoChange::OwnName => text::OWN_NAME,
         NoChange::Full => text::FULL,
@@ -438,6 +526,7 @@ fn unclear_text(why: Unclear) -> &'static str {
         Unclear::NotApplied => text::NOT_APPLIED,
         Unclear::Different => text::DIFFERENT,
         Unclear::NotRead => text::RESULT_NOT_READ,
+        Unclear::MainWifi => text::MAIN_WIFI,
         Unclear::OtherRouter => text::OTHER_ROUTER,
         Unclear::RecordUnreadable => text::RECORD,
     }

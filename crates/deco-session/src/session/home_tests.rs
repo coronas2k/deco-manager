@@ -93,9 +93,19 @@ pub(super) fn seen_for(action: &ChangeAction, state: &SettingsState) -> String {
     };
     let list = |list: &Option<crate::ListState>| list.as_ref().map(|it| it.seen.clone());
     let seen = match action {
-        ChangeAction::ClientRename { mac, .. } | ChangeAction::ClientMesh { mac, .. } => {
-            client(mac)
-        }
+        ChangeAction::ClientRename { mac, .. }
+        | ChangeAction::ClientMesh { mac, .. }
+        | ChangeAction::ClientIsolate { mac, .. }
+        | ChangeAction::ClientPriority { mac, .. }
+        | ChangeAction::ClientLinkPriority { mac, .. }
+        | ChangeAction::ClientBlock { mac } => client(mac),
+        ChangeAction::QosBandwidth { .. } => state.qos.as_ref().map(|it| it.seen.clone()),
+        ChangeAction::GuestEnable { .. }
+        | ChangeAction::GuestDuration { .. }
+        | ChangeAction::GuestIsolation { .. }
+        | ChangeAction::GuestBandwidth { .. } => state.guest.as_ref().map(|it| it.seen.clone()),
+        ChangeAction::MloUpdate { .. } => state.mlo.as_ref().map(|it| it.seen.clone()),
+        ChangeAction::EcoMode { .. } => state.eco.as_ref().map(|it| it.seen.clone()),
         ChangeAction::ClientUnblock { .. } => list(&state.blocked),
         ChangeAction::UnitLocation { device_id, .. } => {
             let mut all = state.units.iter();

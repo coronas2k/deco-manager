@@ -17,6 +17,8 @@ use crate::lock;
 mod changes_tests;
 #[path = "session/home_tests.rs"]
 mod home_tests;
+#[path = "session/wifi_tests.rs"]
+mod wifi_tests;
 
 const SECRET: &str = "synthetic-secret";
 const KEY: &str = "SHA256:first";
@@ -168,7 +170,9 @@ impl Link for FakeLink {
     }
 
     async fn read_for_change(&mut self, read: ChangeRead) -> Result<RawReply, ReadError> {
-        self.read(read.read()).await.map(RawReply::new)
+        let reply = self.read(read.read()).await?;
+        let raw = self.0.changes.raw(read.read());
+        Ok(raw.unwrap_or_else(|| RawReply::new(reply)))
     }
 
     async fn change(&mut self, change: &pydeco::Change) -> Result<(), ReadError> {

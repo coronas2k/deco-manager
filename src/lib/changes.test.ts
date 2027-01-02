@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { placeLabel, sameMac, spotLabel, spotOf, withPriority } from "./changes"
+import { bandChoices, bandsLabel, inMbps, placeLabel, sameMac, spotLabel, spotOf, typedKbps, withPriority } from "./changes"
 
 describe("the place of a change", () => {
   it("is the switch, the device or the list", () => {
@@ -32,4 +32,23 @@ it("gives an entry the priority of another one, which gets its own", () => {
   const modes = ["1", "2", "3"].map((priority, id) => ({ id, priority }))
   expect(withPriority(modes, 0, "3").map((it) => it.priority)).toEqual(["3", "2", "1"])
   expect(withPriority(modes, 1, "2")).toEqual(modes)
+})
+
+it("offers every choice of two bands or more, and one choice for two bands", () => {
+  const labels = (bands: string[]) => bandChoices(bands).map(bandsLabel)
+  expect(labels(["band2_4", "band5", "band6"]).sort()).toEqual(
+    ["2.4 GHz + 5 GHz", "2.4 GHz + 5 GHz + 6 GHz", "2.4 GHz + 6 GHz", "5 GHz + 6 GHz"].sort(),
+  )
+  expect(labels(["band5", "band7"])).toEqual(["5 GHz + band7"])
+  expect(bandChoices([])).toEqual([])
+})
+
+it("makes Kbps of what somebody types, and 0 of what is no number", () => {
+  expect(typedKbps(" 2,5 ", 1000)).toBe(2500)
+  expect(typedKbps("100", 1024)).toBe(102400)
+  for (const text of ["", "  ", "fast", "-3", "1.2.3", "Infinity"]) expect(typedKbps(text, 1000)).toBe(0)
+  expect(typedKbps("1e99", 1024)).toBe(2 ** 30)
+  expect(inMbps(102400, 1024)).toBe("100")
+  expect(inMbps(2500, 1000)).toBe("2.5")
+  expect(inMbps(-1, 1000)).toBe("")
 })

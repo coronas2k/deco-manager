@@ -147,6 +147,8 @@ export function ChangeRow(props: {
   rowId?: string
   /** Whether that question or form is open. */
   open?: boolean
+  /** Another row of the same spot has the notes. */
+  quiet?: boolean
   children?: JSX.Element
 }) {
   const notes = useNotes(props)
@@ -164,9 +166,11 @@ export function ChangeRow(props: {
       <Show when={props.open}>
         <dd class="contents">{props.children}</dd>
       </Show>
-      <dd class={notes.any() ? "contents" : "sr-only"}>
-        <ChangeNotes spot={props.spot} label={props.label} reason={props.reason} />
-      </dd>
+      <Show when={!props.quiet}>
+        <dd class={notes.any() ? "contents" : "sr-only"}>
+          <ChangeNotes spot={props.spot} label={props.label} reason={props.reason} />
+        </dd>
+      </Show>
     </div>
   )
 }
@@ -182,8 +186,10 @@ export function SwitchRow(props: {
   reason?: string
   /** Asked before a change to this value goes out. */
   warning?: (to: boolean) => string | undefined
+  /** What the user types as well before a change to this value. The Rust side compares it. */
+  word?: (to: boolean) => string | undefined
   rowId?: string
-  onSend: (to: boolean) => void
+  onSend: (to: boolean, word: string) => Promise<boolean>
 }) {
   const deco = useDeco()
   const change = useChange(() => props.spot)
@@ -200,8 +206,10 @@ export function SwitchRow(props: {
   const more = () => (["On", "Off", "Not reported"].includes(props.value) ? "" : props.value)
 
   const send = (to: boolean) => {
-    if (!change.blocked() && props.on !== null) props.onSend(to)
+    if (!change.blocked() && props.on !== null) void props.onSend(to, "")
   }
+  const action = () => `Turn ${wanted() ? "on" : "off"} ${props.label}`
+  const text = () => props.warning?.(wanted() === true) ?? ""
   const press = () => {
     if (!props.warning?.(!props.on)) return send(!props.on)
     setWanted(!props.on)
@@ -220,21 +228,42 @@ export function SwitchRow(props: {
       reason={props.on !== null ? change.other() : props.reason}
       open={props.on !== null && wanted() !== null && deco.question() === id()}
     >
-      <Question
-        text={props.warning?.(wanted() === true) ?? ""}
-        action={`Turn ${wanted() ? "on" : "off"} ${props.label.toLowerCase()}`}
-        cancel={`Keep it ${wanted() ? "off" : "on"}`}
-        onAction={() => {
-          const to = wanted() === true
-          deco.cancelQuestion()
-          send(to)
-        }}
-      />
+      <Show
+        when={props.word?.(wanted() === true)}
+        fallback={
+          <Question
+            text={text()}
+            action={`Turn ${wanted() ? "on" : "off"} ${inSentence(props.label)}`}
+            cancel={`Keep it ${wanted() ? "off" : "on"}`}
+            onAction={() => {
+              const to = wanted() === true
+              deco.cancelQuestion()
+              send(to)
+            }}
+          />
+        }
+      >
+        {(word) => (
+          <ChangeForm
+            spot={props.spot}
+            title={action()}
+            fields={[wordField(word())]}
+            action={wanted() ? "Turn on" : "Turn off"}
+            text={text()}
+            onSend={(values) => props.onSend(wanted() === true, values.word)}
+          />
+        )}
+      </Show>
     </ChangeRow>
   )
 }
 
+/** Names such as "UPnP" and "Deco" keep their letters. */
+const inSentence = (label: string) => label.replace(/^[A-Z](?=[a-z])/, (first) => first.toLowerCase())
+
 const DONE = "Confirmed by the Deco"
+/** The word that makes sure that nobody confirms from habit. */
+export const wordField = (word: string): FormField => ({ name: "word", label: `Type ${word} to confirm`, value: "" })
 
 /** A row with a value and a button that opens the form for it. C-29. */
 export function FormRow(props: {
@@ -248,6 +277,7 @@ export function FormRow(props: {
   title: string
   fields: FormField[]
   text?: string
+  rowId?: string
   onSend: (values: Record<string, string>) => Promise<boolean>
 }) {
   const deco = useDeco()
@@ -256,6 +286,7 @@ export function FormRow(props: {
   return (
     <ChangeRow
       spot={props.spot}
+      rowId={props.rowId}
       label={props.label}
       value={props.editable ? undefined : props.value}
       caption={props.editable ? change.underway() || (change.confirmed() ? DONE : "") : ""}
@@ -294,13 +325,18 @@ export function ChangePill(props: {
   title: string
   options: [value: string, label: string][]
   chosen: string
+  opener?: string
   onPick: (value: string) => void
 }) {
   const change = useChange(() => props.spot)
   const label = () => props.options.find(([value]) => value === props.chosen)?.[1] ?? props.chosen
   return (
     <Show when={!change.blocked()} fallback={<bdi class="muted">{label()}</bdi>}>
-      <PillMenu title={props.title} label={`${props.title}: ${label()}`} align="end"
+      <PillMenu
+        title={props.title}
+        label={`${props.title}: ${label()}`}
+        opener={props.opener}
+        align="end"
         pill={
           <>
             {label()}
@@ -334,26 +370,55 @@ export function PickRow(props: {
   reason?: string
   options: [value: string, label: string][]
   chosen: string
+  /** Asked before the choice goes out. */
+  warning?: string
+  rowId?: string
+  /** Another row of the same spot tells how the change went. */
+  quiet?: boolean
   onPick: (value: string) => void
 }) {
+  const deco = useDeco()
   const change = useChange(() => props.spot)
+  const id = () => `pick-${props.rowId ?? props.spot}`
+  const [wanted, setWanted] = createSignal("")
+  const named = (value: string) => props.options.find(([it]) => it === value)?.[1] ?? value
+  const pick = (value: string) => {
+    if (!props.warning) return props.onPick(value)
+    setWanted(value)
+    deco.ask(id())
+  }
   return (
     <ChangeRow
       spot={props.spot}
+      rowId={props.rowId}
       label={props.label}
+      quiet={props.quiet}
       value={props.editable ? undefined : props.value}
-      caption={props.editable ? change.underway() || (change.confirmed() ? DONE : "") : ""}
+      caption={props.editable && !props.quiet ? change.underway() || (change.confirmed() ? DONE : "") : ""}
       control={
         <ChangePill
           spot={props.spot}
           title={props.label}
           options={props.options}
           chosen={props.chosen}
-          onPick={props.onPick}
+          opener={id()}
+          onPick={pick}
         />
       }
       reason={props.editable ? change.other() : props.reason}
-    />
+      open={props.editable && deco.question() === id()}
+    >
+      <Question
+        text={props.warning ?? ""}
+        action={`Change to ${named(wanted())}`}
+        cancel={`Keep ${named(props.chosen)}`}
+        onAction={() => {
+          const value = wanted()
+          deco.cancelQuestion()
+          if (!change.blocked()) props.onPick(value)
+        }}
+      />
+    </ChangeRow>
   )
 }
 

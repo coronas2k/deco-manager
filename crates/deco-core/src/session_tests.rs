@@ -513,6 +513,7 @@ fn note() -> ChangeNote {
         target: String::new(),
         before: serde_json::json!({ "on": true }),
         wanted: serde_json::json!({ "on": false }),
+        main_wifi: None,
         unclear: None,
     }
 }

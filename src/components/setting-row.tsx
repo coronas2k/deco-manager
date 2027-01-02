@@ -1,9 +1,10 @@
-import { Show } from "solid-js"
+import { Match, Show, Switch } from "solid-js"
 import type { Setting } from "~/bindings/Setting"
 import { SwitchRow } from "~/components/change"
 import { Copyable } from "~/components/copy-button"
 import { IconChevronRight } from "~/components/icons"
 import { ValueRow } from "~/components/parts"
+import { EcoRow, GuestRows, MloRows, QosRow } from "~/components/wifi-rows"
 import { SETTINGS } from "~/lib/setting-names"
 import type { Row } from "~/lib/settings-rows"
 import { type Sub, useDeco } from "~/state"
@@ -45,8 +46,7 @@ function PageRow(props: { row: Row; page: Sub }) {
 function PlainRow(props: { row: Row }) {
   return (
     <dl>
-      <Show
-        when={props.row.setting}
+      <Switch
         fallback={
           <ValueRow id={props.row.id} label={props.row.label} caption={props.row.caption}>
             <Show when={props.row.copy} fallback={<Value text={props.row.value} />}>
@@ -55,8 +55,20 @@ function PlainRow(props: { row: Row }) {
           </ValueRow>
         }
       >
-        {(setting) => <SettingSwitch row={props.row} setting={setting()} />}
-      </Show>
+        <Match when={props.row.setting}>{(setting) => <SettingSwitch row={props.row} setting={setting()} />}</Match>
+        <Match when={props.row.control === "guest"}>
+          <GuestRows row={props.row} />
+        </Match>
+        <Match when={props.row.control === "mlo"}>
+          <MloRows row={props.row} />
+        </Match>
+        <Match when={props.row.control === "eco"}>
+          <EcoRow row={props.row} />
+        </Match>
+        <Match when={props.row.control === "qos"}>
+          <QosRow row={props.row} />
+        </Match>
+      </Switch>
     </dl>
   )
 }
@@ -75,7 +87,7 @@ function SettingSwitch(props: { row: Row; setting: Setting }) {
       on={deco.past() ? null : (one()?.on ?? null)}
       reason={one()?.refusal ?? ""}
       warning={SETTINGS[props.setting].warning}
-      onSend={(to) => void deco.settings.press(props.setting, to)}
+      onSend={(to) => deco.settings.press(props.setting, to)}
     />
   )
 }

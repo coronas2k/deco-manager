@@ -228,10 +228,7 @@ fn a_device_with_priority_is_left_alone() {
 #[test]
 fn a_device_has_to_be_in_the_list_once() {
     let gone = json!({ "client_list": [] });
-    assert_eq!(
-        why(Change::client_name(&gone, MAC, "New")),
-        NoChange::Gone
-    );
+    assert_eq!(why(Change::client_name(&gone, MAC, "New")), NoChange::Gone);
     let twice = json!({ "client_list": [device(), device()] });
     let twice = why(Change::client_name(&twice, MAC, "New"));
     assert_eq!(twice, NoChange::UnknownForm);
@@ -343,8 +340,14 @@ fn a_reservation_is_added_changed_and_removed() {
     assert_eq!(add.kind().view(&now, "").as_ref(), Some(add.wanted()));
 
     for (made, reason) in [
-        (Change::reservation_add(&list, MAC, ip(70)), NoChange::Nothing),
-        (Change::reservation_add(&now, "02-00", ip(70)), NoChange::NotAllowed),
+        (
+            Change::reservation_add(&list, MAC, ip(70)),
+            NoChange::Nothing,
+        ),
+        (
+            Change::reservation_add(&now, "02-00", ip(70)),
+            NoChange::NotAllowed,
+        ),
         (
             Change::reservation_edit(&list, MAC, ip(50), ip(50)),
             NoChange::Nothing,
@@ -412,7 +415,10 @@ fn a_route_is_added_changed_and_removed() {
     let mut params = params;
     params["id"] = "3".into();
     params["enable"] = false.into();
-    assert_eq!(body(&edit), json!({ "operation": "edit", "params": params }));
+    assert_eq!(
+        body(&edit),
+        json!({ "operation": "edit", "params": params })
+    );
     let remove = Change::route_remove(&list, "3");
     let params = json!({ "route_static_id_list": ["3"] });
     assert_eq!(
@@ -440,11 +446,23 @@ fn a_route_is_added_changed_and_removed() {
 fn only_private_destinations_are_sent() {
     let list = routes(&[old_route()]);
     for (network, mask, reason) in [
-        ([203, 0, 113, 0], [255, 255, 255, 0], NoChange::PublicDestination),
-        ([8, 8, 8, 8], [255, 255, 255, 255], NoChange::PublicDestination),
+        (
+            [203, 0, 113, 0],
+            [255, 255, 255, 0],
+            NoChange::PublicDestination,
+        ),
+        (
+            [8, 8, 8, 8],
+            [255, 255, 255, 255],
+            NoChange::PublicDestination,
+        ),
         // Larger than the private block that it starts in.
         ([172, 0, 0, 0], [255, 0, 0, 0], NoChange::PublicDestination),
-        ([192, 168, 0, 0], [255, 254, 0, 0], NoChange::PublicDestination),
+        (
+            [192, 168, 0, 0],
+            [255, 254, 0, 0],
+            NoChange::PublicDestination,
+        ),
         ([0, 0, 0, 0], [0, 0, 0, 0], NoChange::NotAllowed),
         ([10, 0, 0, 0], [254, 0, 0, 0], NoChange::NotAllowed),
         ([10, 0, 0, 1], [255, 255, 255, 0], NoChange::NotAllowed),
@@ -531,15 +549,7 @@ fn a_route_in_another_form_is_refused() {
     assert_eq!(why(Change::route_add(&full, &new)), NoChange::Full);
 }
 
-const ROUTE_KEYS: [&str; 7] = [
-    "enable",
-    "gateway",
-    "id",
-    "interface",
-    "ip",
-    "mask",
-    "name",
-];
+const ROUTE_KEYS: [&str; 7] = ["enable", "gateway", "id", "interface", "ip", "mask", "name"];
 
 // Apps that come first
 
@@ -569,9 +579,18 @@ fn app_priorities_go_back_whole() {
     assert_eq!(change.expect("made").opcode(), 0x4379);
     for (wish, reason) in [
         (vec![mode(true, "1"), mode(false, "2")], NoChange::Nothing),
-        (vec![mode(true, "3"), mode(false, "2")], NoChange::NotAllowed),
-        (vec![mode(true, "1"), mode(false, "1")], NoChange::NotAllowed),
-        (vec![mode(false, "1"), mode(false, "2")], NoChange::NotAllowed),
+        (
+            vec![mode(true, "3"), mode(false, "2")],
+            NoChange::NotAllowed,
+        ),
+        (
+            vec![mode(true, "1"), mode(false, "1")],
+            NoChange::NotAllowed,
+        ),
+        (
+            vec![mode(false, "1"), mode(false, "2")],
+            NoChange::NotAllowed,
+        ),
         (vec![mode(true, "1")], NoChange::UnknownForm),
     ] {
         assert_eq!(why(Change::app_qos_modes(&apps(), &wish)), reason);
@@ -628,8 +647,8 @@ fn every_change_has_its_own_name() {
     assert_eq!(
         numbers,
         [
-            0x4003, 0x4013, 0x4019, 0x401B, 0x40C1, 0x40C2, 0x40C3, 0x4209, 0x421C, 0x421E, 0x4223,
-            0x424B, 0x4296, 0x4297, 0x4299, 0x4303, 0x4379,
+            0x4003, 0x4008, 0x4013, 0x4017, 0x4019, 0x401B, 0x40C1, 0x40C2, 0x40C3, 0x4209, 0x421A,
+            0x421C, 0x421E, 0x4223, 0x424B, 0x4296, 0x4297, 0x4299, 0x4303, 0x4379, 0x43B1, 0x43C1,
         ]
     );
 }

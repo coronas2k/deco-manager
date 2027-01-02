@@ -23,6 +23,11 @@ const BAD_ENTRY: &str = "This is not an entry of the Deco.";
 /// Identifiers of a Deco, a route and a priority: far longer than any that was seen.
 const LONGEST_ID: usize = 128;
 const MOST_MODES: usize = 32;
+pub const BAD_RATE: &str = "Enter at least 1 Mbps, and not more than the Deco allows.";
+pub const BAD_GUEST_RATE: &str = "Enter 1 to 1000 Mbps in both directions.";
+/// 1 Tbps: more than any line, and far from where numbers of a page lose digits.
+const MOST_KBPS: u64 = 1 << 30;
+const MOST_BANDS: usize = 8;
 pub const BAD_FINGERPRINT: &str = "This is not a fingerprint.";
 
 /// Longest name in the DNS.
@@ -108,6 +113,10 @@ pub fn change_request(mut request: ChangeRequest) -> Result<ChangeRequest, &'sta
             typed(name, pydeco::LONGEST_NAME, BAD_NAME)?;
         }
         ChangeAction::ClientMesh { mac, .. }
+        | ChangeAction::ClientIsolate { mac, .. }
+        | ChangeAction::ClientPriority { mac, .. }
+        | ChangeAction::ClientLinkPriority { mac, .. }
+        | ChangeAction::ClientBlock { mac }
         | ChangeAction::ClientUnblock { mac }
         | ChangeAction::ReservationRemove { mac } => device(mac)?,
         ChangeAction::UnitLocation { device_id, preset } => {
@@ -147,6 +156,44 @@ pub fn change_request(mut request: ChangeRequest) -> Result<ChangeRequest, &'sta
             route(name, network, mask, gateway)?;
         }
         ChangeAction::StaticRouteRemove { id } => identifier(id)?,
+        ChangeAction::QosBandwidth {
+            downstream_kbps,
+            upstream_kbps,
+            ..
+        } => {
+            let fine = |rate: u64| (pydeco::LEAST_RATE..=MOST_KBPS).contains(&rate);
+            if !fine(*downstream_kbps) || !fine(*upstream_kbps) {
+                return Err(BAD_RATE);
+            }
+        }
+        // The word is compared before anything else happens.
+        ChangeAction::GuestEnable { .. }
+        | ChangeAction::GuestIsolation { .. }
+        | ChangeAction::EcoMode { .. } => {}
+        ChangeAction::GuestDuration { seconds } => {
+            if !pydeco::GUEST_TIMES.contains(seconds) {
+                return Err(BAD_ENTRY);
+            }
+        }
+        ChangeAction::GuestBandwidth {
+            enable,
+            downstream_kbps,
+            upstream_kbps,
+        } => {
+            let not_set = |rate: i64| !*enable && rate == -1;
+            let fine = |rate: i64| not_set(rate) || pydeco::GUEST_RATES.contains(&rate);
+            if !fine(*downstream_kbps) || !fine(*upstream_kbps) {
+                return Err(BAD_GUEST_RATE);
+            }
+        }
+        ChangeAction::MloUpdate { bands, .. } => {
+            if bands.is_empty() || bands.len() > MOST_BANDS {
+                return Err(BAD_ENTRY);
+            }
+            for band in bands {
+                identifier(band)?;
+            }
+        }
         ChangeAction::AppQosModes { modes } => {
             let long = modes.iter().any(|mode| mode.priority.len() > LONGEST_ID);
             if modes.is_empty() || modes.len() > MOST_MODES || long {
@@ -274,6 +321,47 @@ mod tests {
             let (action, seen) = (action.clone(), seen.to_owned());
             let checked = change_request(ChangeRequest { action, seen });
             assert_eq!(checked.is_ok(), good);
+        }
+    }
+
+    #[test]
+    fn numbers_and_bands_have_bounds() {
+        let check = |action: ChangeAction| {
+            let seen = "0".repeat(64);
+            change_request(ChangeRequest { action, seen }).map(drop)
+        };
+        let rates = |downstream_kbps, upstream_kbps| ChangeAction::QosBandwidth {
+            downstream_kbps,
+            upstream_kbps,
+            confirm_word: String::new(),
+        };
+        assert_eq!(check(rates(1024, 1024)), Ok(()));
+        for (down, up) in [(0, 1024), (1024, 1023), (u64::MAX, 1024)] {
+            assert_eq!(check(rates(down, up)), Err(BAD_RATE));
+        }
+        let limit = |enable, downstream_kbps, upstream_kbps| ChangeAction::GuestBandwidth {
+            enable,
+            downstream_kbps,
+            upstream_kbps,
+        };
+        assert_eq!(check(limit(true, 1000, 1_000_000)), Ok(()));
+        assert_eq!(check(limit(false, -1, -1)), Ok(()));
+        for (on, down, up) in [(true, -1, 1000), (true, 0, 1000), (false, -2, -1)] {
+            assert_eq!(check(limit(on, down, up)), Err(BAD_GUEST_RATE));
+        }
+        for (seconds, good) in [(3600, true), (-1, true), (0, false), (7200, false)] {
+            let result = check(ChangeAction::GuestDuration { seconds });
+            assert_eq!(result.is_ok(), good);
+        }
+        let bands = |bands: Vec<String>| {
+            check(ChangeAction::MloUpdate {
+                enabled: true,
+                bands,
+            })
+        };
+        assert_eq!(bands(vec!["band5".into(), "band6".into()]), Ok(()));
+        for wrong in [vec![], vec![String::new()], vec!["band5".into(); 9]] {
+            assert!(bands(wrong).is_err());
         }
     }
 

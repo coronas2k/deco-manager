@@ -15,6 +15,7 @@ pub(crate) mod clients;
 pub(crate) mod lists;
 pub(crate) mod qos;
 pub(crate) mod settings;
+pub(crate) mod wifi;
 
 /// The word that says what a body does (WCT-003). The ones of changes that are not
 /// allowed are left out.
@@ -123,6 +124,10 @@ kinds! {
     MonthlyReport "monthly_report" 0x4223 Set MonthlyReportSwitch
     ClientName "client_name" 0x4013 Set ClientList
     ClientMesh "client_mesh" 0x4013 Set ClientList
+    ClientIsolated "client_isolated" 0x4013 Set ClientList
+    ClientPriority "client_priority" 0x4013 Set ClientList
+    ClientLink "client_link" 0x4013 Set ClientList
+    ClientBlock "client_block" 0x4017 Block BlockedList
     ClientUnblock "client_unblock" 0x4019 Unblock BlockedList
     UnitLocation "unit_location" 0x4003 Set DeviceList
     ReservationAdd "reservation_add" 0x40C1 Add Reservations
@@ -133,6 +138,13 @@ kinds! {
     RouteRemove "route_remove" 0x4296 Remove StaticRoutes
     AppQosOff "app_qos_off" 0x4379 Set DpiQos
     AppQosModes "app_qos_modes" 0x4379 Set DpiQos
+    QosRates "qos_rates" 0x421A Set QosBandwidth
+    GuestPower "guest_power" 0x4008 Set WifiBandsInfo
+    GuestTime "guest_time" 0x4008 Set WifiBandsInfo
+    GuestIsolation "guest_isolation" 0x4008 Set WifiBandsInfo
+    GuestLimit "guest_limit" 0x4008 Set WifiBandsInfo
+    Mlo "mlo" 0x43B1 Set Mlo
+    EcoMode "eco_mode" 0x43C1 Set EcoMode
 }
 
 impl Kind {
@@ -140,13 +152,25 @@ impl Kind {
         Self::ALL.iter().copied().find(|kind| kind.name() == name)
     }
 
+    /// Whether it is one of the shapes of `0x4013`.
+    const fn is_about_a_client(self) -> bool {
+        matches!(
+            self,
+            Self::ClientName
+                | Self::ClientMesh
+                | Self::ClientIsolated
+                | Self::ClientPriority
+                | Self::ClientLink
+        )
+    }
+
     /// The part of a reply that this change is about, without what moves by itself.
     /// `target` is the device, Deco or nothing. `None`: it is not there, or the reply
     /// has a form that is not known. The reply holds no secret, so neither does this.
     pub fn view(self, reply: &Value, target: &str) -> Option<Value> {
         match self {
-            Self::ClientName | Self::ClientMesh => clients::view(reply, target),
-            Self::ClientUnblock => lists::blocked(reply),
+            kind if kind.is_about_a_client() => clients::view(reply, target),
+            Self::ClientBlock | Self::ClientUnblock => lists::blocked(reply),
             Self::UnitLocation => settings::location(reply, target),
             Self::ReservationAdd | Self::ReservationEdit | Self::ReservationRemove => {
                 lists::reservations(reply)
@@ -154,6 +178,12 @@ impl Kind {
             Self::RouteAdd | Self::RouteEdit | Self::RouteRemove => lists::routes(reply),
             Self::AppQosOff => Some(json!({ "enable": qos::apps_on(reply)? })),
             Self::AppQosModes => qos::modes(reply).map(Value::from),
+            Self::QosRates => qos::rates(reply),
+            Self::GuestPower | Self::GuestTime | Self::GuestIsolation | Self::GuestLimit => {
+                wifi::guest_view(self, reply)
+            }
+            Self::Mlo => wifi::mlo_view(reply),
+            Self::EcoMode => wifi::eco_view(reply),
             _ => Some(reply.clone()),
         }
     }
@@ -161,7 +191,7 @@ impl Kind {
     /// Whether a fresh view shows what was expected.
     pub fn shows(self, now: &Value, expected: &Value) -> bool {
         match self {
-            Self::ClientName | Self::ClientMesh => clients::same(self, now, expected),
+            kind if kind.is_about_a_client() => clients::same(kind, now, expected),
             Self::RouteAdd | Self::RouteEdit | Self::RouteRemove => {
                 lists::same_routes(now, expected)
             }
@@ -210,6 +240,24 @@ pub enum NoChange {
     /// (WCT-037).
     #[error("the device has high priority at the moment")]
     HasPriority,
+    /// WCT-036: the router refuses a priority without them.
+    #[error("QoS has no rates")]
+    NoRates,
+    /// WCT-034: the router would ignore the flag of a device.
+    #[error("the isolation of the network is off")]
+    NotIsolating,
+    /// WCT-035: only the place where the device is now was tried.
+    #[error("the device is not at one Deco and one band")]
+    NoPlace,
+    /// WCT-056a, Q-54.
+    #[error("the guest network on 6 GHz does not tell whether it is separate")]
+    SixGhz,
+    #[error("the network has no name")]
+    NoName,
+    #[error("the guest network is on")]
+    GuestOn,
+    #[error("QoS is off")]
+    QosOff,
     /// A value that no change may have.
     #[error("this value is not allowed")]
     NotAllowed,

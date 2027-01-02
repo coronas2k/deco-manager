@@ -35,6 +35,24 @@ pub enum ChangeAction {
         mac: String,
         enabled: bool,
     },
+    ClientIsolate {
+        mac: String,
+        enabled: bool,
+    },
+    /// On is one hour.
+    ClientPriority {
+        mac: String,
+        enabled: bool,
+    },
+    /// Ties the device to the Deco and band that it uses now, or lets it choose.
+    ClientLinkPriority {
+        mac: String,
+        pin_current: bool,
+        confirm_word: Option<String>,
+    },
+    ClientBlock {
+        mac: String,
+    },
     ClientUnblock {
         mac: String,
     },
@@ -76,6 +94,35 @@ pub enum ChangeAction {
     AppQosModes {
         modes: Vec<AppQosModeEdit>,
     },
+    /// With 1024 for 1 Mbps.
+    QosBandwidth {
+        downstream_kbps: u64,
+        upstream_kbps: u64,
+        confirm_word: String,
+    },
+    GuestEnable {
+        enabled: bool,
+    },
+    GuestDuration {
+        seconds: i64,
+    },
+    GuestIsolation {
+        enabled: bool,
+    },
+    /// With 1000 for 1 Mbps. -1 is no limit.
+    GuestBandwidth {
+        enable: bool,
+        downstream_kbps: i64,
+        upstream_kbps: i64,
+    },
+    MloUpdate {
+        enabled: bool,
+        bands: Vec<String>,
+    },
+    EcoMode {
+        enabled: bool,
+        confirm_word: String,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, ts_rs::TS)]
@@ -95,6 +142,25 @@ impl ChangeAction {
                 Setting::MonthlyReport if !on => Confirm::Dialog,
                 _ => Confirm::OnePress,
             },
+            Self::ClientLinkPriority {
+                pin_current: true,
+                confirm_word,
+                ..
+            } => return (Confirm::Word("PIN"), confirm_word.as_deref()),
+            Self::QosBandwidth { confirm_word, .. } => {
+                return (Confirm::Word("QOS"), Some(confirm_word));
+            }
+            Self::EcoMode { confirm_word, .. } => {
+                return (Confirm::Word("ECO"), Some(confirm_word));
+            }
+            Self::ClientLinkPriority { .. }
+            | Self::ClientIsolate { enabled: true, .. }
+            | Self::ClientBlock { .. }
+            | Self::GuestEnable { .. }
+            | Self::GuestDuration { .. }
+            | Self::GuestIsolation { .. }
+            | Self::GuestBandwidth { .. }
+            | Self::MloUpdate { .. } => Confirm::Dialog,
             _ => Confirm::OnePress,
         };
         (level, None)

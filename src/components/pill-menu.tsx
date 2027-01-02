@@ -17,6 +17,8 @@ export function PillMenu(props: {
   chosen?: boolean
   align?: "start" | "end"
   class?: string
+  /** Its `data-opener`, when a question can follow. */
+  opener?: string
   pill: JSX.Element
   children: JSX.Element
 }) {
@@ -33,6 +35,7 @@ export function PillMenu(props: {
             variant="pill"
             class={props.class}
             aria-label={props.label}
+            data-opener={props.opener}
             data-chosen={props.chosen ? "" : undefined}
           >
             {props.pill}

@@ -167,7 +167,13 @@ fn client(params: &Value, replies: &mut Replies) -> Option<Result<(), i64>> {
         return Some(Err(NO_BANDWIDTH));
     }
     let mut new = new.clone();
-    let by_user = new.remove("user_set_name_type")? == true;
+    // The shape for the preferred Deco is the whole entry, without this flag.
+    let whole = new.contains_key("link_priority");
+    let by_user = match new.remove("user_set_name_type") {
+        Some(by_user) => by_user == true,
+        None if whole => false,
+        None => return None,
+    };
     if !by_user {
         new.remove("name");
     }

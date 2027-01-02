@@ -3,7 +3,7 @@
 
 use std::net::Ipv4Addr;
 
-use pydeco::{AppMode, Kind, Route};
+use pydeco::{AppMode, ChangeRead, GuestLimit, Kind, RawReply, Route};
 use serde_json::Value;
 
 use super::offers::seen;
@@ -65,6 +65,29 @@ impl<C: Connector, S: RecordStore + Send + 'static, U: Shell> Task<C, S, U> {
             ChangeAction::ClientMesh { mac, enabled } => {
                 let list = self.fresh(Kind::ClientMesh, mac, seen).await?;
                 Change::client_mesh(&list, mac, *enabled).map_err(no_change)
+            }
+            ChangeAction::ClientIsolate { mac, enabled } => {
+                self.client_isolate(mac, *enabled, seen, from).await
+            }
+            ChangeAction::ClientPriority { mac, enabled } => {
+                self.router_only(Kind::ClientPriority)?;
+                let qos = self.reply(Read::QosBandwidth).await?;
+                let list = self.fresh(Kind::ClientPriority, mac, seen).await?;
+                Change::client_priority(&list, &qos, mac, *enabled).map_err(no_change)
+            }
+            ChangeAction::ClientLinkPriority {
+                mac, pin_current, ..
+            } => {
+                let units = self.reply(Read::DeviceList).await?;
+                let wifi = self.reply(Read::WifiBandsInfo).await?;
+                let list = self.fresh(Kind::ClientLink, mac, seen).await?;
+                Change::client_link(&list, &units, &wifi, mac, *pin_current).map_err(no_change)
+            }
+            ChangeAction::ClientBlock { mac } => {
+                let home = self.guarded(mac, from).await?;
+                unchanged(Kind::ClientName, &home.clients, mac, seen)?;
+                let list = self.reply(Read::BlockedList).await?;
+                Change::client_block(&home.clients, &list, mac).map_err(no_change)
             }
             ChangeAction::ClientUnblock { mac } => {
                 let list = self.fresh(Kind::ClientUnblock, "", seen).await?;
@@ -129,7 +152,79 @@ impl<C: Connector, S: RecordStore + Send + 'static, U: Shell> Task<C, S, U> {
                     .collect();
                 Change::app_qos_modes(&reply, &modes).map_err(no_change)
             }
+            ChangeAction::QosBandwidth {
+                downstream_kbps,
+                upstream_kbps,
+                ..
+            } => {
+                let reply = self.fresh(Kind::QosRates, "", seen).await?;
+                Change::qos_rates(&reply, *downstream_kbps, *upstream_kbps).map_err(no_change)
+            }
+            ChangeAction::GuestEnable { enabled } => {
+                let wifi = self.fresh(Kind::GuestPower, "", seen).await?;
+                Change::guest_power(&wifi, *enabled).map_err(no_change)
+            }
+            ChangeAction::GuestDuration { seconds } => {
+                let wifi = self.fresh(Kind::GuestTime, "", seen).await?;
+                Change::guest_time(&wifi, *seconds).map_err(no_change)
+            }
+            ChangeAction::GuestIsolation { enabled } => {
+                let wifi = self.fresh(Kind::GuestIsolation, "", seen).await?;
+                Change::guest_isolation(&wifi, *enabled).map_err(no_change)
+            }
+            ChangeAction::GuestBandwidth {
+                enable,
+                downstream_kbps,
+                upstream_kbps,
+            } => {
+                let limit = GuestLimit {
+                    on: *enable,
+                    down: *downstream_kbps,
+                    up: *upstream_kbps,
+                };
+                let raw = self.raw(ChangeRead::WifiBandsInfo, Kind::GuestLimit, seen);
+                Change::guest_limit(&raw.await?, limit).map_err(no_change)
+            }
+            ChangeAction::MloUpdate { enabled, bands } => {
+                self.reply(Read::WifiBandsInfo).await?;
+                let raw = self.raw(ChangeRead::Mlo, Kind::Mlo, seen).await?;
+                Change::mlo(&raw, *enabled, bands).map_err(no_change)
+            }
+            ChangeAction::EcoMode { enabled, .. } => {
+                self.reply(Read::WifiBandsInfo).await?;
+                let reply = self.fresh(Kind::EcoMode, "", seen).await?;
+                Change::eco_mode(&reply, *enabled).map_err(no_change)
+            }
         }
+    }
+
+    /// WCT-034.
+    async fn client_isolate(
+        &mut self,
+        mac: &str,
+        on: bool,
+        seen: &str,
+        from: Requester,
+    ) -> Prepared {
+        self.router_only(Kind::ClientIsolated)?;
+        let network = self.reply(Read::ClientIsolation).await?;
+        let clients = if on {
+            let home = self.guarded(mac, from).await?;
+            unchanged(Kind::ClientIsolated, &home.clients, mac, seen)?;
+            home.clients
+        } else {
+            self.fresh(Kind::ClientIsolated, mac, seen).await?
+        };
+        Change::client_isolated(&clients, &network, mac, on).map_err(no_change)
+    }
+
+    /// The block guard with fresh answers (WCT-022). The client list comes last.
+    async fn guarded(&mut self, mac: &str, from: Requester) -> Result<HomeReplies, &'static str> {
+        let mac = Mac::parse(mac).ok_or(text::NOT_ALLOWED)?;
+        let home = self.home_replies().await?;
+        let guard = Guard::new(from, &self.shell.own_addresses(), &home.home())?;
+        guard.may_block(mac)?;
+        Ok(home)
     }
 
     /// WCT-024, WCT-045, WCT-046.
@@ -215,11 +310,20 @@ impl<C: Connector, S: RecordStore + Send + 'static, U: Shell> Task<C, S, U> {
     ) -> Result<Value, &'static str> {
         self.router_only(kind)?;
         let reply = self.reply(kind.read()).await?;
-        // Without one the change itself finds out why.
-        if seen(kind, &reply, target).is_some_and(|now| now != seen_by_user) {
-            return Err(text::CHANGED_SINCE);
-        }
+        unchanged(kind, &reply, target, seen_by_user)?;
         Ok(reply)
+    }
+
+    /// Like [`Self::fresh`], with the passwords that the body has to repeat.
+    async fn raw(
+        &mut self,
+        read: ChangeRead,
+        kind: Kind,
+        seen_by_user: &str,
+    ) -> Result<RawReply, &'static str> {
+        let raw = self.fetch_raw(read).await.ok_or(text::NOT_READ)?;
+        unchanged(kind, &raw.without_secrets(), "", seen_by_user)?;
+        Ok(raw)
     }
 
     async fn reply(&mut self, read: Read) -> Result<Value, &'static str> {
@@ -246,6 +350,14 @@ impl<C: Connector, S: RecordStore + Send + 'static, U: Shell> Task<C, S, U> {
             access_point: self.is_access_point(),
         })
     }
+}
+
+/// WCT-013. Without a view the change itself finds out why.
+fn unchanged(kind: Kind, reply: &Value, target: &str, seen_by_user: &str) -> Answer {
+    if seen(kind, reply, target).is_some_and(|now| now != seen_by_user) {
+        return Err(text::CHANGED_SINCE);
+    }
+    Ok(())
 }
 
 fn address(text: &str) -> Result<Ipv4Addr, &'static str> {

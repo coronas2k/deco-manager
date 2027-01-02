@@ -11,6 +11,7 @@ use super::{BASE64, Change, Engine, Kind, Made, NoChange, mac, text, typed_name,
 /// When the reply names no number (WCT-046, WCT-111).
 const MOST_RESERVATIONS: usize = 64;
 const MOST_ROUTES: usize = 32;
+const MOST_BLOCKED: usize = 128;
 
 /// Longest name of a route.
 pub const LONGEST_ROUTE_NAME: usize = 32;
@@ -236,6 +237,28 @@ fn is_new(route: &Route, others: &Value) -> Result<(), NoChange> {
 }
 
 impl Change {
+    /// `0x4017`. The name and the type are copied from `clients`, a fresh answer to
+    /// `0x4012`; `list` is one to `0x4018`. Whom it must not hit is for the caller to
+    /// check.
+    pub fn client_block(clients: &Value, list: &Value, target: &str) -> Made {
+        let before = blocked(list).ok_or(NoChange::UnknownForm)?;
+        let client = with_mac(entries(clients, "client_list", false)?, target)?;
+        let all = entries(list, "client_list", true)?;
+        if with_mac(all, target) != Err(NoChange::Gone) {
+            return Err(NoChange::Nothing);
+        }
+        room(list, "max_count", MOST_BLOCKED, all.len())?;
+        let entry = json!({
+            "mac": text(client, "mac")?,
+            "name": text(client, "name")?,
+            "client_type": text(client, "client_type")?,
+        });
+        let new = entry.as_object().and_then(blocked_entry);
+        let wanted = with(&before, new.ok_or(NoChange::UnknownForm)?);
+        let params = json!({ "client_list": [entry] });
+        Ok(Self::list(Kind::ClientBlock, params, before, wanted))
+    }
+
     /// `0x4019`. `list` is a fresh answer to `0x4018`.
     pub fn client_unblock(list: &Value, target: &str) -> Made {
         let before = blocked(list).ok_or(NoChange::UnknownForm)?;

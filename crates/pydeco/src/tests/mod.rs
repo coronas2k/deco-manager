@@ -2,6 +2,7 @@
 //! those of `docs/specifications/protocol/14-test-and-simulator.md`.
 
 mod building;
+mod building_wifi;
 mod changing;
 mod leaks;
 mod reading;

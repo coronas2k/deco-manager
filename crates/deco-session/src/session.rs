@@ -676,6 +676,22 @@ impl<C: Connector, S: RecordStore + Send + 'static, U: Shell> Task<C, S, U> {
             return false;
         };
         let result = link.read(read).await;
+        self.keep(read, result)
+    }
+
+    /// Like [`Self::fetch`], for the one change that has to repeat a password. Only the
+    /// reply without it is kept.
+    async fn fetch_raw(&mut self, read: pydeco::ChangeRead) -> Option<pydeco::RawReply> {
+        let raw = self.link.as_mut()?.read_for_change(read).await;
+        let shown = raw.as_ref().map(pydeco::RawReply::without_secrets);
+        let ok = self.keep(read.read(), shown.map_err(Clone::clone));
+        raw.ok().filter(|_| ok)
+    }
+
+    fn keep(&mut self, read: Read, result: Result<serde_json::Value, ReadError>) -> bool {
+        let Some(link) = &mut self.link else {
+            return false;
+        };
         self.list_wanted &= read != Read::ClientList;
         let record = link.take_record();
         self.rules.request_ended(now(), result.is_ok());

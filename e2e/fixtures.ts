@@ -208,6 +208,10 @@ export function settings(
     reservations: null,
     routes: null,
     app_qos: null,
+    qos: null,
+    guest: null,
+    mlo: null,
+    eco: null,
     ...more,
   }
 }
