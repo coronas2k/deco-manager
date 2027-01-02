@@ -148,6 +148,7 @@ Searching for Decos uses the network of the server. In a container without the h
 
 - Everyone who can reach the address can open the page, see all data and use every button: disconnect, pause, connect with the login that the server knows, trust a new host key, forget the login. The checks of host name and origin stop other web pages, not people or programs on the network.
 - On loopback that means every user and every program of that computer.
+- For a change that must not cut off the device that asks for it, the server takes that device's address from the connection, never from a header. Behind a proxy it does not know the device, and refuses such a change.
 - It must never be reachable from the internet, also not through a proxy that has no sign-in of its own.
 - Whoever controls the computer of the server controls everything it knows.
 

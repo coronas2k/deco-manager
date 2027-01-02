@@ -142,7 +142,7 @@ The original names these projects as sources of facts. The facts used here (numb
 | ukbodypilot/deco-local | MIT | closing of the port after writes, X55 and M5 |
 | Zoogara/deco-network-optimize | MIT | optimisation, X20-DSL |
 | roquerodrigo/tplink-deco-api | MIT | field meanings, BE65 |
-| msageha/tplink-deco-be85-api | GPL, facts only | routes and components, BE85 |
+| msageha/tplink-deco-be85-api | AGPL-3.0, facts only | routes, components, and BE85 write behaviour (MLO, App QoS, guest, LED) |
 | AlexandrErohin/TP-Link-Archer-C6U | recorded as MIT in one place and GPL-3.0 in another. Treat as GPL | older models |
 | ropbear/tmpcli and a study by the UC Riverside security lab (CCS 2024) | reference only | protocol background, host key sizes |
 | cloudflare/speedtest | MIT | method of the speed test |

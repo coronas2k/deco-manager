@@ -21,8 +21,12 @@ export type Row = {
   copy?: string
   /** Has a switch. */
   setting?: Setting
-  /** Opens the page of this list. Left out when there are no entries. */
+  /** Opens the page of this list. Left out when there are no entries and none can be added. */
   list?: ListId
+  /** Opens the page for the apps with priority. */
+  apps?: boolean
+  /** Has more than one switch below it, or a form. */
+  control?: "guest" | "mlo" | "eco" | "qos"
 }
 export type Section = { id: SectionId; title: string; text?: string; rows: Row[] }
 export type Column = {
@@ -130,7 +134,8 @@ export function listPage(id: ListId, snap: UiSnapshot): ListPage {
 
 function listRow(id: ListId, snap: UiSnapshot): Row {
   const { title, count, rows } = listPage(id, snap)
-  if (rows.length === 0) return { id, label: title, value: count }
+  const grows = id === "reservations" || id === "routes"
+  if (rows.length === 0) return { id, label: title, value: count, list: grows && count !== MISSING ? id : undefined }
   const only = rows.length === 1 && rows[0][0] !== MISSING
   return { id, label: title, value: only ? `1, ${rows[0][0]}` : String(rows.length), list: id }
 }
@@ -175,6 +180,9 @@ function firmware(snap: UiSnapshot): Pick<Row, "value" | "caption"> {
   return { value: updates.map(line).join("\n"), caption: "Install it from the TP-Link Deco app." }
 }
 
+/** Only here the Deco counts 1024 Kbps as 1 Mbps. */
+const lineLabel = (kbps: number) => rateLabel((kbps / 1024) * 1000)
+
 const INTERNET: Record<string, string> = { online: "Online", offline: "Offline" }
 
 /** A row, and when it is there. Without a word: always. */
@@ -205,11 +213,12 @@ export function settingSections(snap: UiSnapshot, waiting?: Setting): Section[] 
       ? snap.wifi_bands.map((band, index) => bandRow(band, index, snap))
       : [text("bands", "Bands", "")]),
     text("name", "Name", snap.ssid),
-    text("guest", "Guest network", snap.guest),
+    { ...text("guest", "Guest network", snap.guest), control: "guest" },
     text("iot", "IoT network", snap.iot),
-    text("mlo", "Multi-link (MLO)", snap.mlo),
+    { ...text("mlo", "Multi-link (MLO)", snap.mlo), control: "mlo" },
     change("fast_roaming", snap.fast_roaming),
     change("beamforming", snap.beamforming),
+    ...(snap.eco_mode ? [{ ...text("eco", "ECO mode", snap.eco_mode), control: "eco" } satisfies Part] : []),
   ]
   const internet: Part[] = [
     text("status", "Status", INTERNET[snap.internet] ?? ""),
@@ -223,8 +232,8 @@ export function settingSections(snap: UiSnapshot, waiting?: Setting): Section[] 
     text("mac-clone", "MAC clone", snap.mac_clone, "router"),
     text("iptv", "IPTV / VLAN", snap.iptv_vlan, "router"),
     text("ddns", "DDNS", snap.ddns, "router"),
-    text("qos", "QoS bandwidth", pair(snap.qos_down, snap.qos_up, rateLabel), "router"),
-    text("dpi", "DPI / AI-QoS", snap.dpi_qos, "router"),
+    { ...text("qos", "QoS bandwidth", pair(snap.qos_down, snap.qos_up, lineLabel), "router"), control: "qos" },
+    { ...text("dpi", "DPI / AI-QoS", snap.dpi_qos, "router"), apps: Boolean(snap.dpi_qos.trim()) },
     text("backup", "Internet backup", snap.internet_backup, "router"),
     text("vpn", "VPN client", snap.vpn_client, "router"),
   ]
@@ -255,11 +264,13 @@ export function settingSections(snap: UiSnapshot, waiting?: Setting): Section[] 
     list("blocked"),
   ]
   const decos: Part[] = [
+    change("led_power", snap.led_schedule && (snap.led_schedule.startsWith("Off") ? "Off" : "On")),
     change("night_mode", snap.led_schedule),
     text("restart", "Scheduled restart", snap.reboot_schedule),
     text("auto-update", "Auto-update", snap.auto_update),
     { id: "firmware", label: "Firmware", ...firmware(snap) },
     text("backhaul", "Wireless backhaul", snap.wireless_link),
+    ...(snap.monthly_report || waiting === "monthly_report" ? [change("monthly_report", snap.monthly_report)] : []),
     text("time", "System time", snap.timezone),
   ]
 

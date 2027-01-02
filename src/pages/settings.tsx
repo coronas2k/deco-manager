@@ -1,10 +1,12 @@
 import { createEffect, createMemo, For, Show } from "solid-js"
+import { ChangeNotes, openChange } from "~/components/change"
 import { Log } from "~/components/log"
 import { IconChevronRight } from "~/components/icons"
 import { ValueRow } from "~/components/parts"
 import { SectionList } from "~/components/section-list"
-import { openChange, SettingRow } from "~/components/setting-row"
+import { SettingRow } from "~/components/setting-row"
 import { RadioGroup, RadioGroupItem } from "~/components/ui/radio-group"
+import { spotLabel, spotOf } from "~/lib/changes"
 import type { ConnectionState } from "~/lib/connection"
 import { type Section, type SectionId, settingSections } from "~/lib/settings-rows"
 import { useDeco } from "~/state"
@@ -22,9 +24,26 @@ const LOCKED: Partial<Record<ConnectionState, string>> = {
   stale: "Refresh to change a setting.",
 }
 
+/** Where the changes of a row with more than a switch tell how they went. */
+const ROW_SPOTS = { guest: "guest_power", mlo: "mlo", eco: "eco_mode", qos: "qos_rates" } as const
+
 export function Settings() {
   const deco = useDeco()
-  const sections = createMemo(() => settingSections(deco.snapshot(), openChange(deco.settings)?.setting))
+  const sections = createMemo(() => settingSections(deco.snapshot(), openChange(deco.settings)?.setting ?? undefined))
+  /** A change that has no row here, such as the one of a device that is gone. It can be cleared here too. */
+  const elsewhere = () => {
+    const it = openChange(deco.settings)
+    if (!it || it.setting !== null || it.stage === "refused") return null
+    return hasRow(spotOf(it)) ? null : spotOf(it)
+  }
+  const hasRow = (spot: string) => {
+    const guest = deco.past() ? null : deco.settings.state()?.guest
+    if (spot === "guest_time") return guest?.time != null
+    if (spot === "guest_isolation") return guest?.isolated != null
+    if (spot === "guest_limit") return guest?.limit != null
+    const rows = sections().flatMap((it) => it.rows)
+    return rows.some((it) => it.control !== undefined && ROW_SPOTS[it.control] === spot)
+  }
   const all = (): { id: SectionId; title: string }[] => [
     ...sections(),
     { id: "this-app", title: "This app" },
@@ -40,6 +59,12 @@ export function Settings() {
         <h1 tabindex="-1">Settings</h1>
         <Show when={deco.past()}>
           <p class="muted mt-1">{LOCKED[deco.view().state] ?? "Settings can be changed again when Deco is connected."}</p>
+        </Show>
+        <Show when={elsewhere() !== null}>
+          <div class="mt-4 grid gap-3 border-y border-border py-4">
+            <b class="font-semibold">{spotLabel(elsewhere() ?? "")}</b>
+            <ChangeNotes spot={elsewhere() ?? ""} label={spotLabel(elsewhere() ?? "")} />
+          </div>
         </Show>
       </header>
       <SectionList sections={all()} />

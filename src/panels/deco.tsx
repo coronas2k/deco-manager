@@ -1,7 +1,9 @@
 import { createMemo, For, Show } from "solid-js"
+import { PickRow } from "~/components/change"
 import { RateText } from "~/components/flow"
 import { NOT_REPORTED, Panel, ValueRow } from "~/components/parts"
 import { Button } from "~/components/ui/button"
+import { places, sameMac } from "~/lib/changes"
 import { bandSignals, decoName, NO_RATE } from "~/lib/flow"
 import { cpuLabel, memoryLabel, rateLabel } from "~/lib/format"
 import { unitKey } from "~/lib/units"
@@ -87,8 +89,38 @@ export function DecoPanel(props: { key: string }) {
               <AddressRow label="IP address" text={unit().ip} />
               <AddressRow label="MAC address" text={unit().mac} />
               <ValueRow label="Devices online">{shown().online}</ValueRow>
+              <Show when={now() !== undefined && !deco.past()}>
+                <Location mac={unit().mac} name={unit().nickname} />
+              </Show>
             </dl>
           </Panel>
+        )
+      }}
+    </Show>
+  )
+}
+
+/** Where the Deco stands. One with a name of the user's own keeps it. */
+function Location(props: { mac: string; name: string }) {
+  const { settings } = useDeco()
+  const now = () => settings.state()?.units.find((it) => sameMac(it.mac, props.mac))
+  return (
+    <Show when={now()}>
+      {(it) => {
+        const spot = () => `unit_location:${it().device_id}`
+        return (
+          <PickRow
+            spot={spot()}
+            label="Location"
+            value={props.name || NOT_REPORTED}
+            editable={it().place !== null}
+            reason={it().refusal ?? ""}
+            options={places}
+            chosen={it().place ?? ""}
+            onPick={(preset) =>
+              void settings.apply(spot(), { kind: "unit_location", device_id: it().device_id, preset }, it().seen)
+            }
+          />
         )
       }}
     </Show>

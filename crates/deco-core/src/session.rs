@@ -52,8 +52,19 @@ pub struct ChangeNote {
     /// The read that shows the setting. Without it, the note is about the light.
     #[serde(default = "light")]
     pub read: String,
+    /// The name of the change. Notes of version 0.2.0 have none: there, every read
+    /// belonged to one change.
+    #[serde(default)]
+    pub kind: String,
+    /// The device or Deco that it is for.
+    #[serde(default)]
+    pub target: String,
     pub before: Value,
     pub wanted: Value,
+    /// For a change that makes Wi-Fi drop: on which bands the main network was on.
+    /// It has to be the same afterwards (WSF-084).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub main_wifi: Option<Value>,
     /// Why the user has to look at it. `None`: a read has to show the result.
     pub unclear: Option<Unclear>,
 }
@@ -71,6 +82,8 @@ pub enum Unclear {
     Different,
     /// The router did not tell its values.
     NotRead,
+    /// The change itself may have worked, but the main network is not as before.
+    MainWifi,
     /// Another router answered.
     OtherRouter,
     /// The record could not be read, so it might have held a note.
@@ -218,8 +231,11 @@ impl<S: RecordStore> Session<S> {
                     since_ms: now_ms,
                     host_key: String::new(),
                     read: light(),
+                    kind: String::new(),
+                    target: String::new(),
                     before: Value::Null,
                     wanted: Value::Null,
+                    main_wifi: None,
                     unclear: Some(Unclear::RecordUnreadable),
                 }),
                 ..Record::default()

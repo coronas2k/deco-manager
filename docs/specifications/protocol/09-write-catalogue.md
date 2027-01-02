@@ -123,11 +123,11 @@ All wireless network settings use one opcode, `0x4008`. `params` is `{band2_4:{<
 
 | Change | Keys | Conditions | Grade | Word |
 |---|---|---|---|---|
-| Guest on or off | `guest.enable`, both bands with the same value | turning on needs a stored name | verified | no |
+| Guest on or off | `guest.enable`, same value on every non-separate band | turning on needs a stored name; skip bands whose `guest.is_separate` is true (UP, BE85) | verified | no |
 | Guest name, password, security | `guest.ssid`, `guest.password`, `guest.encryption_mode`, both bands the same | open to WPA2 sends mode and password together; a password alone only when WPA2 is already on; open sends an empty password | verified | no |
 | Guest time limit | `guest.access_duration`, a number of seconds: 3600, 14400, 86400, or -1 for no limit | reads back as text | verified | no |
 | Guest access to the LAN | `guest.host_isolation` | the guest network must be disabled on 2.4 and 5 GHz | verified | no |
-| Guest speed limit | `ssid`, `password`, `enable`, `encryption_mode`, `vlan_id` if the read has it, and `bandwidth_limit` with `enable`, `downstream_bandwidth`, `upstream_bandwidth` | only while the guest network is off; 1 to 1000 Mbps; 1 Mbps = 1000 Kbps; both directions are needed to turn it on; -1 means not set | verified | no |
+| Guest speed limit | `ssid`, `password`, `enable`, `encryption_mode`, `vlan_id` if the read has it, and `bandwidth_limit` with `enable`, `downstream_bandwidth`, `upstream_bandwidth` (all three values numeric, even when the read returns strings, UP BE85) | only while the guest network is off; 1 to 1000 Mbps; 1 Mbps = 1000 Kbps; both directions are needed to turn it on; -1 means not set | verified | no |
 | IoT network | the whole `iot` object: `enable`, `ssid`, `password`, `encryption_mode`, `enable_wpa3`, `need_set_vlan`, `vlan_id` if the read has it | off on both bands, or on for 2.4 GHz alone; WPA2 only, no WPA3, no VLAN; password required; a name of its own; refused while the 5 GHz IoT network is on | verified | no |
 | Main network name, password, security, hidden | all five `host` keys: `enable`, `ssid`, `password`, `encryption_mode`, `enable_hide_ssid`, both bands with the same text | only while both bands are on | name, password, hidden verified; security inferred | yes |
 | Main 2.4 GHz band on or off | the five `host` keys of that band | never both bands off; not combined with a text change | verified | yes |
@@ -136,14 +136,18 @@ All wireless network settings use one opcode, `0x4008`. `params` is `{band2_4:{<
 - **WCT-054** [WRITE · P1] Limits: a network name is 1 to 32 bytes of UTF-8. A password is 8 to 63 printable ASCII characters. Both are sent as b64. The vendor app also knows a guest time limit of 0; its meaning is unclear, so it is not offered.
 - **WCT-055** [WRITE · P1] After sending a wireless write the software waits 10 seconds before the first read-back.
 - **WCT-056** [WRITE · P2] A password that the user types is registered with the log filter before anything else happens to it.
+- **WCT-056a** [WRITE · P1] On tri-band models that report `guest.is_separate` = true on a band (observed on 6 GHz on a BE85, UP), that guest network is configured independently and may default to unconfigured OWE with no password. A multi-band guest toggle MUST skip bands where `guest.is_separate` is true, and MUST refuse if `guest.is_separate` is present with a non-boolean type.
 
 | Change | Opcode | `params` | Snapshot reads | Grade | Cuts | Word | Undo |
 |---|---|---|---|---|---|---|---|
 | Fast roaming | `0x4209` | `{enable}` | `0x4208` | verified | Wi-Fi, briefly | no | none |
 | Beamforming | `0x421C` | `{enable}` | `0x421B` | verified | Wi-Fi, briefly | no | none |
+| MLO network | `0x43B1` | `{mlo:{...}}`, WCT-056b | `0x43B0`, `0x4009` | upstream (BE85) | MLO Wi-Fi | no | the old `mlo` object |
 | ECO mode | `0x43C1` | whole object, WCT-057 | `0x43C0`, `0x43C2`, `0x4001`, `0x401A`, `0x4009` | off, and on all day: verified; schedule: inferred | 2.4 GHz, 15 to 30 s | yes | none |
-| Wi-Fi schedule | `0x43C3` | five keys, WCT-058 | `0x43C2`, `0x43C0`, `0x4001`, `0x4009` | off: upstream; rest inferred | all Wi-Fi during the window | yes | none |
+| Wi-Fi schedule | `0x43C3` | five keys, WCT-058 | `0x43C2`, `0x43C0`, `0x4001`, `0x4009` | off: upstream (failed on BE85); rest inferred | all Wi-Fi during the window | yes | none |
 | WPS | `0x4216` | `{wps_list:[one item]}`, WCT-059 | `0x4215`, `0x4012` | inferred, not enabled | no | yes | a join cannot be undone |
+
+- **WCT-056b** [WRITE · P1] The MLO body MUST repeat every field of `mlo` from a fresh `0x43B0` read except `band_list` (including `password` when present, which MUST stay inside the transport layer and never enter logs, UI or disk records). Sending a partial `mlo` object (for example only `band`) is acknowledged with `error_code` 0 on a BE85 but silently disables MLO and clears `band` (UP, BE85). Wait 10 seconds before the first read-back.
 
 - **WCT-057** [WRITE · P2] The ECO body is `enable`, `has_set_eco_mode` = true, `power_mode` {`type`, `schedule_mode`, `time_begin`, `time_end`} and `duration` as read. Only the type `low_power` is offered. `schedule_mode` is `all_day` or `custom`; times are whole minutes after midnight, 0 to 1439, begin and end different. Turning it off keeps `power_mode` as read. The read-back compares `enable` and the four `power_mode` values. It ignores `has_set_eco_mode`, and the counters in `duration`, which move by themselves (DEV).
 - **WCT-058** [WRITE · P2] The Wi-Fi schedule body is `enable`, `time_begin`, `time_end`, `enable_band2_4` and `has_set_wifi_schedule` = true. While it is active all Wi-Fi is off, or only 5 GHz when `enable_band2_4` is true (INF). Conditions for turning it on: a cable connects the host with the main unit; the router's clock can be read; the window does not contain the present time and starts more than 60 minutes from now. The test model does not report its clock (`0x427C` is absent), so there the schedule can never be turned on. Any write sets the "has been set" flag to true, so it is not compared (DEV).
@@ -272,19 +276,21 @@ Snapshot reads: `0x4294`, `0x4298`, `0x4211`, `0x4004`.
 - **WCT-120** [WRITE · P2] `nickname` is one of the router's preset keys. Offered: `bedroom`, `hallway`, `kitchen`, `living_room`, `master_bedroom`, `office`, `study`, `basement`, `family_room`, `study_room`. The vendor app also knows `garden`, `garage`, `front_door` and `back_yard`, which older firmware may not accept (INF), so they are left out. Units with a name of the user's own are refused: an undo would have to send the custom form, which nobody has tested. The custom form is `nickname` = `custom` plus `custom_nickname` (b64) (INF).
 - **WCT-121** [WRITE · P1] The main unit is never restarted: this ends the session, the internet and DHCP together, and gives the router a new host key (DEV). Every chosen unit must be connected. The change is never repeated: a satellite stays up for some time after the acknowledgement (about 45 s on an X60, UP).
 - **WCT-122** [WRITE · P2] In the restart schedule `mode` is `every_day` or `every_week`, `time` is minutes after midnight and `day` is 0 for Monday to 6 for Sunday. `day` is sent always and compared only for a weekly schedule. A write-back of an unchanged value repeats the read exactly, without `day` if the read had none.
-- **WCT-123** [WRITE · P2] The light has three modes: always on (`enable` true, night mode false), off at night (`enable` true, night mode true) and off (`enable` false). The body repeats the whole read. The test model only verified the change of `enable_night_mode`; other changes are inferred and refused to users. Times are whole numbers on the test model and text on an X60 (UP).
+- **WCT-123** [WRITE · P2] The light has three modes: always on (`enable` true, night mode false), off at night (`enable` true, night mode true) and off (`enable` false). The body repeats the whole read. The test model only verified the change of `enable_night_mode`; on a BE85 turning `enable` off also requires `enable_night_mode` = false or the night-mode flag remains set (UP, BE85). Times are whole numbers on the test model and BE85, and text on an X60 (UP).
 
 ### 3.11 QoS, report and optimisation
 
 | Change | Opcode | `params` | Snapshot reads | Grade | Word | Undo |
 |---|---|---|---|---|---|---|
 | QoS total bandwidth | `0x421A` | WCT-130 | `0x4219`, `0x4012` | verified for a rate change while QoS stays on; switching it is inferred | yes | WCT-132 |
+| App / DPI QoS | `0x4379` | WCT-132a | `0x4378`, `0x4219` | upstream (BE85) | no | previous `dpi_qos_mode_info` / `enable` |
 | Monthly report switch | `0x4223` | `{enable}` | `0x4222` | upstream (X60) | no | the old value |
 | Network optimisation | `0x4250` | no body at all | `0x4009`, `0x400F` | verified | yes | none |
 
 - **WCT-130** [WRITE · P1] The QoS body is `enable`, `has_set_bandwidth` = true, `bandwidth_mode` = `custom`, `upstream_bandwidth`, `downstream_bandwidth`, `upstream_bandwidth_max`, `downstream_bandwidth_max`. Rates are in Kbps with 1 Mbps = **1024** Kbps, from 1024 up to the maximum. The two maxima repeat the fresh read. The mode `speedtest` is never sent, because it relies on the vendor cloud (INF).
 - **WCT-131** [WRITE · P1] A unit on which QoS was never set reports a rate of 100 and `has_set_bandwidth` = false. This means "not set". Turning QoS on with a rate below 1024 could limit the line to almost nothing, so it is refused.
 - **WCT-132** [WRITE · P2] Any write sets `has_set_bandwidth` for good (UP, X60). An undo therefore compares the switch, and the two rates only if they were set before. If they were never set, the undo turns QoS off and leaves the new rates.
+- **WCT-132a** [WRITE · P2] App / DPI QoS (`0x4379`) accepts two forms (UP, BE85): `{"enable": false}` disables DPI QoS and also switches `0x4219` QoS bandwidth off; `{"dpi_qos_mode_info": [...]}` selects or reorders priority modes and MUST echo every field of every entry from a fresh `0x4378` read, changing only `selected` and `priority`. When `0x4378` reports no `dpi_qos_mode_info` (for example while disabled as `{"enable": false}`), mode selection is refused.
 - **WCT-133** [WRITE · P2] Whether switching the report off deletes earlier months is unknown. The user is told.
 - **WCT-134** [WRITE · P1] Optimisation chooses new radio channels for the whole mesh. It needs a scan result (`0x424F`) not older than 10 minutes that recommends it, exactly one main unit, and all satellites connected and wired. An unchanged channel afterwards is a normal result. It is never sent twice and there is no way back to the old channel.
 

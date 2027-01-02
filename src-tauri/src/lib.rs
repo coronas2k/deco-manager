@@ -211,6 +211,17 @@ async fn change_setting(
     Ok(session.send(Command::Change { setting, on, seen }).await?)
 }
 
+/// Like `change_setting`, for every change. The page is always on this computer.
+#[tauri::command]
+async fn apply_change(
+    session: State<'_, Handle>,
+    request: deco_session::ChangeRequest,
+) -> Result<(), String> {
+    let request = arguments::change_request(request)?;
+    let from = deco_session::Requester::ThisComputer;
+    Ok(session.send(Command::Apply { request, from }).await?)
+}
+
 /// The user has looked at the unclear change with this time.
 #[tauri::command]
 async fn clear_change(session: State<'_, Handle>, since_ms: u64) -> Result<(), String> {
@@ -337,6 +348,7 @@ fn app<R: RecordStore + Send + 'static>(
             forget_login,
             setting_state,
             change_setting,
+            apply_change,
             clear_change
         ])
         .build(tauri::generate_context!())

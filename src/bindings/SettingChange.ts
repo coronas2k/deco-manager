@@ -2,8 +2,20 @@
 import type { ChangeStage } from "./ChangeStage.ts";
 import type { Setting } from "./Setting.ts";
 
-export type SettingChange = { setting: Setting, 
+export type SettingChange = { 
 /**
- * Where the user put the switch.
+ * The name of the change. Empty for one that this version does not know.
+ */
+kind: string, 
+/**
+ * The device or Deco that it is for.
+ */
+target: string, 
+/**
+ * For a change that is a switch.
+ */
+setting: Setting | null, 
+/**
+ * Where the user put that switch.
  */
 on: boolean, since_ms: number, stage: ChangeStage, text: string, before: string, wanted: string, };

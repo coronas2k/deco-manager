@@ -23,6 +23,7 @@
 //! # });
 //! ```
 
+mod changes;
 pub(crate) mod channel;
 mod ssh;
 
@@ -44,6 +45,7 @@ use crate::frame::{HEARTBEAT, be32, checksum};
 use crate::{Fingerprint, Login, Read, Router};
 
 pub use crate::router::Timings;
+pub use changes::apply;
 
 /// Waiting times for tests: all short, but long enough for a debug build to do
 /// its cryptography.
@@ -150,7 +152,7 @@ pub enum SessionAnswer {
     EmptyToken,
 }
 
-/// What the router does with the change `0x401B`.
+/// What the router does with a change.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ChangeAnswer {
     #[default]
@@ -159,7 +161,7 @@ pub enum ChangeAnswer {
     ErrorCode(i64),
     /// Accepted and then ignored.
     AcceptOnly,
-    /// Applied, and `time_end` changes too.
+    /// Applied, and the `time_end` of the status light changes too.
     ApplyMore,
     /// Applied without an answer.
     Silent,
@@ -490,7 +492,7 @@ impl Drop for Simulator {
 }
 
 /// One invented reply for each read.
-fn replies() -> HashMap<Read, Value> {
+pub fn replies() -> HashMap<Read, Value> {
     let mut replies: Map<String, Value> =
         serde_json::from_str(include_str!("replies.json")).expect("the replies are JSON");
     Read::ALL

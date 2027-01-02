@@ -1,8 +1,8 @@
 //! The router requests this app may send.
 //!
 //! The router uses one number space for reads, changes and actions that start a
-//! scan. Only reads whose reply a screen shows are listed. Numbers
-//! that nothing shows, that start a scan or test, or that return keys or account
+//! scan. Only reads whose reply a screen shows are listed, and two that are
+//! only asked for before a change (`0x4298`, `0x43C2`). Numbers that nothing needs, that start a scan or test, or that return keys or account
 //! data are left out.
 //!
 //! Two more are not on the list, because the protocol specification forbids
@@ -59,6 +59,7 @@ reads! {
     QosBandwidth = 0x4219, "qos_bandwidth";
     Beamforming = 0x421B, "beamforming";
     SipAlg = 0x421D, "sip_alg";
+    MonthlyReportSwitch = 0x4222, "monthly_report_switch";
     MacClone = 0x4226, "mac_clone";
     DeviceListSpeed = 0x422F, "device_list_speed";
     DhcpLeases = 0x423D, "dhcp_leases";
@@ -71,6 +72,7 @@ reads! {
     Timezone = 0x427C, "timezone";
     AutoUpdate = 0x427E, "auto_update";
     StaticRoutes = 0x4294, "static_routes";
+    SystemRoutes = 0x4298, "system_routes";
     RebootSchedule = 0x42E0, "reboot_schedule";
     WifiBands = 0x42F0, "wifi_bands";
     ClientIsolation = 0x4302, "client_isolation";
@@ -80,6 +82,8 @@ reads! {
     VpnClientInfo = 0x4370, "vpn_client_info";
     DpiQos = 0x4378, "dpi_qos";
     Mlo = 0x43B0, "mlo";
+    EcoMode = 0x43C0, "eco_mode";
+    WifiSchedule = 0x43C2, "wifi_schedule";
     Doh = 0x43D0, "doh";
     InternetBackup = 0x43E0, "internet_backup";
     AccessControlMode = 0x4401, "access_control_mode";
@@ -132,7 +136,8 @@ mod tests {
             0x4011, 0x43C6, 0x4038, 0x4204, 0x4209, 0x4263, 0x4264, 0x437E, 0x40C3, 0x4271, 0x4272,
             0x4273, 0x4274, 0x4277, 0x4279, 0x427A, 0x427B, 0x428D, 0x429D, 0x429F, 0x421A, 0x4379,
             0x437A, 0x40B1, 0x40B2, 0x40B3, 0x4243, 0x4402, 0x4404, 0x4405, 0x4407, 0x43BF, 0x4227,
-            0x40A1,
+            0x40A1, 0x4003, 0x4013, 0x4017, 0x4019, 0x4223, 0x4296, 0x4297, 0x4299, 0x43B1, 0x43C1,
+            0x43C3,
         ] {
             assert_eq!(Read::try_from(code), Err(NotARead(code)), "0x{code:04X}");
         }

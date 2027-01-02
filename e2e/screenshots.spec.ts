@@ -87,6 +87,46 @@ const unclear = settings({}, {
   wanted: '{\n  "enable": false\n}',
 })
 
+const ON = { on: true, refusal: null }
+const OFF = { on: false, refusal: null }
+/** Everything that is not a switch of the whole network, ready to be changed. */
+const changeable = (change: Parameters<typeof settings>[1] = null) => ({
+  setting_state: settings({ monthly_report: { reply: "{}", on: true } }, change, {
+    clients: recorded.clients.map(({ mac }) => ({
+      mac,
+      seen: "",
+      rename_refusal: null,
+      mesh: ON,
+      isolated: OFF,
+      priority: OFF,
+      pinned: OFF,
+      block_refusal: null,
+    })),
+    guest: { seen: "", power: OFF, time: 14400, isolated: true, limit: { on: true, down: 20000, up: 5000 }, only_while_off: null },
+    mlo: { seen: "", power: ON, bands: ["band5", "band6"], choices: ["band2_4", "band5", "band6"] },
+    eco: { seen: "", power: OFF },
+    qos: { seen: "", refusal: null, down: 2560000, up: 1280000, down_most: 2560000, up_most: 2560000 },
+    units: recorded.units.map(({ mac }) => ({ device_id: mac, mac, seen: "", place: "study", refusal: null })),
+    blocked: { seen: "", refusal: null },
+    reservations: { seen: "", refusal: null },
+    routes: {
+      seen: "",
+      refusal: null,
+      routes: recorded.static_routes.map(({ name, network, mask, gateway }) => ({ id: "1", name, network, mask, gateway, enable: true, refusal: null })),
+    },
+    app_qos: {
+      seen: "",
+      on: true,
+      modes: ["Online gaming", "Streaming", "Work and school"].map((name, index) => ({ name, selected: index < 2, priority: String(index + 1) })),
+    },
+  }),
+})
+const changeName = async (page: Page) => {
+  const change = page.getByRole("complementary").getByRole("button", { name: "Change the name" })
+  await change.scrollIntoViewIfNeeded()
+  await change.click()
+}
+
 const SHOTS: Shot[] = [
   { name: "network-dark" },
   { name: "network-light" },
@@ -157,6 +197,63 @@ const SHOTS: Shot[] = [
     },
   },
   { name: "settings-list-dark", act: all(to("Settings"), press(/^Port forwarding/)) },
+  {
+    name: "settings-reservations-light",
+    answers: changeable({ kind: "reservation_add" }),
+    act: all(to("Settings"), press(/^Address reservations/), press(/^Change /)),
+  },
+  { name: "settings-routes-dark", size: [1180, 720], answers: changeable(), act: all(to("Settings"), press(/^Static routes/), press("Add a route")) },
+  {
+    name: "settings-apps-light",
+    snapshot: recordedSnapshot({ dpi_qos: "On, 2 modes" }),
+    answers: changeable(),
+    act: all(to("Settings"), press(/^DPI/)),
+  },
+  {
+    name: "settings-unclear-device-light",
+    answers: changeable({ kind: "client_name", target: recorded.clients[0].mac, stage: "unclear", text: "The Deco still has the old setting.", before: "{}", wanted: "{}" }),
+    act: to("Settings"),
+  },
+  {
+    name: "settings-changes-dark",
+    size: [960, 2900],
+    snapshot: recordedSnapshot({ eco_mode: "Off" }),
+    answers: changeable(),
+    act: async (page) => {
+      await show(page, "Settings")
+      await main(page).getByRole("button", { name: "Change the QoS bandwidth" }).click()
+    },
+  },
+  {
+    name: "settings-guest-question-light",
+    answers: changeable(),
+    act: async (page) => {
+      await show(page, "Settings")
+      await main(page).getByRole("switch", { name: "Guest network" }).click()
+    },
+  },
+  {
+    name: "devices-block-dark",
+    size: [1180, 1000],
+    answers: changeable(),
+    act: async (page) => {
+      await show(page, "Devices")
+      await press(/^Studio Tablet/)(page)
+      await page.getByRole("button", { name: "Block Studio Tablet" }).click()
+    },
+  },
+  {
+    name: "phone-eco-word-light",
+    ...PHONE,
+    snapshot: recordedSnapshot({ eco_mode: "Off" }),
+    answers: changeable(),
+    act: async (page) => {
+      await show(page, "Settings")
+      await main(page).getByRole("switch", { name: "ECO mode" }).click()
+    },
+  },
+  { name: "devices-change-light", size: [1180, 900], answers: changeable(), act: all(to("Devices"), press(/^Studio Tablet/), changeName) },
+  { name: "network-deco-change-dark", size: [1180, 900], answers: changeable(), act: press(/^Study/) },
   { name: "messages-dark", act: to("Messages") },
   { name: "about-dark", act: all(to("Settings"), press(/^About Deco/)) },
   {
@@ -195,6 +292,7 @@ const SHOTS: Shot[] = [
   },
   { name: "phone-devices-sheet-light", ...PHONE, act: all(to("Devices"), press(/^Type/)) },
   { name: "phone-device-dark", ...PHONE, act: all(to("Devices"), press(/^Studio Tablet/)) },
+  { name: "phone-device-change-dark", ...PHONE, answers: changeable(), act: all(to("Devices"), press(/^Studio Tablet/), changeName) },
   { name: "phone-find-light", ...PHONE, act: findFor("st") },
   { name: "phone-settings-light", ...PHONE, act: to("Settings") },
   {

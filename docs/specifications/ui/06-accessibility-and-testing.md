@@ -146,11 +146,14 @@ Numbers of earlier criteria that no longer apply are not reused: UI-002, UI-003,
 | UI-402 | Missing bands show one "Not reported" row |
 | UI-403 | The word "password" does not appear in Settings |
 | UI-404 | Fast roaming and Beamforming ask before they send, and Cancel sends nothing. While one change has no clear result, no switch takes a press |
-| UI-405 | A list row opens its page only when there are entries. "None" and "Not reported" are different |
+| UI-405 | A list row opens its page only when there are entries, or when the first one can be added there. "None" and "Not reported" are different |
 | UI-406 | The seven list pages have captions, column headers and the columns of 05; a wide table scrolls inside its own region, also by keyboard |
 | UI-407 | Back returns to the row that opened a page, at the same scroll position |
 | UI-408 | The list of sections names every section in order. A press brings its heading to the top and the focus to it; the mark follows while scrolling and ends at the last section |
 | UI-409 | Appearance and About Deco are in "This app" |
+| UI-410 | Every form keeps what was typed during a refresh and after a refusal, and sends nothing before "Save" |
+| UI-411 | A change of a device, a Deco or a list sends one typed action with the fingerprint of what the page showed. With an unclear change no control takes a press, and the change can be cleared at its place and at the top of Settings |
+| UI-412 | A change that drops Wi-Fi, cuts one device off or needs a word sends nothing on the first press. The question or form says what will happen, and its focus is not on the button that sends |
 | UI-501 | All 15 rows of Internet are present for a router |
 | UI-502 | WAN, gateway and IPv6 addresses are shown in full |
 | UI-503 | Speed test values use `rateLabel` ("942 Mbps"); zero is "--" |
@@ -248,6 +251,11 @@ Manual, on a real phone of each kind: safe areas, keyboard on the sign-in page, 
 | `settings-access-point-dark` | dark | Whole page |
 | `settings-question-light`, `settings-unclear-dark` | one each | Question of fast roaming; a change with an unclear result |
 | `settings-list-dark` | dark | Port forwarding |
+| `settings-reservations-light`, `settings-routes-dark`, `settings-apps-light` | one each | A form for an entry; for a new route, 1180x720; the kinds of apps |
+| `settings-unclear-device-light` | light | An unclear change of a device, at the top |
+| `settings-changes-dark` | dark | Every control of Settings, with the form for the QoS bandwidth, 960x2900 |
+| `settings-guest-question-light`, `devices-block-dark`, `phone-eco-word-light` | one each | A question before Wi-Fi drops; before a device is blocked, 1180x1000; a word, at 390x844 |
+| `devices-change-light`, `network-deco-change-dark`, `phone-device-change-dark` | one each | 1180x900: the form for a name; the place of a Deco. The form at 390x844 |
 | `messages-dark`, `about-dark` | one each | |
 | `settings-log-light`, `sign-in-log-dark` | one each | The section after a partial read; the page after a failed sign-in |
 | `connection-panel-light` | light | Connected |

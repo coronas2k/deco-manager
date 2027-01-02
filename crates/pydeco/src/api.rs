@@ -9,8 +9,8 @@ use std::time::{Duration, SystemTime};
 use secrecy::SecretString;
 use serde_json::Value;
 
-use crate::{DiscoverError, LinkLost, PortCheckError, Read, ReadError, SearchError};
-use crate::{SignInError, Stop};
+use crate::{ChangeRead, DiscoverError, LinkLost, PortCheckError, RawReply, Read, ReadError};
+use crate::{SearchError, SignInError, Stop};
 
 /// A host key fingerprint: `SHA256:` and the unpadded Base64 text that common SSH
 /// tools print. Not a secret; made to be shown and stored.
@@ -180,6 +180,13 @@ pub trait Link: Send + 'static {
     /// for it.
     fn read(&mut self, read: Read) -> impl Future<Output = Result<Value, ReadError>> + Send;
 
+    /// Like [`read`](Link::read), but the reply keeps its secrets. It is made for a
+    /// change whose body has to repeat a password, and nothing else can look inside.
+    fn read_for_change(
+        &mut self,
+        read: ChangeRead,
+    ) -> impl Future<Output = Result<RawReply, ReadError>> + Send;
+
     /// Sends one change and waits for the answer, like a read. `Ok` means that the
     /// router accepted it, not that it did it: only a read shows that. After any
     /// error but `ErrorCode` nobody knows whether it was applied. Never send it a
@@ -189,7 +196,7 @@ pub trait Link: Send + 'static {
         change: &crate::Change,
     ) -> impl Future<Output = Result<(), ReadError>> + Send;
 
-    /// The record of the last finished [`read`](Link::read), once.
+    /// The record of the last finished read, once.
     fn take_record(&mut self) -> Option<CallRecord>;
 
     /// Why the link ended, without asking the router. `None` while it is open.

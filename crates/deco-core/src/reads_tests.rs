@@ -15,6 +15,24 @@ fn full(now: Instant) -> ReadCache {
     cache
 }
 
+/// How many reads come back by themselves.
+fn repeated() -> usize {
+    PLAN.iter().filter(|read| read.window != ON_DEMAND).count()
+}
+
+/// The gate for changes asks for these two, and nobody else.
+#[test]
+fn some_reads_are_never_due() {
+    let start = Instant::now();
+    let mut cache = ReadCache::default();
+    for name in ["system_routes", "wifi_schedule"] {
+        assert!(!cache.due(start, true).contains(&name));
+        cache.fail(name, Failure::Failed, start);
+        assert!(!cache.due(start + SLOW * 10, true).contains(&name));
+    }
+    assert_eq!(cache.net().sync_summary, None);
+}
+
 #[test]
 fn every_planned_read_has_a_parser_and_is_planned_once() {
     let mut names: Vec<_> = ReadCache::plan().collect();
@@ -32,7 +50,7 @@ fn every_planned_read_has_a_parser_and_is_planned_once() {
 #[test]
 fn fast_reads_come_first() {
     let due = ReadCache::default().due(Instant::now(), false);
-    assert_eq!(due.len(), PLAN.len());
+    assert_eq!(due.len(), repeated());
     assert_eq!(
         due[..5],
         [
@@ -57,7 +75,7 @@ fn no_read_is_repeated_within_its_window() {
     let with_list = cache.due(start + LIST, false);
     assert_eq!((with_list.len(), with_list[3]), (4, "client_list"));
     assert_eq!(cache.due(start + SLOW - seconds(1), false).len(), 4);
-    assert_eq!(cache.due(start + SLOW, false).len(), PLAN.len());
+    assert_eq!(cache.due(start + SLOW, false).len(), repeated());
 }
 
 /// The user's own refresh does not wait two minutes, but keeps the 30 seconds.

@@ -29,8 +29,7 @@
         "device_id": "SIMULATED-UNIT-2",
         "mac": "02-00-5E-10-00-02",
         "device_model": "X00",
-        "nickname": "custom",
-        "custom_nickname": "SGFyYm91cg==",
+        "nickname": "office",
         "role": "slave",
         "device_ip": "192.0.2.2",
         "online": true,
@@ -119,6 +118,15 @@
           "connection_type": [
             "band5"
           ]
+        },
+        "remain_time": 1800,
+        "enable_isolation": false,
+        "client_mesh": true,
+        "space_id": "1",
+        "owner_id": "",
+        "link_priority": {
+          "band_auto": true,
+          "device_auto": true
         }
       },
       {
@@ -136,6 +144,15 @@
           "connection_type": [
             "wired"
           ]
+        },
+        "remain_time": 0,
+        "enable_isolation": false,
+        "client_mesh": true,
+        "space_id": "1",
+        "owner_id": "",
+        "link_priority": {
+          "band_auto": true,
+          "device_auto": true
         }
       },
       {
@@ -153,6 +170,15 @@
           "connection_type": [
             "band2_4"
           ]
+        },
+        "remain_time": 0,
+        "enable_isolation": false,
+        "client_mesh": true,
+        "space_id": "1",
+        "owner_id": "",
+        "link_priority": {
+          "band_auto": true,
+          "device_auto": true
         }
       },
       {
@@ -164,9 +190,18 @@
         "wire_type": "unknown",
         "online": false,
         "enable_priority": false,
-        "enable_internet": true
+        "enable_internet": true,
+        "remain_time": 0,
+        "enable_isolation": false,
+        "space_id": "1",
+        "owner_id": "",
+        "link_priority": {
+          "band_auto": true,
+          "device_auto": true
+        }
       }
-    ]
+    ],
+    "priority_count_max": 16
   },
   "client_list_speed": {
     "client_list_speed": [
@@ -227,7 +262,15 @@
         "enable": false,
         "ssid": "U2ltdWxhdGVkIEd1ZXN0",
         "password": "c2ltdWxhdGVkLXNlY3JldA==",
-        "encryption_mode": "wpa2"
+        "encryption_mode": "wpa2",
+        "access_duration": "-1",
+        "remain_time": "-1",
+        "host_isolation": true,
+        "bandwidth_limit": {
+          "enable": false,
+          "downstream_bandwidth": "-1",
+          "upstream_bandwidth": "-1"
+        }
       },
       "iot": {
         "enable": false,
@@ -250,7 +293,15 @@
         "enable": false,
         "ssid": "U2ltdWxhdGVkIEd1ZXN0",
         "password": "c2ltdWxhdGVkLXNlY3JldA==",
-        "encryption_mode": "wpa2"
+        "encryption_mode": "wpa2",
+        "access_duration": "-1",
+        "remain_time": "-1",
+        "host_isolation": true,
+        "bandwidth_limit": {
+          "enable": false,
+          "downstream_bandwidth": "-1",
+          "upstream_bandwidth": "-1"
+        }
       },
       "iot": {
         "enable": false,
@@ -278,6 +329,11 @@
       "band": [
         "band5",
         "band6"
+      ],
+      "band_list": [
+        "band2_4",
+        "band5",
+        "band6"
       ]
     }
   },
@@ -290,8 +346,11 @@
   },
   "qos_bandwidth": {
     "enable": false,
-    "downstream_bandwidth": 2560000,
-    "upstream_bandwidth": 1280000
+    "has_set_bandwidth": true,
+    "downstream_bandwidth": 256000,
+    "upstream_bandwidth": 128000,
+    "downstream_bandwidth_max": 1024000,
+    "upstream_bandwidth_max": 1024000
   },
   "parental_controls": {
     "owner_list": [
@@ -322,7 +381,8 @@
         "mac": "02-00-5E-20-00-05",
         "client_type": "phone"
       }
-    ]
+    ],
+    "max_count": 128
   },
   "dhcp_leases": {
     "client_lease": [
@@ -341,7 +401,8 @@
         "ip": "192.0.2.102",
         "mac": "02-00-5E-20-00-02"
       }
-    ]
+    ],
+    "reservation_list_max_count": 64
   },
   "port_forwarding": {
     "port_forwarding_list": [
@@ -458,14 +519,20 @@
     ]
   },
   "static_routes": {
+    "max_count": 32,
+    "interface": [
+      "lan",
+      "internet"
+    ],
     "route_static_list": [
       {
+        "id": "1",
+        "enable": true,
         "name": "Simulated route",
-        "network": "203.0.113.0",
+        "ip": "10.20.0.0",
         "mask": "255.255.255.0",
         "gateway": "192.0.2.254",
-        "interface": "LAN",
-        "enable": true
+        "interface": "lan"
       }
     ]
   },
@@ -527,5 +594,52 @@
   },
   "family_care": {
     "family_care": []
+  },
+  "monthly_report_switch": {
+    "enable": true
+  },
+  "eco_mode": {
+    "enable": false,
+    "has_set_eco_mode": true,
+    "power_mode": {
+      "type": "low_power",
+      "schedule_mode": "all_day",
+      "time_begin": 1380,
+      "time_end": 360
+    },
+    "duration": {
+      "eco_mode_duration": 0,
+      "led_control_duration": 0,
+      "wifi_schedule_duration": 0
+    }
+  },
+  "wifi_schedule": {
+    "enable": false,
+    "time_begin": 1380,
+    "time_end": 360,
+    "enable_band2_4": false,
+    "has_set_wifi_schedule": false
+  },
+  "system_routes": {
+    "route_system_list": [
+      {
+        "ip": "0.0.0.0",
+        "mask": "0.0.0.0",
+        "gateway": "198.51.100.1",
+        "interface": "internet"
+      },
+      {
+        "ip": "192.0.2.0",
+        "mask": "255.255.255.0",
+        "gateway": "0.0.0.0",
+        "interface": "lan"
+      },
+      {
+        "ip": "10.20.0.0",
+        "mask": "255.255.255.0",
+        "gateway": "192.0.2.254",
+        "interface": "lan"
+      }
+    ]
   }
 }

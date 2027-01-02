@@ -1,17 +1,19 @@
 import { type Accessor, createEffect, createSignal } from "solid-js"
+import type { ChangeAction } from "~/bindings/ChangeAction"
 import type { Setting } from "~/bindings/Setting"
 import type { SettingsState } from "~/bindings/SettingsState"
 import type { UiSnapshot } from "~/bindings/UiSnapshot"
-import { changeSetting, clearChange, settingState } from "~/lib/backend"
+import { applyChange, changeSetting, clearChange, settingState } from "~/lib/backend"
+import { type Spot, spotOf } from "~/lib/changes"
 
-/** Something to say on the row of one setting. */
-type Remark = { setting: Setting; text: string }
+/** Something to say at one spot. */
+type Remark = { spot: Spot; text: string }
 
-/** The router settings with a switch. One change at a time, so all rows share this. */
+/** Everything of the router that can be changed. One change at a time, so all pages share this. */
 export function createSettings(snapshot: Accessor<UiSnapshot>) {
   const [state, setState] = createSignal<SettingsState | null>(null)
-  /** Where the user put a switch, until the answer to that press. */
-  const [pressed, setPressed] = createSignal<{ setting: Setting; on: boolean } | null>(null)
+  /** What the user pressed, until the answer to that press. */
+  const [pressed, setPressed] = createSignal<Spot | null>(null)
   const [problem, setProblem] = createSignal<Remark | null>(null)
   const [done, setDone] = createSignal<Remark | null>(null)
 
@@ -29,28 +31,37 @@ export function createSettings(snapshot: Accessor<UiSnapshot>) {
     const waited = pressed() !== null || state()?.change?.stage === "checking"
     setState(next)
     const change = next.change
-    if (waited && change?.stage === "done") setDone({ setting: change.setting, text: change.text })
+    if (waited && change?.stage === "done") setDone({ spot: spotOf(change), text: change.text })
   }
   // Something new can only be known when a new snapshot arrives. Without an answer
   // the page keeps what it knows, and the banner tells about the connection.
   createEffect(snapshot, () => void refresh().catch(() => {}))
 
-  const run = async (setting: Setting, command: () => Promise<void>) => {
+  /** True when the command was taken. The result of a change comes later. */
+  const run = async (spot: Spot, command: () => Promise<void>) => {
     setProblem(null)
     setDone(null)
-    const failed = (error: unknown) => setProblem({ setting, text: String(error) })
+    let taken = true
+    const failed = (error: unknown) => {
+      taken = false
+      setProblem({ spot, text: String(error) })
+    }
     await command().catch(failed)
     await refresh().catch(failed)
+    return taken
   }
-  /** One press sends at most one change, with the answer that is on the screen. */
-  const press = async (setting: Setting, on: boolean) => {
-    if (pressed()) return
-    setPressed({ setting, on })
-    await run(setting, () => changeSetting(setting, on, one(setting)?.reply ?? ""))
+  /** One press sends at most one change, with what is on the screen. */
+  const send = async (spot: Spot, command: () => Promise<void>) => {
+    if (pressed() !== null) return false
+    setPressed(spot)
+    const taken = await run(spot, command)
     setPressed(null)
+    return taken
   }
-  /** The user has looked at the setting whose change is not clear. */
-  const checked = (setting: Setting, sinceMs: number) => run(setting, () => clearChange(sinceMs))
+  const press = (setting: Setting, on: boolean) => send(setting, () => changeSetting(setting, on, one(setting)?.reply ?? ""))
+  const apply = (spot: Spot, action: ChangeAction, seen: string) => send(spot, () => applyChange({ action, seen }))
+  /** The user has looked at what the unclear change is about. */
+  const checked = (spot: Spot, sinceMs: number) => run(spot, () => clearChange(sinceMs))
 
-  return { one, change: () => state()?.change ?? null, pressed, problem, done, press, checked }
+  return { state, one, change: () => state()?.change ?? null, pressed, problem, done, press, apply, checked }
 }

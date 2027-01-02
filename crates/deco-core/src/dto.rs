@@ -226,6 +226,9 @@ pub struct UiSnapshot {
     pub firmware_reported: bool,
     pub fast_roaming: String,
     pub beamforming: String,
+    /// Empty when this firmware does not have it, as the next one.
+    pub monthly_report: String,
+    pub eco_mode: String,
     pub client_isolation: String,
     pub reboot_schedule: String,
     pub auto_update: String,
@@ -514,6 +517,8 @@ impl UiSnapshot {
             firmware_reported: detail.firmware_seen,
             fast_roaming: opt_bool_label(detail.fast_roaming),
             beamforming: opt_bool_label(detail.beamforming),
+            monthly_report: opt_bool_label(detail.monthly_report),
+            eco_mode: detail.eco_mode.clone(),
             client_isolation: opt_bool_label(detail.client_isolation),
             reboot_schedule: seen_text(detail.reboot_schedule_seen, &detail.reboot_schedule),
             auto_update: opt_bool_label(detail.auto_update),

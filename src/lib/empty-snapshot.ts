@@ -58,6 +58,8 @@ export function emptySnapshot(): UiSnapshot {
     upnp: "",
     homeshield: "",
     led_schedule: "",
+    monthly_report: "",
+    eco_mode: "",
     wireless_link: "",
     firmware_list: [],
     firmware_reported: false,

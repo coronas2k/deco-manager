@@ -4,7 +4,7 @@ import type { UiSnapshot } from "~/bindings/UiSnapshot"
 import { emptySnapshot } from "./empty-snapshot"
 import { type ListId, listPage, type SectionId, settingSections } from "./settings-rows"
 
-const recorded = JSON.parse(readFileSync("fixtures/snapshot.json", "utf8")) as UiSnapshot
+const recorded: UiSnapshot = { ...emptySnapshot(), ...JSON.parse(readFileSync("fixtures/snapshot.json", "utf8")) }
 const home = (changes: Partial<UiSnapshot> = {}): UiSnapshot => ({ ...structuredClone(recorded), mode: "Router", ...changes })
 const nothing = (changes: Partial<UiSnapshot> = {}): UiSnapshot => ({ ...emptySnapshot(), ...changes })
 
@@ -47,7 +47,7 @@ describe("a router", () => {
       "MAC clone: Off",
       "IPTV / VLAN: Off",
       "DDNS: Off",
-      "QoS bandwidth: 2.6 Gbps down, 1.3 Gbps up",
+      "QoS bandwidth: 2.5 Gbps down, 1.3 Gbps up",
       "DPI / AI-QoS: Off",
       "Internet backup: Off",
       "VPN client: Off",
@@ -82,6 +82,7 @@ describe("a router", () => {
       "Blocked devices: 1, Unknown Phone",
     ])
     expect(rows(home(), "decos").map((it) => it.split(":")[0])).toEqual([
+      "Status light",
       "Night mode for the lights",
       "Scheduled restart",
       "Auto-update",
@@ -155,7 +156,7 @@ describe("values", () => {
   })
 
   it("shows half of a pair", () => {
-    expect(row(home({ qos_up: null }), "qos")?.value).toBe("2.6 Gbps down, — up")
+    expect(row(home({ qos_up: null }), "qos")?.value).toBe("2.5 Gbps down, — up")
     expect(row(home({ qos_up: null, qos_down: null }), "qos")?.value).toBe("Not reported")
   })
 })
@@ -180,7 +181,9 @@ describe("lists", () => {
       const one = (recorded[entries] as unknown[])[0]
       expect(shown({ [entries]: [one, one, one] })).toEqual(["3", id])
       expect(listPage(id, home({ [entries]: [one, one, one] })).rows).toHaveLength(3)
-      expect(shown({ [entries]: [] })).toEqual(["None", undefined])
+      // The first entry of these two can be added in the app.
+      const grows = id === "reservations" || id === "routes"
+      expect(shown({ [entries]: [] })).toEqual(["None", grows ? id : undefined])
       expect(shown({ [entries]: [], [reported]: false })).toEqual(["Not reported", undefined])
       expect(listPage(id, home({ [entries]: [] })).count).toBe("None")
       expect(listPage(id, home({ [entries]: [one, one] })).count).toBe("2 entries")

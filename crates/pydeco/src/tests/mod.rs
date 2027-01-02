@@ -1,6 +1,8 @@
 //! The client against the simulated router. The numbers (T-002 and so on) are
 //! those of `docs/specifications/protocol/14-test-and-simulator.md`.
 
+mod building;
+mod building_wifi;
 mod changing;
 mod leaks;
 mod reading;

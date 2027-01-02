@@ -2,13 +2,223 @@
 //! one: a [`Change`] is made from a fresh reply, and only from a form that a real
 //! Deco of ours has sent.
 
-use serde_json::{Value, json};
+use std::fmt;
+
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD as BASE64;
+use serde_json::{Map, Value, json};
+
+use crate::Read;
+use crate::exchange::clean;
+
+pub(crate) mod clients;
+pub(crate) mod lists;
+pub(crate) mod qos;
+pub(crate) mod settings;
+pub(crate) mod wifi;
+
+/// The word that says what a body does (WCT-003). The ones of changes that are not
+/// allowed are left out.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Operation {
+    Set,
+    Add,
+    Edit,
+    Remove,
+    Block,
+    Unblock,
+}
+
+impl Operation {
+    const fn word(self) -> &'static str {
+        match self {
+            Self::Set => "set",
+            Self::Add => "add",
+            Self::Edit => "edit",
+            Self::Remove => "remove",
+            Self::Block => "block",
+            Self::Unblock => "unblock",
+        }
+    }
+}
+
+/// The reads whose reply may keep its secrets, because a change has to repeat them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ChangeRead {
+    Mlo,
+    WifiBandsInfo,
+}
+
+impl ChangeRead {
+    pub const fn read(self) -> Read {
+        match self {
+            Self::Mlo => Read::Mlo,
+            Self::WifiBandsInfo => Read::WifiBandsInfo,
+        }
+    }
+}
+
+/// A reply with its passwords. It lives in memory only, and nothing outside this
+/// crate can look inside.
+#[derive(Clone)]
+pub struct RawReply(Value);
+
+impl RawReply {
+    pub fn new(reply: Value) -> Self {
+        Self(reply)
+    }
+
+    /// The same reply as [`Link::read`](crate::Link::read) gives it.
+    pub fn without_secrets(&self) -> Value {
+        let mut reply = self.0.clone();
+        clean(&mut reply);
+        reply
+    }
+}
+
+impl fmt::Debug for RawReply {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("RawReply(..)")
+    }
+}
+
+macro_rules! kinds {
+    ($($kind:ident $name:literal $opcode:literal $operation:ident $read:ident)*) => {
+        /// Every change there is: its name in the note on the disk, its number, its
+        /// word, and the read that shows the result.
+        #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+        pub enum Kind {
+            $($kind,)*
+        }
+
+        impl Kind {
+            pub const ALL: &[Self] = &[$(Self::$kind,)*];
+
+            pub const fn name(self) -> &'static str {
+                match self { $(Self::$kind => $name,)* }
+            }
+
+            pub const fn opcode(self) -> u16 {
+                match self { $(Self::$kind => $opcode,)* }
+            }
+
+            const fn operation(self) -> Operation {
+                match self { $(Self::$kind => Operation::$operation,)* }
+            }
+
+            pub const fn read(self) -> Read {
+                match self { $(Self::$kind => Read::$read,)* }
+            }
+        }
+    };
+}
+
+kinds! {
+    NightMode "night_mode" 0x401B Set LedSchedule
+    LedPower "led_power" 0x401B Set LedSchedule
+    FastRoaming "fast_roaming" 0x4209 Set FastRoaming
+    Beamforming "beamforming" 0x421C Set Beamforming
+    ClientIsolation "client_isolation" 0x4303 Set ClientIsolation
+    Upnp "upnp" 0x424B Set Upnp
+    SipAlg "sip_alg" 0x421E Set SipAlg
+    MonthlyReport "monthly_report" 0x4223 Set MonthlyReportSwitch
+    ClientName "client_name" 0x4013 Set ClientList
+    ClientMesh "client_mesh" 0x4013 Set ClientList
+    ClientIsolated "client_isolated" 0x4013 Set ClientList
+    ClientPriority "client_priority" 0x4013 Set ClientList
+    ClientLink "client_link" 0x4013 Set ClientList
+    ClientBlock "client_block" 0x4017 Block BlockedList
+    ClientUnblock "client_unblock" 0x4019 Unblock BlockedList
+    UnitLocation "unit_location" 0x4003 Set DeviceList
+    ReservationAdd "reservation_add" 0x40C1 Add Reservations
+    ReservationEdit "reservation_edit" 0x40C2 Edit Reservations
+    ReservationRemove "reservation_remove" 0x40C3 Remove Reservations
+    RouteAdd "route_add" 0x4299 Add StaticRoutes
+    RouteEdit "route_edit" 0x4297 Edit StaticRoutes
+    RouteRemove "route_remove" 0x4296 Remove StaticRoutes
+    AppQosOff "app_qos_off" 0x4379 Set DpiQos
+    AppQosModes "app_qos_modes" 0x4379 Set DpiQos
+    QosRates "qos_rates" 0x421A Set QosBandwidth
+    GuestPower "guest_power" 0x4008 Set WifiBandsInfo
+    GuestTime "guest_time" 0x4008 Set WifiBandsInfo
+    GuestIsolation "guest_isolation" 0x4008 Set WifiBandsInfo
+    GuestLimit "guest_limit" 0x4008 Set WifiBandsInfo
+    Mlo "mlo" 0x43B1 Set Mlo
+    EcoMode "eco_mode" 0x43C1 Set EcoMode
+}
+
+impl Kind {
+    pub fn of_name(name: &str) -> Option<Self> {
+        Self::ALL.iter().copied().find(|kind| kind.name() == name)
+    }
+
+    /// Whether it is one of the shapes of `0x4013`.
+    const fn is_about_a_client(self) -> bool {
+        matches!(
+            self,
+            Self::ClientName
+                | Self::ClientMesh
+                | Self::ClientIsolated
+                | Self::ClientPriority
+                | Self::ClientLink
+        )
+    }
+
+    /// The part of a reply that this change is about, without what moves by itself.
+    /// `target` is the device, Deco or nothing. `None`: it is not there, or the reply
+    /// has a form that is not known. The reply holds no secret, so neither does this.
+    pub fn view(self, reply: &Value, target: &str) -> Option<Value> {
+        match self {
+            kind if kind.is_about_a_client() => clients::view(reply, target),
+            Self::ClientBlock | Self::ClientUnblock => lists::blocked(reply),
+            Self::UnitLocation => settings::location(reply, target),
+            Self::ReservationAdd | Self::ReservationEdit | Self::ReservationRemove => {
+                lists::reservations(reply)
+            }
+            Self::RouteAdd | Self::RouteEdit | Self::RouteRemove => lists::routes(reply),
+            Self::AppQosOff => Some(json!({ "enable": qos::apps_on(reply)? })),
+            Self::AppQosModes => qos::modes(reply).map(Value::from),
+            Self::QosRates => qos::rates(reply),
+            Self::GuestPower | Self::GuestTime | Self::GuestIsolation | Self::GuestLimit => {
+                wifi::guest_view(self, reply)
+            }
+            Self::Mlo => wifi::mlo_view(reply),
+            Self::EcoMode => wifi::eco_view(reply),
+            _ => Some(reply.clone()),
+        }
+    }
+
+    /// Whether a fresh view shows what was expected.
+    pub fn shows(self, now: &Value, expected: &Value) -> bool {
+        match self {
+            kind if kind.is_about_a_client() => clients::same(kind, now, expected),
+            Self::RouteAdd | Self::RouteEdit | Self::RouteRemove => {
+                lists::same_routes(now, expected)
+            }
+            _ => now == expected,
+        }
+    }
+}
 
 /// One permitted change with its complete body.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, PartialEq)]
 pub struct Change {
-    opcode: u16,
+    kind: Kind,
+    target: String,
+    /// May hold a password that the router has to get back. Only [`Change::body`]
+    /// uses it.
     params: Value,
+    before: Value,
+    wanted: Value,
+}
+
+/// Without the body.
+impl fmt::Debug for Change {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Change")
+            .field("kind", &self.kind)
+            .finish_non_exhaustive()
+    }
 }
 
 /// Why no change can be made from this reply. Nothing was sent.
@@ -21,98 +231,132 @@ pub enum NoChange {
     LightOff,
     #[error("it is set like this already")]
     Nothing,
+    /// The device, Deco or entry is not in the reply.
+    #[error("it is not there any more")]
+    Gone,
+    #[error("the device is offline")]
+    Offline,
+    /// The bodies for a device repeat its priority, and could start the time again
+    /// (WCT-037).
+    #[error("the device has high priority at the moment")]
+    HasPriority,
+    /// WCT-036: the router refuses a priority without them.
+    #[error("QoS has no rates")]
+    NoRates,
+    /// WCT-034: the router would ignore the flag of a device.
+    #[error("the isolation of the network is off")]
+    NotIsolating,
+    /// WCT-035: only the place where the device is now was tried.
+    #[error("the device is not at one Deco and one band")]
+    NoPlace,
+    /// WCT-056a, Q-54.
+    #[error("the guest network on 6 GHz does not tell whether it is separate")]
+    SixGhz,
+    #[error("the network has no name")]
+    NoName,
+    #[error("the guest network is on")]
+    GuestOn,
+    #[error("QoS is off")]
+    QosOff,
+    /// A value that no change may have.
+    #[error("this value is not allowed")]
+    NotAllowed,
+    /// An undo would need a form that nobody has tried (WCT-120).
+    #[error("this Deco has a name of its own")]
+    OwnName,
+    #[error("the list is full")]
+    Full,
+    #[error("there is another one like it")]
+    Taken,
+    /// WCT-113.
+    #[error("the destination is not a private network")]
+    PublicDestination,
 }
 
+type Made = Result<Change, NoChange>;
+
 impl Change {
-    /// Night mode of the status light, `0x401B`. `reply` is a fresh answer to
-    /// `0x401A`. The body repeats all of it (WCT-123).
-    ///
-    /// The form is that of a BE63 with firmware 1.3.5. It has two keys more than
-    /// the specification knows. They are only sent back in the state that was seen.
-    pub fn night_mode(reply: &Value, on: bool) -> Result<Self, NoChange> {
-        let minute = |key: &str| reply[key].as_u64().filter(|minute| *minute < 24 * 60);
-        let (Some(enable), Some(night_mode), Some(begin), Some(end)) = (
-            reply["enable"].as_bool(),
-            reply["enable_night_mode"].as_bool(),
-            minute("time_begin"),
-            minute("time_end"),
-        ) else {
-            return Err(NoChange::UnknownForm);
-        };
-        let known = json!({
-            "enable": enable,
-            "enable_night_mode": night_mode,
-            "led_individual_control": false,
-            "schedule": [],
-            "time_begin": begin,
-            "time_end": end,
-        });
-        if *reply != known || begin == end {
-            return Err(NoChange::UnknownForm);
-        }
-        if !enable {
-            return Err(NoChange::LightOff);
-        }
-        if night_mode == on {
-            return Err(NoChange::Nothing);
-        }
-        let mut params = known;
-        params["enable_night_mode"] = on.into();
-        Ok(Self {
-            opcode: 0x401B,
+    const fn new(kind: Kind, target: String, params: Value, before: Value, wanted: Value) -> Self {
+        Self {
+            kind,
+            target,
             params,
-        })
-    }
-
-    /// Fast roaming (802.11r), `0x4209`. Wi-Fi drops for a short time.
-    pub fn fast_roaming(reply: &Value, on: bool) -> Result<Self, NoChange> {
-        Self::switch(0x4209, reply, on)
-    }
-
-    /// Beamforming, `0x421C`. Wi-Fi drops for a short time.
-    pub fn beamforming(reply: &Value, on: bool) -> Result<Self, NoChange> {
-        Self::switch(0x421C, reply, on)
-    }
-
-    /// The isolation switch of the whole network, `0x4303`. Whether a device would be
-    /// cut off by it is for the caller to check (WCT-039).
-    pub fn client_isolation(reply: &Value, on: bool) -> Result<Self, NoChange> {
-        Self::switch(0x4303, reply, on)
-    }
-
-    /// `0x424B`.
-    pub fn upnp(reply: &Value, on: bool) -> Result<Self, NoChange> {
-        Self::switch(0x424B, reply, on)
-    }
-
-    /// The SIP helper, `0x421E`.
-    pub fn sip_alg(reply: &Value, on: bool) -> Result<Self, NoChange> {
-        Self::switch(0x421E, reply, on)
-    }
-
-    /// A setting whose reply and body are both exactly `{enable}`.
-    fn switch(opcode: u16, reply: &Value, on: bool) -> Result<Self, NoChange> {
-        let now = reply["enable"].as_bool().ok_or(NoChange::UnknownForm)?;
-        if *reply != json!({ "enable": now }) {
-            return Err(NoChange::UnknownForm);
+            before,
+            wanted,
         }
-        if now == on {
-            return Err(NoChange::Nothing);
-        }
-        let params = json!({ "enable": on });
-        Ok(Self { opcode, params })
+    }
+
+    pub const fn kind(&self) -> Kind {
+        self.kind
+    }
+
+    /// The device or Deco it is for, as [`Kind::view`] needs it. Empty for the rest.
+    pub fn target(&self) -> &str {
+        &self.target
     }
 
     pub const fn opcode(&self) -> u16 {
-        self.opcode
+        self.kind.opcode()
     }
 
-    /// What a read shows once the change has worked.
+    /// What [`Kind::view`] gave before the change. Holds no secret.
+    pub const fn before(&self) -> &Value {
+        &self.before
+    }
+
+    /// What it gives once the change has worked. Holds no secret.
     pub const fn wanted(&self) -> &Value {
-        &self.params
+        &self.wanted
     }
 
+    /// For the router only: it may hold a password.
     pub(crate) fn body(&self) -> String {
-        json!({ "operation": "set", "params": self.params }).to_string()
+        json!({ "operation": self.kind.operation().word(), "params": self.params }).to_string()
     }
+}
+
+/// The form in which the app compares MAC addresses. The router always gets its own.
+pub fn same_mac(one: &str, other: &str) -> bool {
+    match (mac(one), mac(other)) {
+        (Some(one), Some(other)) => one == other,
+        _ => false,
+    }
+}
+
+fn mac(text: &str) -> Option<String> {
+    let digits: String = text
+        .chars()
+        .filter(|c| !matches!(c, '-' | ':' | '.'))
+        .collect();
+    let known = digits.len() == 12 && digits.chars().all(|c| c.is_ascii_hexdigit());
+    known.then(|| digits.to_ascii_uppercase())
+}
+
+/// The one entry of a list with this MAC. Two of them are no known form.
+fn with_mac<'a>(all: &'a [Value], target: &str) -> Result<&'a Map<String, Value>, NoChange> {
+    let mut found = all.iter().filter(|entry| {
+        entry["mac"]
+            .as_str()
+            .is_some_and(|mac| same_mac(mac, target))
+    });
+    let entry = found.next().ok_or(NoChange::Gone)?;
+    if found.next().is_some() {
+        return Err(NoChange::UnknownForm);
+    }
+    entry.as_object().ok_or(NoChange::UnknownForm)
+}
+
+fn text<'a>(entry: &'a Map<String, Value>, key: &str) -> Result<&'a str, NoChange> {
+    let text = entry.get(key).and_then(Value::as_str);
+    text.filter(|text| !text.is_empty())
+        .ok_or(NoChange::UnknownForm)
+}
+
+/// A name that a person typed: 1 to `longest` bytes, nothing invisible.
+fn typed_name(name: &str, longest: usize) -> Result<&str, NoChange> {
+    let fine = !name.is_empty()
+        && name.len() <= longest
+        && name.trim() == name
+        && !name.chars().any(char::is_control);
+    fine.then_some(name).ok_or(NoChange::NotAllowed)
 }

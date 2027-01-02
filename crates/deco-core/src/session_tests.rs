@@ -509,8 +509,11 @@ fn note() -> ChangeNote {
         since_ms: 5,
         host_key: KEY.into(),
         read: "upnp".into(),
+        kind: String::new(),
+        target: String::new(),
         before: serde_json::json!({ "on": true }),
         wanted: serde_json::json!({ "on": false }),
+        main_wifi: None,
         unclear: None,
     }
 }

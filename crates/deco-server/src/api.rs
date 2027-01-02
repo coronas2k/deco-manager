@@ -6,12 +6,13 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use axum::body::{Body, to_bytes};
-use axum::extract::{Path, State};
+use axum::extract::{Extension, Path, State};
 use axum::http::header::CONTENT_TYPE;
 use axum::http::{HeaderMap, HeaderName, HeaderValue, StatusCode};
 use axum::response::sse::{Event, KeepAlive, Sse};
 use axum::response::{IntoResponse, Response};
-use deco_session::{Command, SavedLoginView, Setting, arguments, connect_command, text};
+use deco_session::{ChangeRequest, Command, SavedLoginView, Setting, arguments};
+use deco_session::{connect_command, text};
 use futures_util::stream;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -19,6 +20,7 @@ use tokio::sync::{mpsc, oneshot};
 use tokio::time::{sleep, timeout};
 
 use crate::Server;
+use crate::gate::Arrival;
 
 /// Far more than any command needs.
 const LONGEST_BODY: usize = 8 * 1024;
@@ -93,6 +95,12 @@ struct ChangeSetting {
 }
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Change {
+    request: ChangeRequest,
+}
+
+#[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct ClearChange {
     since_ms: u64,
@@ -101,16 +109,18 @@ struct ClearChange {
 pub async fn command(
     State(server): State<Arc<Server>>,
     Path(name): Path<String>,
+    Extension(arrival): Extension<Arrival>,
     headers: HeaderMap,
     body: Body,
 ) -> Response {
-    let result = run(&server, &name, &headers, body).await;
+    let result = run(&server, &name, &arrival, &headers, body).await;
     result.unwrap_or_else(|response| response)
 }
 
 async fn run(
     server: &Server,
     name: &str,
+    arrival: &Arrival,
     headers: &HeaderMap,
     body: Body,
 ) -> Result<Response, Response> {
@@ -186,6 +196,13 @@ async fn run(
             let ChangeSetting { setting, on, seen } = parse(headers, body).await?;
             let seen = arguments::setting_reply(&seen).map_err(refused)?;
             Command::Change { setting, on, seen }
+        }
+        // `apply_change` in the apps.
+        "change" => {
+            let Change { request } = parse(headers, body).await?;
+            let request = arguments::change_request(request).map_err(refused)?;
+            let from = server.requester(arrival);
+            Command::Apply { request, from }
         }
         "clear_change" => {
             let ClearChange { since_ms } = parse(headers, body).await?;

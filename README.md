@@ -1,6 +1,6 @@
 # Deco
 
-Deco shows what your TP-Link Deco mesh Wi-Fi is doing. It runs on macOS, Windows, Linux, Android and iOS, or [in a browser](#in-a-browser) from a computer at home. It talks to the router directly on your home network. It can change six router settings: night mode for the lights, fast roaming, beamforming, client isolation, UPnP and the SIP helper. The last three exist only while the Deco works as the router, not as an access point. Everything else it only reads. Only night mode has been tried on a real Deco so far. It is not made by TP-Link.
+Deco shows what your TP-Link Deco mesh Wi-Fi is doing. It runs on macOS, Windows, Linux, Android and iOS, or [in a browser](#in-a-browser) from a computer at home. It talks to the router directly on your home network. It can also change some things, listed [below](#what-it-can-change). Everything else it only reads. Only night mode has been tried on a real Deco so far. It is not made by TP-Link.
 
 > **Status: in development.** There is no release yet. The pages are built and tested with recorded router replies and against a simulated router, and so is the web version. On 2026-12-31 the web version signed in to a real Deco for the first time and read it. On 2027-01-01 the Mac app did too. The other apps use the same code but were not tried on a real router yet.
 
@@ -10,10 +10,21 @@ Deco shows what your TP-Link Deco mesh Wi-Fi is doing. It runs on macOS, Windows
 |---|---|
 | Network | Whether everything is online, download and upload of the main Deco, and the way from the internet through each Deco to its busiest devices |
 | Devices | Every device in one table, with sorting and filters for Deco, type, link and status |
-| Settings | Wi-Fi, internet, local network, security and the Decos themselves, the switches for the settings that Deco can change, the appearance of the app, and a log of the calls to the router |
+| Settings | Wi-Fi, internet, local network, security and the Decos themselves, what Deco can change there, the appearance of the app, and a log of the calls to the router |
 | Messages | "Not reported" for now: the app does not ask for the messages, because reading them might mark them as read |
 
 A press on a device or a Deco opens its details: speeds, path, addresses, load and firmware version. **Find anything** looks through devices, Decos, settings and lists. The connection button at the top says how old the data is, and opens Pause, Disconnect and the saved login.
+
+## What it can change
+
+| Where | What |
+|---|---|
+| Settings | The status light and its night mode, fast roaming, beamforming, the monthly report, the guest network with its time, isolation and speed limits, multi-link (MLO), ECO mode. Only as a router: client isolation, UPnP, the SIP helper, the QoS bandwidth |
+| A device | Its name, whether the Decos may move it to a better one, whether it stays with its Deco and band, and blocking it. Only as a router: high priority for one hour, and client isolation |
+| A Deco | Its location, if it has one of the ten names that the Deco offers |
+| Lists | Unblock a device. Only as a router: reserve addresses, routes to private networks, the priority of kinds of apps |
+
+A change that interrupts Wi-Fi or cuts a device off asks first, and three of them ask for a word. Each change is sent once, and the app shows the result only after it has read it back from the Deco. Nothing is changed by itself.
 
 "Not reported" means that the Deco did not answer or that the app does not ask. It never means "off" or "none".
 
@@ -52,7 +63,7 @@ npm run tauri dev -- --features recorded-replies
 
 A small server runs on one computer in your home network, such as a home server, and shows the same pages to every browser at home. Everybody shares its one connection to the Deco.
 
-**There is no sign-in.** Everyone on your home network can open the page, see all the data and use its buttons. That includes the switches for router settings, disconnecting, and connecting again with the TP-Link login that the server knows. Each press of Connect with a wrong TP-Link password is one attempt, and several of them can make the Deco refuse sign-ins for a while. Never make it reachable from the internet, also not through a proxy without a sign-in of its own.
+**There is no sign-in.** Everyone on your home network can open the page, see all the data and use its buttons. That includes every change of the router, disconnecting, and connecting again with the TP-Link login that the server knows. Each press of Connect with a wrong TP-Link password is one attempt, and several of them can make the Deco refuse sign-ins for a while. Never make it reachable from the internet, also not through a proxy without a sign-in of its own.
 
 The server keeps the TP-Link password in memory only, so after a restart somebody types it again (or see `DECO_LOGIN_FILE`).
 
@@ -126,7 +137,7 @@ What to know before you do:
 ## Not tried yet
 
 - The Windows, Linux, Android and iOS apps on a real Deco. The web version and the Mac app signed in to one and read it, but nobody compared every value on screen with the TP-Link app. The four pages were looked at with a real Deco on 2027-01-01, in access point mode and in the web version only; no switch was pressed there. A refused password was only tried with the simulated router.
-- Fast roaming, beamforming, client isolation, UPnP and the SIP helper on a real Deco. Of the switches, only night mode was used there.
+- Every change except night mode for the lights. The others follow a specification that was checked on other Deco models.
 - The web version with several people at once on a real home network, or behind a real reverse proxy.
 - A real iPhone, iPad, Android phone or Windows computer.
 - A screen reader. The browser tests check names, roles, contrast, focus and target sizes, but nobody has listened to the app.

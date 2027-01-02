@@ -18,6 +18,8 @@ use pydeco::{AddressError, ConnectFailure, DiscoverError, Fingerprint, Login, Si
 use pydeco::{CallRecord, Connector, Link, LinkLost, Read, ReadError, Timing};
 use tokio::sync::{mpsc, oneshot};
 
+use crate::action::{ChangeAction, ChangeRequest};
+use crate::guard::{OwnAddresses, Requester};
 use crate::login::SavedLogin;
 use crate::setting::Setting;
 
@@ -66,6 +68,10 @@ pub trait Shell: Send + 'static {
     fn shared(&self) -> bool {
         false
     }
+    /// The addresses of this computer, for the guards of a change.
+    fn own_addresses(&self) -> OwnAddresses {
+        OwnAddresses::look_up()
+    }
     /// Saves the login in the store of the system, unless the user has forgotten
     /// it since `ticket`. May take long. True when it is saved.
     fn save_login(
@@ -108,6 +114,11 @@ pub enum Command {
         setting: Setting,
         on: bool,
         seen: serde_json::Value,
+    },
+    /// One press of any other button that changes something. `from` is who pressed it.
+    Apply {
+        request: ChangeRequest,
+        from: Requester,
     },
     /// The user has looked at an unclear change: the one with this time.
     ForgiveChange(u64),
@@ -306,6 +317,7 @@ impl<C: Connector, S: RecordStore + Send + 'static, U: Shell> Task<C, S, U> {
                 Ok(())
             }
             Command::Change { setting, on, seen } => self.change(setting, on, &seen).await,
+            Command::Apply { request, from } => self.apply(request, from).await,
             Command::ForgiveChange(since_ms) => {
                 let forgiven = self.rules.forgive_change(since_ms);
                 // Other pages of the web version learn it from the snapshot.
@@ -664,6 +676,22 @@ impl<C: Connector, S: RecordStore + Send + 'static, U: Shell> Task<C, S, U> {
             return false;
         };
         let result = link.read(read).await;
+        self.keep(read, result)
+    }
+
+    /// Like [`Self::fetch`], for the one change that has to repeat a password. Only the
+    /// reply without it is kept.
+    async fn fetch_raw(&mut self, read: pydeco::ChangeRead) -> Option<pydeco::RawReply> {
+        let raw = self.link.as_mut()?.read_for_change(read).await;
+        let shown = raw.as_ref().map(pydeco::RawReply::without_secrets);
+        let ok = self.keep(read.read(), shown.map_err(Clone::clone));
+        raw.ok().filter(|_| ok)
+    }
+
+    fn keep(&mut self, read: Read, result: Result<serde_json::Value, ReadError>) -> bool {
+        let Some(link) = &mut self.link else {
+            return false;
+        };
         self.list_wanted &= read != Read::ClientList;
         let record = link.take_record();
         self.rules.request_ended(now(), result.is_ok());

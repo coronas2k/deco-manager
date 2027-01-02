@@ -88,6 +88,8 @@ pub struct DetailData {
     pub firmware_seen: bool,
     pub fast_roaming: Option<bool>,
     pub beamforming: Option<bool>,
+    pub monthly_report: Option<bool>,
+    pub eco_mode: String,
     pub client_isolation: Option<bool>,
     pub reboot_schedule: String,
     pub reboot_schedule_seen: bool,
@@ -424,6 +426,30 @@ impl DetailData {
         if let Some(enabled) = bool_any(v, &["enable", "enabled"]) {
             self.beamforming = Some(enabled);
         }
+    }
+
+    /// 0x4222 result: `enable` (monthly report).
+    pub fn apply_monthly_report(&mut self, v: &Value) {
+        if let Some(enabled) = bool_any(v, &["enable"]) {
+            self.monthly_report = Some(enabled);
+        }
+    }
+
+    /// 0x43C0 result: `enable` and `power_mode` with the hours.
+    pub fn apply_eco_mode(&mut self, v: &Value) {
+        let Some(enabled) = bool_any(v, &["enable"]) else {
+            return;
+        };
+        let power = &v["power_mode"];
+        let hours = match power["schedule_mode"].as_str() {
+            Some("all_day") => Some("All day".into()),
+            _ => format_minute_range(power),
+        };
+        self.eco_mode = match hours {
+            _ if !enabled => "Off".into(),
+            Some(hours) => format!("On · {hours}"),
+            None => "On".into(),
+        };
     }
 
     /// 0x4302 result: `enable` (client / device isolation).

@@ -15,10 +15,14 @@ import { emptySnapshot } from "../src/lib/empty-snapshot.ts"
 
 export const PULLED_AT = 1797705000
 
-/** What the Rust core makes of the recorded replies. A Rust test keeps this file right. */
-const recorded = JSON.parse(
-  readFileSync(new URL("../fixtures/snapshot.json", import.meta.url), "utf8"),
-) as UiSnapshot
+/**
+ * What the Rust core makes of the recorded replies. A Rust test keeps this file right.
+ * It is older than the monthly report and ECO mode, which stay "not reported" here.
+ */
+const recorded: UiSnapshot = {
+  ...emptySnapshot(),
+  ...JSON.parse(readFileSync(new URL("../fixtures/snapshot.json", import.meta.url), "utf8")),
+}
 
 /**
  * As a router. The recorded Deco says "AP", but its other replies are those of a router:
@@ -155,10 +159,25 @@ export async function open(page: Page, start: Start): Promise<void> {
 
 const simple = (on: boolean) => ({ reply: `{\n  "enable": ${on}\n}`, on, refusal: null })
 
+/** A change of a switch has its name. */
+const whole = (change: Partial<SettingChange>): SettingChange => ({
+  kind: change.setting ?? "",
+  target: "",
+  setting: null,
+  on: false,
+  since_ms: 5,
+  stage: "done",
+  text: "Done. The Deco shows the new setting.",
+  before: "",
+  wanted: "",
+  ...change,
+})
+
 /** What the Rust side says about the settings of the recorded Deco. */
 export function settings(
   changes: Partial<Record<Setting, Partial<SettingState>>> = {},
-  change: SettingChange | null = null,
+  change: Partial<SettingChange> | null = null,
+  more: Partial<SettingsState> = {},
 ): SettingsState {
   const recorded: Record<Setting, Omit<SettingState, "setting">> = {
     night_mode: {
@@ -171,9 +190,30 @@ export function settings(
     client_isolation: simple(false),
     upnp: simple(true),
     sip_alg: simple(true),
+    led_power: {
+      reply: '{\n  "enable": true,\n  "enable_night_mode": true,\n  "time_begin": 1320,\n  "time_end": 420\n}',
+      on: true,
+      refusal: null,
+    },
+    // Not every Deco has it.
+    monthly_report: { reply: null, on: null, refusal: null },
   }
   const all = Object.entries(recorded) as [Setting, Omit<SettingState, "setting">][]
-  return { settings: all.map(([setting, it]) => ({ setting, ...it, ...changes[setting] })), change }
+  return {
+    settings: all.map(([setting, it]) => ({ setting, ...it, ...changes[setting] })),
+    change: change && whole(change),
+    clients: [],
+    units: [],
+    blocked: null,
+    reservations: null,
+    routes: null,
+    app_qos: null,
+    qos: null,
+    guest: null,
+    mlo: null,
+    eco: null,
+    ...more,
+  }
 }
 
 export const LOGIN: SavedLoginView = { host: "192.168.68.1", email: "home@example.com" }

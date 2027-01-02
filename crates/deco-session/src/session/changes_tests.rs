@@ -1,5 +1,7 @@
 //! The gate against a router made of a script. Time is simulated.
 
+use std::collections::HashMap;
+
 use deco_core::session::ChangeNote;
 use pydeco::Change;
 
@@ -10,6 +12,7 @@ const BE63: (&str, &str) = ("BE63", "1.3.5 Build 26071712 Rel. 18941");
 const X55: (&str, &str) = ("X55Pro", "1.7.5 Build 26081412 Rel. 18821");
 
 type Answers = Result<(), ReadError>;
+type Home = HashMap<Read, Value>;
 
 /// The part of the scripted router that knows about changes.
 pub(super) struct Light {
@@ -21,7 +24,7 @@ pub(super) struct Light {
     units: Mutex<Vec<(&'static str, &'static str)>>,
     /// Every change that arrived.
     sent: Mutex<Vec<Value>>,
-    answer: Mutex<Answers>,
+    pub answer: Mutex<Answers>,
     /// What the light says after the change. `None`: what was wanted.
     becomes: Mutex<Option<Value>>,
     /// This many reads of the light still show the old value.
@@ -29,6 +32,10 @@ pub(super) struct Light {
     old: Mutex<Value>,
     light_fails: AtomicBool,
     port_closed: AtomicBool,
+    /// A whole simulated home instead of all of the above.
+    pub home: Mutex<Option<Home>>,
+    /// What happens there right after a change.
+    pub meanwhile: Mutex<Option<fn(&mut Home)>>,
     port_checks: AtomicUsize,
 }
 
@@ -47,6 +54,8 @@ impl Default for Light {
             old: Mutex::default(),
             light_fails: AtomicBool::new(false),
             port_closed: AtomicBool::new(false),
+            home: Mutex::default(),
+            meanwhile: Mutex::default(),
             port_checks: AtomicUsize::new(0),
         }
     }
@@ -54,6 +63,11 @@ impl Default for Light {
 
 impl Light {
     pub fn reply(&self, read: Read) -> Option<Result<Value, ReadError>> {
+        if let Some(home) = &*lock(&self.home) {
+            let reply = home.get(&read).cloned().map(RawReply::new);
+            let reply = reply.map(|reply| reply.without_secrets());
+            return Some(reply.ok_or(ReadError::NotPresent));
+        }
         if read == *lock(&self.about) {
             return Some(self.setting());
         }
@@ -77,6 +91,12 @@ impl Light {
         }
     }
 
+    /// Like `reply`, for a change that has to repeat a password.
+    pub fn raw(&self, read: Read) -> Option<RawReply> {
+        let home = lock(&self.home);
+        home.as_ref()?.get(&read).cloned().map(RawReply::new)
+    }
+
     fn setting(&self) -> Result<Value, ReadError> {
         if self.light_fails.load(SeqCst) {
             return Err(ReadError::TimedOut);
@@ -91,6 +111,15 @@ impl Light {
     pub fn change(&self, change: &Change) -> Answers {
         lock(&self.sent).push(change.wanted().clone());
         let answer = lock(&self.answer).clone();
+        if let Some(home) = &mut *lock(&self.home) {
+            let message = pydeco::RouterText::default();
+            let applied = pydeco::simulator::apply(change, home);
+            applied.map_err(|code| ReadError::ErrorCode { code, message })?;
+            if let Some(meanwhile) = *lock(&self.meanwhile) {
+                meanwhile(home);
+            }
+            return answer;
+        }
         if !matches!(answer, Err(ReadError::ErrorCode { .. })) {
             let becomes = lock(&self.becomes).clone();
             let mut light = lock(&self.light);
@@ -122,7 +151,7 @@ fn light(night_mode: bool) -> Value {
 }
 
 impl App {
-    async fn settings(&self) -> SettingsState {
+    pub(super) async fn settings(&self) -> SettingsState {
         let (sender, settings) = oneshot::channel();
         assert_eq!(self.send(Command::Settings(sender)).await, Ok(()));
         settings.await.expect("an answer")
@@ -153,11 +182,11 @@ impl App {
         self.send(Command::Change { setting, on, seen }).await
     }
 
-    fn sent(&self) -> Vec<Value> {
+    pub(super) fn sent(&self) -> Vec<Value> {
         lock(&self.world.changes.sent).clone()
     }
 
-    async fn stage(&self) -> Option<ChangeStage> {
+    pub(super) async fn stage(&self) -> Option<ChangeStage> {
         self.settings().await.change.map(|change| change.stage)
     }
 }
@@ -172,7 +201,10 @@ async fn one_press_sends_once_and_shows_what_the_deco_says() {
     assert_eq!(app.sent(), [light(false)]);
     assert_eq!(app.light().await, Some(false));
     let change = app.settings().await.change.expect("a change");
-    assert_eq!((change.setting, change.on), (Setting::NightMode, false));
+    assert_eq!(
+        (change.setting, change.on),
+        (Some(Setting::NightMode), false)
+    );
     assert_eq!(change.stage, ChangeStage::Done);
     let record = lock(&world.record).clone().expect("a record");
     assert_eq!(record.change, None, "the note is gone");
@@ -409,8 +441,11 @@ async fn a_restart_reads_and_never_sends() {
             since_ms: 1,
             host_key: record.trusted_keys.values().next().expect("one").clone(),
             read: "led_schedule".into(),
+            kind: String::new(),
+            target: String::new(),
             before: light(true),
             wanted: light(false),
+            main_wifi: None,
             unclear: None,
         });
         *lock(&world.record) = Some(record);
@@ -436,8 +471,11 @@ async fn another_deco_does_not_answer_for_the_first() {
         since_ms: 1,
         host_key: "SHA256:gone".into(),
         read: "led_schedule".into(),
+        kind: String::new(),
+        target: String::new(),
         before: light(true),
         wanted: light(false),
+        main_wifi: None,
         unclear: None,
     });
     *lock(&world.record) = Some(record);
@@ -462,7 +500,7 @@ fn world_with(setting: Setting, on: bool) -> Arc<World> {
 #[tokio::test(start_paused = true)]
 async fn every_switch_sends_its_own_change() {
     for setting in Setting::ALL {
-        if setting == Setting::NightMode {
+        if matches!(setting, Setting::NightMode | Setting::LedPower) {
             continue;
         }
         let world = world_with(setting, true);
@@ -472,7 +510,7 @@ async fn every_switch_sends_its_own_change() {
         assert_eq!(app.flip(setting, true).await, Ok(()), "{setting:?}");
         assert_eq!(app.setting(setting).await.on, Some(true));
         let change = app.settings().await.change.expect("a change");
-        assert_eq!((change.setting, change.on), (setting, true));
+        assert_eq!((change.setting, change.on), (Some(setting), true));
         assert_eq!(change.stage, ChangeStage::Done);
         let sent = [json!({ "enable": false }), json!({ "enable": true })];
         assert_eq!(app.sent(), sent, "{setting:?}");
@@ -573,4 +611,31 @@ async fn isolation_goes_on_only_when_no_device_is_marked() {
     *lock(&world.changes.clients) = json!([{ "enable_isolation": true }]);
     let app = App::connected(&world).await;
     assert_eq!(app.flip(Setting::ClientIsolation, false).await, Ok(()));
+}
+
+/// The newer command does the same as the older one, and nothing else with a bad answer.
+#[tokio::test(start_paused = true)]
+async fn a_switch_can_be_pressed_through_either_command() {
+    let world = world_with(Setting::Upnp, true);
+    let app = App::connected(&world).await;
+    let press = |seen: &str| {
+        let request = ChangeRequest {
+            action: ChangeAction::ToggleSetting {
+                setting: Setting::Upnp,
+                on: false,
+            },
+            seen: seen.into(),
+        };
+        let from = Requester::ThisComputer;
+        app.send(Command::Apply { request, from })
+    };
+    assert!(press("{").await.is_err());
+    assert_eq!(
+        press(r#"{ "enable": false }"#).await,
+        Err(text::CHANGED_SINCE)
+    );
+    assert_eq!(app.sent(), [] as [Value; 0]);
+    assert_eq!(press(r#"{ "enable": true }"#).await, Ok(()));
+    assert_eq!(app.sent(), [json!({ "enable": false })]);
+    assert_eq!(app.stage().await, Some(ChangeStage::Done));
 }

@@ -11,6 +11,7 @@ use axum::http::header::{
 use axum::http::{HeaderMap, HeaderName, HeaderValue, Method, StatusCode};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
+use deco_session::Requester;
 use tokio::time::Instant;
 
 use crate::Server;
@@ -177,6 +178,12 @@ impl Server {
         arrival.tls || !self.config.proxy.is_empty()
     }
 
+    /// Who sent a request, for the changes that must not hit their own device. Behind
+    /// a proxy nobody knows: what it says about the browser is only a header.
+    pub fn requester(&self, arrival: &Arrival) -> Requester {
+        requester(!self.config.proxy.is_empty(), arrival.peer)
+    }
+
     fn log_unknown_host(&self) {
         let mut last = deco_session::lock(&self.unknown_host_logged);
         if last.is_none_or(|at| at.elapsed() >= LOG_EVERY) {
@@ -186,5 +193,27 @@ impl Server {
                  If the name or address in the browser is yours, set DECO_HOSTS to it",
             );
         }
+    }
+}
+
+fn requester(behind_a_proxy: bool, peer: IpAddr) -> Requester {
+    if behind_a_proxy {
+        Requester::Unknown
+    } else {
+        Requester::Address(peer)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The address comes from the connection alone. `admit` refuses every header that
+    /// names another one, unless the owner named a proxy.
+    #[test]
+    fn only_the_connection_says_who_asks() {
+        let peer = IpAddr::from([192, 0, 2, 7]);
+        assert_eq!(requester(false, peer), Requester::Address(peer));
+        assert_eq!(requester(true, peer), Requester::Unknown);
     }
 }

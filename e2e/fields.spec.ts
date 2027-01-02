@@ -22,7 +22,7 @@ function marked(): { snapshot: UiSnapshot; expected: string[] } {
     Object.assign(snapshot, { [name]: text(name) })
     expected.push(text(name))
   }
-  Object.assign(snapshot, { speed_down: 701_000, speed_up: 702_000, speed_ping: 73, speed_score: 54, qos_down: 705_000, qos_up: 706_000 })
+  Object.assign(snapshot, { speed_down: 701_000, speed_up: 702_000, speed_ping: 73, speed_score: 54, qos_down: 705 * 1024, qos_up: 706 * 1024 })
   expected.push("701 Mbps", "702 Mbps", "73 ms", "score 54", "705 Mbps", "706 Mbps")
 
   const [first] = base.clients
@@ -117,5 +117,5 @@ test("without any value, no place is blank", async ({ page }) => {
     expect(blank, name).toEqual([])
   }
   await show(page, "Settings")
-  await expect(main(page).getByRole("switch")).toHaveCount(6)
+  await expect(main(page).getByRole("switch")).toHaveCount(7)
 })

@@ -27,6 +27,13 @@ fn commands() -> Vec<(&'static str, Value)> {
             "change_setting",
             json!({ "setting": "upnp", "on": false, "seen": "{}" }),
         ),
+        (
+            "change",
+            json!({ "request": {
+                "action": { "kind": "toggle_setting", "setting": "upnp", "on": false },
+                "seen": "{}",
+            } }),
+        ),
         ("clear_change", json!({ "sinceMs": 1 })),
     ]
 }
@@ -61,6 +68,34 @@ async fn the_server_understands_every_command_of_the_page() {
     for (command, arguments) in commands() {
         let status = browser.send(command, &arguments).await.status;
         assert_ne!(status, 400, "{command}");
+    }
+}
+
+/// Rule 1: a change has a name and its own arguments. There is no way to send a number,
+/// a body or anything else with it.
+#[tokio::test]
+async fn a_change_with_anything_unknown_is_refused() {
+    let server = Running::new().await;
+    let browser = server.browser();
+    let switch = json!({ "kind": "toggle_setting", "setting": "upnp", "on": false });
+    let with = |key: &str, value: Value| {
+        let mut action = switch.clone();
+        action[key] = value;
+        json!({ "request": { "action": action, "seen": "{}" } })
+    };
+    for body in [
+        with("opcode", json!(0x424B)),
+        with("params", json!({ "enable": false })),
+        with("kind", json!("raw")),
+        with("setting", json!("reboot")),
+        with("on", json!("yes")),
+        json!({ "request": { "action": switch } }),
+        json!({ "request": { "action": switch, "seen": "{}", "from": "192.0.2.7" } }),
+        json!({ "request": { "action": switch, "seen": "{}" }, "opcode": 0x424B }),
+        json!({ "action": switch, "seen": "{}" }),
+    ] {
+        let answer = browser.send("change", &body).await;
+        assert_eq!(answer.status, 400, "{body}: {answer:?}");
     }
 }
 
